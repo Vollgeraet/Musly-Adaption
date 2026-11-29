@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../models/song.dart';
 import '../../providers/player_provider.dart';
 import '../../utils/song_menu_actions.dart';
+import '../common/floating_toast.dart';
 import '../modals/song_info_modal.dart';
 import 'now_playing_more_overlay.dart';
 import 'repeat_mode_menu.dart';
@@ -82,13 +83,24 @@ class NowPlayingBottomActions extends StatelessWidget {
                     onTap: () => RepeatModeMenu.show(context, provider),
                   ),
                   _ActionButton(
-                    icon: provider.shuffleEnabled
-                        ? Icons.shuffle_on_rounded
-                        : Icons.shuffle_rounded,
+                    icon: Icons.shuffle_rounded,
+                    // Aus: zwei gerade, parallele Pfeile statt überkreuzter.
+                    iconWidget: provider.shuffleEnabled
+                        ? null
+                        : const _StraightArrowsIcon(color: Colors.white70),
                     color: provider.shuffleEnabled
                         ? Theme.of(context).colorScheme.primary
                         : Colors.white70,
-                    onTap: () => provider.toggleShuffle(),
+                    onTap: () {
+                      final willBeOn = !provider.shuffleEnabled;
+                      provider.toggleShuffle();
+                      FloatingToast.show(
+                        context,
+                        willBeOn
+                            ? 'Zufallswiedergabe an'
+                            : 'Zufallswiedergabe aus',
+                      );
+                    },
                   ),
                 ],
               );
@@ -102,11 +114,13 @@ class NowPlayingBottomActions extends StatelessWidget {
 
 class _ActionButton extends StatelessWidget {
   final IconData icon;
+  final Widget? iconWidget;
   final VoidCallback? onTap;
   final Color color;
 
   const _ActionButton({
     required this.icon,
+    this.iconWidget,
     this.onTap,
     this.color = Colors.white70,
   });
@@ -114,7 +128,8 @@ class _ActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      icon: Icon(icon, color: onTap == null ? Colors.white24 : color, size: 24),
+      icon: iconWidget ??
+          Icon(icon, color: onTap == null ? Colors.white24 : color, size: 24),
       onPressed: onTap == null
           ? null
           : () {
@@ -123,4 +138,51 @@ class _ActionButton extends StatelessWidget {
             },
     );
   }
+}
+
+/// Zwei gerade, parallele Pfeile (Zufallswiedergabe aus).
+class _StraightArrowsIcon extends StatelessWidget {
+  final Color color;
+  const _StraightArrowsIcon({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(24, 24),
+      painter: _StraightArrowsPainter(color),
+    );
+  }
+}
+
+class _StraightArrowsPainter extends CustomPainter {
+  final Color color;
+  _StraightArrowsPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    // Beide Pfeile in EINEM Pfad zeichnen und nur einmal streichen: Bei
+    // halbtransparenter Farbe würden sich einzeln gezeichnete Striche an
+    // Spitzen und Übergängen doppelt überlagern (heller wirken).
+    final path = Path();
+    for (final y in [size.height * 0.34, size.height * 0.68]) {
+      final left = size.width * 0.12;
+      final right = size.width * 0.88;
+      path
+        ..moveTo(left, y)
+        ..lineTo(right, y)
+        ..moveTo(right - 4.5, y - 4.5)
+        ..lineTo(right, y)
+        ..lineTo(right - 4.5, y + 4.5);
+    }
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_StraightArrowsPainter old) => old.color != color;
 }

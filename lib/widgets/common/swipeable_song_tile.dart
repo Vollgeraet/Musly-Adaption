@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -124,14 +125,60 @@ class _SwipeableSongTileState extends State<SwipeableSongTile>
         ),
         Transform.translate(
           offset: Offset(_dragOffset, 0),
-          child: GestureDetector(
+          // Nur ein Wischen nach RECHTS (zur Warteschlange) gehört der Kachel.
+          // Wischen nach links wird abgelehnt und geht damit an die
+          // wischbare Tab-Ansicht (z. B. Alle Songs -> Player).
+          child: RawGestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragUpdate: _onHorizontalDragUpdate,
-            onHorizontalDragEnd: _onHorizontalDragEnd,
+            gestures: <Type, GestureRecognizerFactory>{
+              _RightOnlyDragRecognizer:
+                  GestureRecognizerFactoryWithHandlers<_RightOnlyDragRecognizer>(
+                () => _RightOnlyDragRecognizer(),
+                (instance) {
+                  instance
+                    ..onUpdate = _onHorizontalDragUpdate
+                    ..onEnd = _onHorizontalDragEnd;
+                },
+              ),
+            },
             child: widget.child,
           ),
         ),
       ],
     );
+  }
+}
+
+/// Horizontale Wischgeste, die sich selbst ablehnt, sobald die Bewegung nach
+/// links geht. So bleibt Wischen nach links für übergeordnete Gesten frei.
+class _RightOnlyDragRecognizer extends HorizontalDragGestureRecognizer {
+  final Map<int, double> _dx = <int, double>{};
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    _dx[event.pointer] = 0;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    if (event is PointerUpEvent || event is PointerCancelEvent) {
+      _dx.remove(event.pointer);
+    } else if (event is PointerMoveEvent) {
+      final acc = _dx[event.pointer];
+      if (acc != null) {
+        final next = acc + event.delta.dx;
+        if (next < -8) {
+          _dx.remove(event.pointer);
+          resolvePointer(event.pointer, GestureDisposition.rejected);
+          return;
+        } else if (next > 18) {
+          _dx.remove(event.pointer); // Richtung "rechts" ist entschieden
+        } else {
+          _dx[event.pointer] = next;
+        }
+      }
+    }
+    super.handleEvent(event);
   }
 }

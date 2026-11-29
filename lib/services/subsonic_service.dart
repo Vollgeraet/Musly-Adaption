@@ -167,6 +167,76 @@ class SubsonicService {
     return getStreamUrl(song.id);
   }
 
+  // --- Früh installierte TLS-Einstellungen ---------------------------------
+  // Bilder (CachedNetworkImage), Benachrichtigungs-Cover usw. erzeugen ihren
+  // HttpClient oft schon beim App-Start, BEVOR die Serverkonfiguration (und
+  // damit die eigene Root-CA) geladen ist. Ein dann erzeugter Client bliebe
+  // dauerhaft ohne die CA. Deshalb: ein gemeinsamer SecurityContext, der in
+  // main() installiert wird und dem die CA nachträglich hinzugefügt wird.
+  static SecurityContext? _sharedTlsContext;
+  static final Set<String> _lenientHosts = <String>{};
+
+  static void installEarlyTlsOverrides() {
+    HttpOverrides.global = _TlsHttpOverrides(_createSharedClient);
+  }
+
+  static HttpClient _createSharedClient() {
+    if (_sharedTlsContext == null) {
+      try {
+        _sharedTlsContext = SecurityContext(withTrustedRoots: true);
+      } catch (_) {}
+    }
+    final ctx = _sharedTlsContext;
+    return HttpOverrides.runWithHttpOverrides(() {
+      final client = ctx != null ? HttpClient(context: ctx) : HttpClient();
+      client.connectionTimeout = const Duration(seconds: 15);
+      client.idleTimeout = const Duration(seconds: 15);
+      client.badCertificateCallback =
+          (cert, host, port) => _lenientHosts.contains(host.toLowerCase());
+      return client;
+    }, _RealHttpOverrides());
+  }
+
+  static void _registerSharedTls({
+    Uint8List? serverCert,
+    Uint8List? clientCert,
+    String? clientPassword,
+    Iterable<String?> lenientHosts = const [],
+  }) {
+    if (_sharedTlsContext == null) {
+      try {
+        _sharedTlsContext = SecurityContext(withTrustedRoots: true);
+      } catch (_) {}
+    }
+    final ctx = _sharedTlsContext;
+    if (ctx != null) {
+      if (serverCert != null) {
+        try {
+          ctx.setTrustedCertificatesBytes(serverCert);
+        } catch (e) {
+          debugPrint('Shared TLS: server certificate not added: $e');
+        }
+      }
+      if (clientCert != null) {
+        final pw = (clientPassword != null && clientPassword.isNotEmpty)
+            ? clientPassword
+            : null;
+        try {
+          ctx.useCertificateChainBytes(clientCert, password: pw);
+          ctx.usePrivateKeyBytes(clientCert, password: pw);
+        } catch (e) {
+          debugPrint('Shared TLS: client certificate not added: $e');
+        }
+      }
+    }
+    _lenientHosts
+      ..clear()
+      ..addAll(lenientHosts
+          .whereType<String>()
+          .where((h) => h.isNotEmpty)
+          .map((h) => h.toLowerCase()));
+  }
+
   Future<void> _configureCertificateValidation(
     bool allowSelfSigned, {
     String? customCertPath,
@@ -225,6 +295,13 @@ class SubsonicService {
           tagEditorHost = Uri.tryParse(tagUrl)?.host;
         }
       } catch (_) {}
+
+      _registerSharedTls(
+        serverCert: customServerCertBytes,
+        clientCert: clientCertBytes,
+        clientPassword: clientCertPassword,
+        lenientHosts: allowSelfSigned ? [targetHost, tagEditorHost] : const [],
+      );
 
       HttpClient createClient() {
         HttpClient buildClient(SecurityContext? context) {
@@ -301,7 +378,8 @@ class SubsonicService {
       (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient =
           createClient;
     } else {
-      HttpOverrides.global = null;
+      _lenientHosts.clear();
+      HttpOverrides.global = _TlsHttpOverrides(_createSharedClient);
     }
   }
 

@@ -139,6 +139,9 @@ class _EmulatorWarningScreen extends StatelessWidget {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Vor dem ersten HttpClient (Bilder, Benachrichtigungs-Cover), damit auch
+  // früh erzeugte Clients die eigene Root-CA nachträglich kennen.
+  SubsonicService.installEarlyTlsOverrides();
 
   final isEmulator = await _isRunningOnEmulator();
   if (isEmulator) {

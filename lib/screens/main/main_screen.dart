@@ -14,6 +14,7 @@ import 'package:musly/services/usage_time_service.dart';
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/widgets/widgets.dart';
+import 'package:musly/widgets/common/swipeable_tab_stack.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'all_songs_tab.dart';
 import 'now_playing_tab.dart';
@@ -62,6 +63,16 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+
+  /// Spiegelt [_currentIndex] für die wischbare Tab-Ansicht (Mobil).
+  final ValueNotifier<int> _tabNotifier = ValueNotifier<int>(0);
+
+  void _goToTab(int index) {
+    if (_currentIndex != index) {
+      setState(() => _currentIndex = index);
+    }
+    _tabNotifier.value = index;
+  }
   int _searchTapCount = 0;
   DateTime _lastSearchTap = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -77,6 +88,7 @@ class _MainScreenState extends State<MainScreen> {
   @override
   void dispose() {
     UsageTimeService().disposeService();
+    _tabNotifier.dispose();
     super.dispose();
   }
 
@@ -84,9 +96,7 @@ class _MainScreenState extends State<MainScreen> {
   void initState() {
     super.initState();
 
-    NavigationHelper.registerTabChangeCallback((index) {
-      setState(() => _currentIndex = index);
-    });
+    NavigationHelper.registerTabChangeCallback(_goToTab);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -367,7 +377,7 @@ class _MainScreenState extends State<MainScreen> {
                   DesktopNavigationSidebar(
                     selectedIndex: _currentIndex,
                     onDestinationSelected: (index) {
-                      setState(() => _currentIndex = index);
+                      _goToTab(index);
                       NavigationHelper.desktopNavigatorKey.currentState
                           ?.popUntil((route) => route.isFirst);
                     },
@@ -576,8 +586,9 @@ class _MainScreenState extends State<MainScreen> {
                     key: NavigationHelper.mobileNavigatorKey,
                     onGenerateRoute: (settings) {
                       return MaterialPageRoute(
-                        builder: (_) => LazyIndexedStack(
-                          index: _currentIndex,
+                        builder: (_) => SwipeableTabStack(
+                          index: _tabNotifier,
+                          onIndexChanged: _goToTab,
                           children: _screens,
                         ),
                       );
@@ -611,7 +622,7 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     if (_currentIndex != 0) {
-      setState(() => _currentIndex = 0);
+      _goToTab(0);
       return;
     }
 
@@ -701,7 +712,7 @@ class _MainScreenState extends State<MainScreen> {
                     _searchTapCount = 0;
                   }
 
-                  setState(() => _currentIndex = idx);
+                  _goToTab(idx);
                 },
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -781,7 +792,7 @@ class _MainScreenState extends State<MainScreen> {
               _searchTapCount = 0;
             }
 
-            setState(() => _currentIndex = index);
+            _goToTab(index);
           },
           items: [
             const BottomNavigationBarItem(

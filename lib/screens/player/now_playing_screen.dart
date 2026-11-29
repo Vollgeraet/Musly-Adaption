@@ -204,19 +204,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     super.dispose();
   }
 
-  /// Wischen auf dem Cover wechselt die Hauptansicht (Navigationsleiste):
-  /// nach links -> Bibliothek (rechts vom Player), nach rechts -> Alle Songs
-  /// (links vom Player). Vorher: vorheriger/nächster Song.
-  void _onCoverSwipe(DragEndDetails details) {
-    final vel = details.primaryVelocity;
-    if (vel == null) return;
-    if (vel < -250) {
-      NavigationHelper.switchToTab(2);
-    } else if (vel > 250) {
-      NavigationHelper.switchToTab(0);
-    }
-  }
-
   void _showLyricsPage() {
     if (_currentPage != 1) {
       _pageController.animateToPage(1,
@@ -275,8 +262,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                     child: PageView(
                       controller: _pageController,
                       // Auf der Hauptseite sind Wischgesten für den Tab-Wechsel
-                      // reserviert; Lyrics öffnen per Tippen aufs Cover. Von der
-                      // Lyrics-Seite aus bleibt Wischen zur Warteschlange möglich.
+                      // (wischbare Tab-Ansicht im MainScreen) reserviert; Lyrics
+                      // öffnen per Tippen aufs Cover. Von der Lyrics-Seite aus
+                      // bleibt Wischen zur Warteschlange möglich.
                       physics: _currentPage == 0
                           ? const NeverScrollableScrollPhysics()
                           : const PageScrollPhysics(),
@@ -721,7 +709,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: _showLyricsPage,
-                            onHorizontalDragEnd: _onCoverSwipe,
                             child: AlbumArtView(
                               image: _currentImageProvider ?? widget.image,
                               tag: currentSong?.id ?? widget.heroTag,
@@ -878,7 +865,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: _showLyricsPage,
-                        onHorizontalDragEnd: _onCoverSwipe,
                         child: AlbumArtView(
                           image: _currentImageProvider ?? widget.image,
                           tag: currentSong?.id ?? widget.heroTag,

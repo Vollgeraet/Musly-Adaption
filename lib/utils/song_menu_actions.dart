@@ -8,6 +8,7 @@ import '../providers/library_provider.dart';
 import '../services/subsonic_service.dart';
 import '../services/local_music_service.dart';
 import '../services/offline_service.dart';
+import '../widgets/common/floating_toast.dart';
 
 /// Aktionen, die sowohl aus dem Song-Optionsmenü (drei Punkte bei einem
 /// Titel) als auch aus dem "..."-Menü der Now-Playing-Ansicht heraus
@@ -85,30 +86,31 @@ class SongMenuActions {
   /// z. B. .flac bleibt .flac) in den Download-Ordner des Geräts. Auch bei
   /// bereits vorhandenem Download erlaubt ("Nochmals herunterladen").
   static Future<void> downloadSong(BuildContext context, Song song) async {
-    final messenger = ScaffoldMessenger.of(context);
+    // Alles Kontextabhängige VOR dem ersten await holen (das Menü ist beim
+    // Start schon im Schließen).
+    final overlay = FloatingToast.overlayOf(context);
     final subsonic = Provider.of<SubsonicService>(context, listen: false);
     final offline = OfflineService();
 
-    final again = offline.isSongExported(song);
+    void toast(String text, {int seconds = 2}) {
+      if (overlay != null) {
+        FloatingToast.showOn(overlay, text,
+            duration: Duration(seconds: seconds));
+      }
+    }
 
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(again
-            ? '"${song.title}" wird erneut heruntergeladen ...'
-            : '"${song.title}" wird heruntergeladen ...'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    final again = offline.isSongExported(song);
+    toast(again
+        ? '"${song.title}" wird erneut heruntergeladen ...'
+        : '"${song.title}" wird heruntergeladen ...');
 
     final savedName = await offline.exportSongOriginal(song, subsonic);
 
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(savedName != null
-            ? 'Gespeichert als "$savedName"'
-            : 'Download von "${song.title}" fehlgeschlagen'),
-        duration: const Duration(seconds: 4),
-      ),
+    toast(
+      savedName != null
+          ? 'Gespeichert als "$savedName"'
+          : 'Download von "${song.title}" fehlgeschlagen',
+      seconds: 4,
     );
   }
 

@@ -181,8 +181,14 @@ class OfflineService {
       }
     }
 
-    final merged = {...prefsIds, ...diskIds};
-    if (merged.length != prefsIds.length) {
+    // Nur Songs behalten, deren Datei wirklich noch existiert (z. B. weil sie
+    // im Dateimanager gelöscht oder in einen anderen Ordner verschoben wurde).
+    // Sonst würde die Wiedergabe auf eine fehlende Datei zeigen statt zu
+    // streamen.
+    final merged = {...prefsIds, ...diskIds}
+        .where((id) => File(_getSongPath(id)).existsSync())
+        .toSet();
+    if (merged.length != prefsIds.length || !merged.containsAll(prefsIds)) {
       await _prefs?.setStringList(_keyDownloadedSongs, merged.toList());
     }
     downloadedSongIds.value = merged;
@@ -914,9 +920,20 @@ class OfflineService {
 
   String? getLocalPath(String songId) {
     if (isSongDownloaded(songId)) {
-      return _getSongPath(songId);
+      final path = _getSongPath(songId);
+      if (File(path).existsSync()) return path;
+      // Datei ist weg: Eintrag verwerfen, damit gestreamt wird.
+      _forgetMissingSong(songId);
     }
     return null;
+  }
+
+  void _forgetMissingSong(String songId) {
+    final ids = {...downloadedSongIds.value}..remove(songId);
+    downloadedSongIds.value = ids;
+    _expectedSizes.remove(songId);
+    _prefs?.setStringList(_keyDownloadedSongs, ids.toList());
+    _prefs?.setString(_keyExpectedSizes, json.encode(_expectedSizes));
   }
 
   Future<void> queueScrobble(String songId, {bool submission = true}) async {

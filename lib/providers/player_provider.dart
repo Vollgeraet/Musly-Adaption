@@ -2576,7 +2576,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _queue.insert(0, currentSong);
       _currentIndex = 0;
       if (_concatenatingSource != null) {
-        _buildAndSetConcatenatingSource(initialIndex: 0).catchError((e) {
+        // Aktuelle Wiedergabeposition mitnehmen: Das Neuaufbauen der Quelle
+        // startete den Song sonst von vorn.
+        final resumeAt = _audioPlayer.position;
+        _buildAndSetConcatenatingSource(
+          initialIndex: 0,
+          initialPosition: resumeAt,
+        ).catchError((e) {
           debugPrint('Error rebuilding concatenating source after shuffle: $e');
         });
       }
@@ -2925,12 +2931,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _buildAndSetConcatenatingSource(
-      {required int initialIndex}) async {
+      {required int initialIndex, Duration? initialPosition}) async {
     final children = await Future.wait(_queue.map(_buildAudioSourceForSong));
     _concatenatingSource = ConcatenatingAudioSource(children: children);
     await _audioPlayer.setAudioSource(
       _concatenatingSource!,
       initialIndex: initialIndex,
+      initialPosition: initialPosition,
       preload: true,
     );
   }
