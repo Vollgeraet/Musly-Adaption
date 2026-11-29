@@ -89,23 +89,30 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     super.dispose();
   }
 
+  /// Rohwerte der Felder - bewusst OHNE trim() bei Textfeldern, damit auch
+  /// das Löschen von Leerzeichen am Anfang/Ende als Änderung erkannt wird.
+  /// Nur die Zahlenfelder werden getrimmt, dort sind Leerzeichen sinnlos.
   Map<String, String> _currentValues() => {
-        'title': _title.text.trim(),
-        'album': _album.text.trim(),
-        'artist': _artist.text.trim(),
-        'albumartist': _albumArtist.text.trim(),
-        'composer': _composer.text.trim(),
-        'genre': _genre.text.trim(),
+        'title': _title.text,
+        'album': _album.text,
+        'artist': _artist.text,
+        'albumartist': _albumArtist.text,
+        'composer': _composer.text,
+        'genre': _genre.text,
         'tracknumber': _track.text.trim(),
         'discnumber': _discNumber.text.trim(),
         'date': _year.text.trim(),
       };
 
+  /// Verglichen wird roh (inkl. Leerzeichen). Gesendet wird der Rohwert;
+  /// ein Feld, das nur noch aus Leerzeichen besteht, gilt als geleert.
   Map<String, String> _changedTags() {
     final current = _currentValues();
     final changed = <String, String>{};
     current.forEach((key, value) {
-      if (value != (_initial[key] ?? '')) changed[key] = value;
+      if (value != (_initial[key] ?? '')) {
+        changed[key] = value.trim().isEmpty ? '' : value;
+      }
     });
     return changed;
   }

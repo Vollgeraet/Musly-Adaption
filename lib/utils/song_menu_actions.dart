@@ -7,6 +7,7 @@ import '../providers/player_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/subsonic_service.dart';
 import '../services/local_music_service.dart';
+import '../services/offline_service.dart';
 
 /// Aktionen, die sowohl aus dem Song-Optionsmenü (drei Punkte bei einem
 /// Titel) als auch aus dem "..."-Menü der Now-Playing-Ansicht heraus
@@ -70,6 +71,43 @@ class SongMenuActions {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// Nur Server-Songs lassen sich herunterladen (lokale liegen schon auf dem Gerät).
+  static bool canDownload(Song song) => !song.isLocal;
+
+  static bool isDownloaded(Song song) =>
+      OfflineService().isSongExported(song);
+
+  /// Lädt die Originaldatei des Songs (Name und Format wie auf dem Server,
+  /// z. B. .flac bleibt .flac) in den Download-Ordner des Geräts. Auch bei
+  /// bereits vorhandenem Download erlaubt ("Nochmals herunterladen").
+  static Future<void> downloadSong(BuildContext context, Song song) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final subsonic = Provider.of<SubsonicService>(context, listen: false);
+    final offline = OfflineService();
+
+    final again = offline.isSongExported(song);
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(again
+            ? '"${song.title}" wird erneut heruntergeladen ...'
+            : '"${song.title}" wird heruntergeladen ...'),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    final savedName = await offline.exportSongOriginal(song, subsonic);
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(savedName != null
+            ? 'Gespeichert als "$savedName"'
+            : 'Download von "${song.title}" fehlgeschlagen'),
+        duration: const Duration(seconds: 4),
       ),
     );
   }

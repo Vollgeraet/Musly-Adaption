@@ -87,11 +87,17 @@ class OfflineService {
   static const String _keyParallelDownloads = 'parallel_downloads_count';
   static const String _keyKeepScreenOn = 'offline_keep_screen_on';
   static const String _keyCustomDownloadPath = 'offline_custom_download_path';
+  static const String _keyExportedFiles = 'offline_exported_files';
 
   static const int _defaultParallelDownloads = 3;
   static const int _maxParallelDownloads = 5;
 
   Map<String, int> _expectedSizes = {};
+
+  /// Songs, die über "Song herunterladen" als Originaldatei (mit Originalname
+  /// und -endung) gespeichert wurden: Song-ID -> Dateiname im Download-Ordner.
+  /// Diese Dateien gehören NICHT zum Offline-Cache der App (kein <id>.mp3).
+  Map<String, String> _exportedFiles = {};
 
   final ValueNotifier<Set<String>> queuedPlaylistIds = ValueNotifier({});
 
@@ -150,6 +156,14 @@ class OfflineService {
       } catch (_) {}
     }
 
+    final exportedJson = _prefs?.getString(_keyExportedFiles);
+    if (exportedJson != null) {
+      try {
+        final raw = json.decode(exportedJson) as Map<String, dynamic>;
+        _exportedFiles = raw.map((k, v) => MapEntry(k, v.toString()));
+      } catch (_) {}
+    }
+
     final prefsIds = getDownloadedSongIds().toSet();
 
     final diskIds = <String>{};
@@ -157,6 +171,10 @@ class OfflineService {
     if (await offDir.exists()) {
       await for (final entity in offDir.list()) {
         if (entity is File && entity.path.endsWith('.mp3')) {
+          // Exportierte Originaldateien sind keine Offline-Cache-Einträge.
+          if (_exportedFiles.values.contains(entity.path.split('/').last)) {
+            continue;
+          }
           final songId = entity.path.split('/').last.replaceAll('.mp3', '');
           if (_isFileValid(songId, entity)) diskIds.add(songId);
         }
@@ -422,13 +440,22 @@ class OfflineService {
     }
 
     final filePath = _getSongPath(song.id);
+    // Temp-Datei im App-eigenen Cache, NICHT neben der Zieldatei: Bei einem
+    // eigenen Download-Pfad (z. B. /storage/emulated/0/Music/...) erlaubt
+    // Android (Scoped Storage) nur Medien-Endungen; eine ".part"-Datei dort
+    // scheitert mit "Operation not permitted".
+    final tmpDir = await getTemporaryDirectory();
+    final tmpPath = '${tmpDir.path}/${_sanitizeId(song.id)}.download';
     try {
       final url = subsonicService.getDownloadUrl(song.id);
 
       final dio = Dio();
+      // Erst in die Temp-Datei laden und nach erfolgreicher Prüfung ans Ziel
+      // kopieren: So bleibt bei einem Abbruch oder Fehlschlag eines erneuten
+      // Downloads die vorhandene Datei intakt.
       await dio.download(
         url,
-        filePath,
+        tmpPath,
         onReceiveProgress: (received, total) {
           if (total > 0 && onProgress != null) {
             onProgress(received / total);
@@ -436,9 +463,18 @@ class OfflineService {
         },
       );
 
-      if (!isSongDownloaded(song.id)) {
+      // Datei selbst prüfen: Die ID steht zu diesem Zeitpunkt noch nicht in
+      // downloadedSongIds (wird erst weiter unten eingetragen), deshalb darf
+      // hier nicht isSongDownloaded() verwendet werden.
+      if (!_isFileValid(song.id, File(tmpPath))) {
         throw Exception('Downloaded file for ${song.id} failed size check');
       }
+      // copy statt rename: Cache und Ziel können auf verschiedenen
+      // Dateisystemen liegen (rename würde dann fehlschlagen).
+      await File(tmpPath).copy(filePath);
+      try {
+        await File(tmpPath).delete();
+      } catch (_) {}
       final downloadedIds = getDownloadedSongIds();
       if (!downloadedIds.contains(song.id)) {
         downloadedIds.add(song.id);
@@ -481,8 +517,115 @@ class OfflineService {
 
       return true;
     } catch (e) {
+      try {
+        final tmp = File(tmpPath);
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
       debugPrint('Error downloading song: $e');
       return false;
+    }
+  }
+
+  /// Wurde der Song schon als Originaldatei in den Download-Ordner geladen
+  /// (und liegt die Datei noch dort)?
+  bool isSongExported(Song song) {
+    final dir = _offlineDir;
+    final name = _exportedFiles[song.id];
+    if (dir == null || name == null) return false;
+    return File('$dir/$name').existsSync();
+  }
+
+  static String _safeFileName(String name) {
+    var n = name.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '_').trim();
+    n = n.replaceFirst(RegExp(r'^\.+'), '_');
+    return n.isEmpty ? 'song' : n;
+  }
+
+  /// Lädt die Originaldatei des Songs unverändert in den Download-Ordner:
+  /// Dateiname und Endung wie auf dem Server (z. B. "01 - Titel.flac"),
+  /// kein Transcoding, keine Umbenennung auf .mp3. Der Name kommt vom
+  /// echten Dateipfad, den Navidrome mit "Report Real Path" liefert.
+  /// Gibt den gespeicherten Dateinamen zurück, bei Fehlern null.
+  Future<String?> exportSongOriginal(
+    Song song,
+    SubsonicService subsonicService, {
+    Function(double progress)? onProgress,
+  }) async {
+    if (_offlineDir == null) await initialize();
+    final dirPath = _offlineDir!;
+
+    String? remotePath;
+    try {
+      remotePath = await subsonicService.fetchSongPath(song.id);
+    } catch (_) {}
+    if (remotePath == null || remotePath.isEmpty) remotePath = song.path;
+
+    // Temp-Datei im App-Cache (siehe Hinweis bei downloadSong).
+    final tmpDir = await getTemporaryDirectory();
+    final tmpPath = '${tmpDir.path}/${_sanitizeId(song.id)}.export';
+    try {
+      final response = await Dio().download(
+        subsonicService.getDownloadUrl(song.id),
+        tmpPath,
+        onReceiveProgress: (received, total) {
+          if (total > 0 && onProgress != null) onProgress(received / total);
+        },
+      );
+
+      final len = await File(tmpPath).length();
+      final expected = song.size;
+      if (len == 0 || (expected != null && expected > 0 && len < expected)) {
+        throw Exception('Download unvollständig ($len von $expected Bytes)');
+      }
+
+      String? name;
+      if (remotePath != null && remotePath.isNotEmpty) {
+        name = remotePath.split(RegExp(r'[\\/]')).last;
+      }
+      if (name == null || name.isEmpty) {
+        final cd = response.headers.value('content-disposition');
+        final m = cd == null
+            ? null
+            : RegExp(r'filename="?([^";]+)"?', caseSensitive: false)
+                .firstMatch(cd);
+        name = m?.group(1);
+      }
+      if (name == null || name.isEmpty) {
+        name = '${song.artist ?? 'Unbekannt'} - ${song.title}'
+            '.${song.suffix ?? 'mp3'}';
+      }
+      final safe = _safeFileName(name);
+
+      // Gleichen Namen nur überschreiben, wenn es unsere eigene frühere
+      // Datei zu diesem Song ist; sonst "Name (2).ext" usw.
+      final own = _exportedFiles[song.id];
+      var finalName = safe;
+      if (finalName != own && File('$dirPath/$finalName').existsSync()) {
+        final dot = safe.lastIndexOf('.');
+        final base = dot > 0 ? safe.substring(0, dot) : safe;
+        final ext = dot > 0 ? safe.substring(dot) : '';
+        var i = 2;
+        do {
+          finalName = '$base ($i)$ext';
+          i++;
+        } while (finalName != own && File('$dirPath/$finalName').existsSync());
+      }
+
+      await File(tmpPath).copy('$dirPath/$finalName');
+      try {
+        await File(tmpPath).delete();
+      } catch (_) {}
+
+      _exportedFiles[song.id] = finalName;
+      await _prefs?.setString(_keyExportedFiles, json.encode(_exportedFiles));
+      return finalName;
+    } catch (e) {
+      try {
+        final tmp = File(tmpPath);
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
+      debugPrint('Error exporting song: $e');
+      return null;
     }
   }
 

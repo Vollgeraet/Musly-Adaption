@@ -46,12 +46,16 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
     final dividerColor = isDark ? AppTheme.darkDivider : AppTheme.lightDivider;
     final canDelete = SongMenuActions.canDeletePermanently(widget.song);
+    final canDownload = SongMenuActions.canDownload(widget.song);
+    final downloaded = SongMenuActions.isDownloaded(widget.song);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppTheme.darkElevated : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-      ),
+    // Material statt Container+BoxDecoration: ListTile malt Hintergrund und
+    // Ink-Effekte auf dem nächsten Material-Vorfahren; eine farbige
+    // DecoratedBox dazwischen verdeckt sie (und löst eine Assertion aus).
+    return Material(
+      color: isDark ? AppTheme.darkElevated : Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
       child: SafeArea(
         top: false,
         child: Column(
@@ -170,6 +174,20 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                       icon: Icons.share_rounded,
                       title: 'Teilen',
                       enabled: false,
+                    ),
+                    _OptionTile(
+                      icon: Icons.download_rounded,
+                      title: downloaded
+                          ? 'Nochmals herunterladen'
+                          : 'Song herunterladen',
+                      enabled: canDownload,
+                      onTap: canDownload
+                          ? () {
+                              Navigator.pop(context);
+                              SongMenuActions.downloadSong(
+                                  context, widget.song);
+                            }
+                          : null,
                     ),
                     _OptionTile(
                       icon: Icons.delete_forever_rounded,

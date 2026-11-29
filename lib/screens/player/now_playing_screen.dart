@@ -204,6 +204,35 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     super.dispose();
   }
 
+  /// Wischen auf dem Cover wechselt die Hauptansicht (Navigationsleiste):
+  /// nach links -> Bibliothek (rechts vom Player), nach rechts -> Alle Songs
+  /// (links vom Player). Vorher: vorheriger/nächster Song.
+  void _onCoverSwipe(DragEndDetails details) {
+    final vel = details.primaryVelocity;
+    if (vel == null) return;
+    if (vel < -250) {
+      NavigationHelper.switchToTab(2);
+    } else if (vel > 250) {
+      NavigationHelper.switchToTab(0);
+    }
+  }
+
+  void _showLyricsPage() {
+    if (_currentPage != 1) {
+      _pageController.animateToPage(1,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut);
+    }
+  }
+
+  void _showMainPage() {
+    if (_currentPage != 0) {
+      _pageController.animateToPage(0,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut);
+    }
+  }
+
   void _closeOrSwitchTab() {
     if (widget.embedded) {
       NavigationHelper.switchToTab(0);
@@ -245,6 +274,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                     colors: _bgColors,
                     child: PageView(
                       controller: _pageController,
+                      // Auf der Hauptseite sind Wischgesten für den Tab-Wechsel
+                      // reserviert; Lyrics öffnen per Tippen aufs Cover. Von der
+                      // Lyrics-Seite aus bleibt Wischen zur Warteschlange möglich.
+                      physics: _currentPage == 0
+                          ? const NeverScrollableScrollPhysics()
+                          : const PageScrollPhysics(),
                       onPageChanged: (index) {
                         setState(() {
                           _currentPage = index;
@@ -259,7 +294,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           effectiveLeftPadding: effectiveLeftPadding,
                           effectiveRightPadding: effectiveRightPadding,
                         ),
-                        _fetchedLyrics.isNotEmpty
+                        GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          onTap: _showMainPage,
+                          child: _fetchedLyrics.isNotEmpty
                             ? StreamBuilder<Duration>(
                                 stream: Provider.of<PlayerProvider>(context,
                                         listen: false)
@@ -293,6 +331,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                             fontSize: 18),
                                       ),
                               ),
+                        ),
                         const QueueView(),
                       ],
                     ),
@@ -681,16 +720,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           aspectRatio: 1.0,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onHorizontalDragEnd: (details) {
-                              final vel = details.primaryVelocity;
-                              if (vel != null) {
-                                if (vel < -250) {
-                                  provider.skipNext();
-                                } else if (vel > 250) {
-                                  provider.skipPrevious();
-                                }
-                              }
-                            },
+                            onTap: _showLyricsPage,
+                            onHorizontalDragEnd: _onCoverSwipe,
                             child: AlbumArtView(
                               image: _currentImageProvider ?? widget.image,
                               tag: currentSong?.id ?? widget.heroTag,
@@ -846,16 +877,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                       aspectRatio: 1.0,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onHorizontalDragEnd: (details) {
-                          final vel = details.primaryVelocity;
-                          if (vel != null) {
-                            if (vel < -250) {
-                              provider.skipNext();
-                            } else if (vel > 250) {
-                              provider.skipPrevious();
-                            }
-                          }
-                        },
+                        onTap: _showLyricsPage,
+                        onHorizontalDragEnd: _onCoverSwipe,
                         child: AlbumArtView(
                           image: _currentImageProvider ?? widget.image,
                           tag: currentSong?.id ?? widget.heroTag,
