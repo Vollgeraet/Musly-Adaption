@@ -2570,27 +2570,39 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _shuffleEnabled = forceValue ?? !_shuffleEnabled;
     _shuffleHistory.clear();
     if (_shuffleEnabled && _queue.length > 1 && _currentSong != null) {
-      final currentSong = _currentSong!;
-      _queue.shuffle();
-      _queue.remove(currentSong);
-      _queue.insert(0, currentSong);
-      _currentIndex = 0;
-      if (_concatenatingSource != null) {
-        // Aktuelle Wiedergabeposition mitnehmen: Das Neuaufbauen der Quelle
-        // startete den Song sonst von vorn.
-        final resumeAt = _audioPlayer.position;
-        _buildAndSetConcatenatingSource(
-          initialIndex: 0,
-          initialPosition: resumeAt,
-        ).catchError((e) {
-          debugPrint('Error rebuilding concatenating source after shuffle: $e');
-        });
+      // Nur die Titel NACH dem aktuellen mischen. Der laufende Song und alles
+      // davor bleiben unberührt, die Wiedergabe läuft ohne Unterbrechung
+      // weiter (ein kompletter Neuaufbau der Quelle ließ sie hörbar stocken).
+      final cur = _currentIndex.clamp(0, _queue.length - 1);
+      final tail = _queue.sublist(cur + 1)..shuffle();
+      _queue.replaceRange(cur + 1, _queue.length, tail);
+      final src = _concatenatingSource;
+      if (src != null && tail.isNotEmpty) {
+        _replaceSourceTail(src, cur, tail);
       }
       _saveQueueState();
     }
     _storageService.saveShuffleMode(_shuffleEnabled);
     notifyListeners();
     _updateAllServices();
+  }
+
+  /// Ersetzt in der laufenden Quelle nur den Teil nach dem aktuellen Titel.
+  Future<void> _replaceSourceTail(
+    ConcatenatingAudioSource src,
+    int cur,
+    List<Song> tail,
+  ) async {
+    try {
+      // Erst bauen, dann tauschen: so ist die Lücke minimal.
+      final children = await Future.wait(tail.map(_buildAudioSourceForSong));
+      if (src.length > cur + 1) {
+        await src.removeRange(cur + 1, src.length);
+      }
+      await src.addAll(children);
+    } catch (e) {
+      debugPrint('Error reordering queue after shuffle: $e');
+    }
   }
 
   void setRepeatModeIndex(int? idx) {

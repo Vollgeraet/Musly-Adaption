@@ -170,7 +170,10 @@ class _StraightArrowsPainter extends CustomPainter {
     // halbtransparenter Farbe würden sich einzeln gezeichnete Striche an
     // Spitzen und Übergängen doppelt überlagern (heller wirken).
     final path = Path();
-    for (final y in [size.height * 0.34, size.height * 0.68]) {
+    // Abstand der Pfeile = 2 x Flügelhöhe, damit der untere Flügel des oberen
+    // und der obere Flügel des unteren Pfeils sich in einem Punkt treffen.
+    final cy = size.height / 2;
+    for (final y in [cy - 4.5, cy + 4.5]) {
       final left = size.width * 0.12;
       final right = size.width * 0.88;
       path

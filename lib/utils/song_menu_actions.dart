@@ -9,6 +9,7 @@ import '../services/subsonic_service.dart';
 import '../services/local_music_service.dart';
 import '../services/offline_service.dart';
 import '../widgets/common/floating_toast.dart';
+import '../widgets/modals/playlist_picker_dialog.dart';
 
 /// Aktionen, die sowohl aus dem Song-Optionsmenü (drei Punkte bei einem
 /// Titel) als auch aus dem "..."-Menü der Now-Playing-Ansicht heraus
@@ -180,159 +181,9 @@ class SongMenuActions {
     }
   }
 
+  /// Zentral schwebender Dialog: Wiedergabelisten wählen (hinzufügen) oder
+  /// nur die Listen, die den Song enthalten (entfernen).
   static void showPlaylistPicker(BuildContext context, Song song) {
-    final libraryProvider = Provider.of<LibraryProvider>(
-      context,
-      listen: false,
-    );
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      useRootNavigator: true,
-      builder: (context) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 8),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  Text(
-                    AppLocalizations.of(context)!.addToPlaylist,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (libraryProvider.playlists.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(AppLocalizations.of(context)!.noPlaylists),
-              )
-            else
-              ...libraryProvider.playlists.map(
-                (playlist) => ListTile(
-                  leading: const Icon(Icons.queue_music_rounded),
-                  title: Text(playlist.name),
-                  subtitle: Text(AppLocalizations.of(context)!
-                      .songsCount(playlist.songCount ?? 0)),
-                  onTap: () async {
-                    Navigator.pop(context);
-
-                    final subsonicService = Provider.of<SubsonicService>(
-                      context,
-                      listen: false,
-                    );
-                    final l10n = AppLocalizations.of(context)!;
-                    final messenger = ScaffoldMessenger.of(context);
-
-                    bool isDuplicate = false;
-                    try {
-                      final fullPlaylist =
-                          await subsonicService.getPlaylist(playlist.id);
-                      final existingSongs =
-                          fullPlaylist.songs ?? playlist.songs ?? [];
-                      isDuplicate = existingSongs.any(
-                        (s) =>
-                            s.id == song.id ||
-                            (s.title.trim().toLowerCase() ==
-                                    song.title.trim().toLowerCase() &&
-                                (s.artist ?? '').trim().toLowerCase() ==
-                                    (song.artist ?? '').trim().toLowerCase()),
-                      );
-                    } catch (_) {
-                      if (playlist.songs != null) {
-                        isDuplicate =
-                            playlist.songs!.any((s) => s.id == song.id);
-                      }
-                    }
-
-                    if (isDuplicate) {
-                      if (!context.mounted) return;
-                      final confirmed = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: Text(l10n.alreadyInPlaylist),
-                          content: Text(
-                            l10n.alreadyInPlaylistConfirm(
-                                song.title, playlist.name),
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: Text(l10n.cancel),
-                            ),
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: Text(l10n.addAnyway),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirmed != true) return;
-                    }
-
-                    try {
-                      await subsonicService.updatePlaylist(
-                        playlistId: playlist.id,
-                        songIdsToAdd: [song.id],
-                      );
-                      await libraryProvider.loadPlaylists();
-
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Row(
-                            children: [
-                              const Icon(Icons.check_circle, color: Colors.white),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                    'Added "${song.title}" to ${playlist.name}'),
-                              ),
-                            ],
-                          ),
-                          duration: const Duration(seconds: 2),
-                          backgroundColor: Colors.green,
-                        ),
-                      );
-                    } catch (e) {
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Row(
-                            children: [
-                              const Icon(Icons.error, color: Colors.white),
-                              const SizedBox(width: 8),
-                              Expanded(child: Text(l10n.errorAddingToPlaylist(e))),
-                            ],
-                          ),
-                          duration: const Duration(seconds: 3),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
-                  },
-                ),
-              ),
-            const SizedBox(height: 16),
-          ],
-        ),
-      ),
-    );
+    PlaylistPickerDialog.show(context, song);
   }
 }
