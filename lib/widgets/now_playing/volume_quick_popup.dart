@@ -61,71 +61,65 @@ class _VolumeQuickPopupState extends State<VolumeQuickPopup> {
     final baseVolume = isRemote ? player.volume : _systemVolume;
     final currentVolume = _isDragging ? _dragValue : baseVolume;
     final stepLabel = (currentVolume.clamp(0.0, 1.0) * _steps).round().toString();
-    final duration = player.duration;
-    final durationLabel = duration == Duration.zero
-        ? '--:--'
-        : '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}';
+    final screenWidth = MediaQuery.of(context).size.width;
 
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.volume_down_rounded, color: Colors.white70, size: 18),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 16,
-            child: Text(
-              stepLabel,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragStart: (details) {
-                setState(() {
-                  _isDragging = true;
-                  _dragValue = baseVolume;
-                });
-              },
-              onHorizontalDragUpdate: (details) {
-                final box = context.findRenderObject() as RenderBox;
-                final dx = details.localPosition.dx.clamp(0.0, box.size.width);
-                final val = (dx / box.size.width).clamp(0.0, 1.0);
-                setState(() => _dragValue = val);
-                _onVolumeChanged(val, player);
-              },
-              onHorizontalDragEnd: (details) => setState(() => _isDragging = false),
-              onTapDown: (details) {
-                final box = context.findRenderObject() as RenderBox;
-                final dx = details.localPosition.dx.clamp(0.0, box.size.width);
-                final val = (dx / box.size.width).clamp(0.0, 1.0);
-                setState(() => _dragValue = val);
-                _onVolumeChanged(val, player);
-              },
-              child: SizedBox(
-                height: 20,
-                child: CustomPaint(
-                  size: const Size(double.infinity, 20),
-                  painter: _RedDotSliderPainter(volume: currentVolume),
+    // Gleiche Höhe wie die Fortschrittsleiste (30), damit sich beim Ein- und
+    // Ausblenden nichts verschiebt oder skaliert.
+    return SizedBox(
+      height: 30,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth;
+          // Leiste beginnt dort, wo die Startzeit steht (linker Rand) und
+          // endet bei ca. 75 % der Bildschirmbreite.
+          final byScreen = screenWidth * 0.75 - (screenWidth - maxWidth) / 2;
+          final barWidth = byScreen.clamp(maxWidth * 0.5, maxWidth * 0.9);
+
+          double valueAt(double dx) =>
+              (dx.clamp(0.0, barWidth) / barWidth).clamp(0.0, 1.0);
+
+          return Row(
+            children: [
+              SizedBox(
+                width: barWidth,
+                height: 30,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: (details) {
+                    setState(() {
+                      _isDragging = true;
+                      _dragValue = baseVolume;
+                    });
+                  },
+                  onHorizontalDragUpdate: (details) {
+                    final val = valueAt(details.localPosition.dx);
+                    setState(() => _dragValue = val);
+                    _onVolumeChanged(val, player);
+                  },
+                  onHorizontalDragEnd: (details) =>
+                      setState(() => _isDragging = false),
+                  onTapDown: (details) {
+                    final val = valueAt(details.localPosition.dx);
+                    setState(() => _dragValue = val);
+                    _onVolumeChanged(val, player);
+                  },
+                  child: CustomPaint(
+                    size: Size(barWidth, 30),
+                    painter: _RedDotSliderPainter(volume: currentVolume),
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            durationLabel,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-        ],
+              const SizedBox(width: 12),
+              const Icon(Icons.volume_down_rounded,
+                  color: Colors.white70, size: 18),
+              const SizedBox(width: 4),
+              Text(
+                stepLabel,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -22,14 +22,16 @@ class _PlaybackProgressSliderState extends State<PlaybackProgressSlider> {
   bool _isDragging = false;
   double _dragValue = 0.0;
 
+  /// Zeit ohne führende Null bei den Minuten: 0:00, 4:25, 12:03 (ab einer
+  /// Stunde 1:05:09).
   String _formatDuration(Duration duration) {
     String twoDigits(int n) => n.toString().padLeft(2, "0");
-    String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
-    String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
+    final seconds = twoDigits(duration.inSeconds.remainder(60));
     if (duration.inHours > 0) {
-      return "${duration.inHours}:$twoDigitMinutes:$twoDigitSeconds";
+      final minutes = twoDigits(duration.inMinutes.remainder(60));
+      return "${duration.inHours}:$minutes:$seconds";
     }
-    return "$twoDigitMinutes:$twoDigitSeconds";
+    return "${duration.inMinutes}:$seconds";
   }
 
   @override
@@ -41,72 +43,92 @@ class _PlaybackProgressSliderState extends State<PlaybackProgressSlider> {
     final safeMax = maxDuration > 0 ? maxDuration : 1.0;
     final progress = (currentDuration / safeMax).clamp(0.0, 1.0);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (details) {
-            setState(() {
-              _isDragging = true;
-            });
-          },
-          onHorizontalDragUpdate: (details) {
-            final box = context.findRenderObject() as RenderBox;
-            final dx = details.localPosition.dx.clamp(0.0, box.size.width);
-            setState(() {
-              _dragValue = (dx / box.size.width) * safeMax;
-            });
-          },
-          onHorizontalDragEnd: (details) {
-            setState(() {
-              _isDragging = false;
-            });
-            widget.onChanged(Duration(milliseconds: _dragValue.toInt()));
-          },
-          onTapDown: (details) {
-            final box = context.findRenderObject() as RenderBox;
-            final dx = details.localPosition.dx.clamp(0.0, box.size.width);
-            final tapValue = (dx / box.size.width) * safeMax;
-            widget.onChanged(Duration(milliseconds: tapValue.toInt()));
-          },
-          child: Container(
-            height: 30,
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: CustomPaint(
-              size: const Size(double.infinity, 30),
-              painter: _SliderPainter(
-                progress: progress,
-                isDragging: _isDragging,
-                activeColor: widget.accentColor,
-                inactiveColor: Colors.white.withValues(alpha: 0.3),
-              ),
+    final labelStyle = TextStyle(
+      color: Colors.white.withValues(alpha: 0.7),
+      fontSize: 12,
+      fontWeight: FontWeight.w500,
+    );
+    final positionLabel =
+        _formatDuration(Duration(milliseconds: currentDuration.toInt()));
+    final totalLabel = _formatDuration(widget.duration);
+    // Beide Zeitfelder gleich breit (nach der Gesamtzeit bemessen), damit die
+    // Leiste beim Hochzählen nicht hin- und herspringt.
+    final labelWidth = totalLabel.length * 7.2 + 2;
+
+    return SizedBox(
+      height: 30,
+      child: Row(
+        children: [
+          SizedBox(
+            width: labelWidth,
+            child: Text(
+              positionLabel,
+              style: labelStyle,
+              textAlign: TextAlign.left,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              _formatDuration(Duration(milliseconds: currentDuration.toInt())),
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.7),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onHorizontalDragStart: (details) {
+                    setState(() {
+                      _isDragging = true;
+                    });
+                  },
+                  onHorizontalDragUpdate: (details) {
+                    final dx = details.localPosition.dx.clamp(0.0, w);
+                    setState(() {
+                      _dragValue = (dx / w) * safeMax;
+                    });
+                  },
+                  onHorizontalDragEnd: (details) {
+                    setState(() {
+                      _isDragging = false;
+                    });
+                    widget.onChanged(Duration(milliseconds: _dragValue.toInt()));
+                  },
+                  onTapDown: (details) {
+                    final dx = details.localPosition.dx.clamp(0.0, w);
+                    final tapValue = (dx / w) * safeMax;
+                    widget.onChanged(Duration(milliseconds: tapValue.toInt()));
+                  },
+                  child: SizedBox(
+                    height: 30,
+                    child: CustomPaint(
+                      size: Size(w, 30),
+                      painter: _SliderPainter(
+                        progress: progress,
+                        isDragging: _isDragging,
+                        activeColor: widget.accentColor,
+                        inactiveColor: Colors.white.withValues(alpha: 0.3),
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-            Text(
-              _formatDuration(widget.duration),
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.7),
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: labelWidth,
+            child: Text(
+              totalLabel,
+              style: labelStyle,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.visible,
             ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
