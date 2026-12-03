@@ -63,61 +63,93 @@ class _VolumeQuickPopupState extends State<VolumeQuickPopup> {
     final stepLabel = (currentVolume.clamp(0.0, 1.0) * _steps).round().toString();
     final screenWidth = MediaQuery.of(context).size.width;
 
-    // Gleiche Höhe wie die Fortschrittsleiste (30), damit sich beim Ein- und
-    // Ausblenden nichts verschiebt oder skaliert.
+    // Der Platz im Layout bleibt so hoch wie die Fortschrittsleiste (30), das
+    // Fenster selbst ist höher und ragt darüber hinaus (OverflowBox), damit
+    // sich beim Einblenden nichts verschiebt oder skaliert.
     return SizedBox(
       height: 30,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final maxWidth = constraints.maxWidth;
-          // Leiste beginnt dort, wo die Startzeit steht (linker Rand) und
-          // endet bei ca. 75 % der Bildschirmbreite.
+          // Fenster beginnt links (wo die Startzeit steht) und endet bei ca.
+          // 75 % der Bildschirmbreite.
           final byScreen = screenWidth * 0.75 - (screenWidth - maxWidth) / 2;
-          final barWidth = byScreen.clamp(maxWidth * 0.5, maxWidth * 0.9);
+          final windowWidth = byScreen.clamp(maxWidth * 0.5, maxWidth);
 
-          double valueAt(double dx) =>
-              (dx.clamp(0.0, barWidth) / barWidth).clamp(0.0, 1.0);
-
-          return Row(
-            children: [
-              SizedBox(
-                width: barWidth,
-                height: 30,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart: (details) {
-                    setState(() {
-                      _isDragging = true;
-                      _dragValue = baseVolume;
-                    });
-                  },
-                  onHorizontalDragUpdate: (details) {
-                    final val = valueAt(details.localPosition.dx);
-                    setState(() => _dragValue = val);
-                    _onVolumeChanged(val, player);
-                  },
-                  onHorizontalDragEnd: (details) =>
-                      setState(() => _isDragging = false),
-                  onTapDown: (details) {
-                    final val = valueAt(details.localPosition.dx);
-                    setState(() => _dragValue = val);
-                    _onVolumeChanged(val, player);
-                  },
-                  child: CustomPaint(
-                    size: Size(barWidth, 30),
-                    painter: _RedDotSliderPainter(volume: currentVolume),
+          return OverflowBox(
+            alignment: Alignment.centerLeft,
+            minWidth: 0,
+            maxWidth: windowWidth,
+            minHeight: 0,
+            maxHeight: 44,
+            child: Container(
+              width: windowWidth,
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xE62A2A2A),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.volume_down_rounded,
+                      color: Colors.white70, size: 22),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 24,
+                    child: Text(
+                      stepLabel,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final barWidth = c.maxWidth;
+                        double valueAt(double dx) =>
+                            (dx.clamp(0.0, barWidth) / barWidth)
+                                .clamp(0.0, 1.0);
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragStart: (details) {
+                            setState(() {
+                              _isDragging = true;
+                              _dragValue = baseVolume;
+                            });
+                          },
+                          onHorizontalDragUpdate: (details) {
+                            final val = valueAt(details.localPosition.dx);
+                            setState(() => _dragValue = val);
+                            _onVolumeChanged(val, player);
+                          },
+                          onHorizontalDragEnd: (details) =>
+                              setState(() => _isDragging = false),
+                          onTapDown: (details) {
+                            final val = valueAt(details.localPosition.dx);
+                            setState(() => _dragValue = val);
+                            _onVolumeChanged(val, player);
+                          },
+                          child: SizedBox(
+                            height: 30,
+                            child: CustomPaint(
+                              size: Size(barWidth, 30),
+                              painter:
+                                  _RedDotSliderPainter(volume: currentVolume),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  // Abstand rechts wie zwischen Symbol und Zahl, die Leiste
+                  // endet also nicht am Fensterrand.
+                  const SizedBox(width: 12),
+                ],
               ),
-              const SizedBox(width: 12),
-              const Icon(Icons.volume_down_rounded,
-                  color: Colors.white70, size: 18),
-              const SizedBox(width: 4),
-              Text(
-                stepLabel,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
-              ),
-            ],
+            ),
           );
         },
       ),

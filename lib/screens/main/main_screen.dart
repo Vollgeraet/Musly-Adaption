@@ -15,6 +15,10 @@ import 'package:musly/theme/app_theme.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/widgets/widgets.dart';
 import 'package:musly/widgets/common/swipeable_tab_stack.dart';
+import 'package:musly/widgets/common/floating_toast.dart';
+import 'package:musly/widgets/common/sleep_timer_dialog.dart';
+import 'package:musly/widgets/common/song_list_header.dart';
+import 'package:musly/screens/settings/settings_screen.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'all_songs_tab.dart';
 import 'now_playing_tab.dart';
@@ -750,70 +754,212 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  /// Menü unten rechts (Drei-Punkte-Eintrag der Navigationsleiste).
+  void _showMoreMenu(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomInset = MediaQuery.of(context).padding.bottom;
+
+    showGeneralDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      barrierLabel: 'Menü',
+      barrierColor: Colors.transparent,
+      transitionDuration: const Duration(milliseconds: 120),
+      pageBuilder: (dialogContext, anim1, anim2) {
+        void close() => Navigator.of(dialogContext).pop();
+        return Align(
+          alignment: Alignment.bottomRight,
+          child: Padding(
+            padding: EdgeInsets.only(
+              right: 10,
+              bottom: kBottomNavigationBarHeight + bottomInset + 8,
+            ),
+            child: Material(
+              color: isDark ? AppTheme.darkElevated : Colors.white,
+              elevation: 8,
+              borderRadius: BorderRadius.circular(14),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                width: 240,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const ListMenuTile(
+                      icon: Icons.equalizer_rounded,
+                      title: 'Equalizer',
+                      enabled: false,
+                    ),
+                    ListMenuTile(
+                      icon: Icons.bedtime_outlined,
+                      title: 'Schlummerfunktion',
+                      onTap: () {
+                        close();
+                        showSleepTimerDialog(context);
+                      },
+                    ),
+                    ListMenuTile(
+                      icon: Icons.sync_rounded,
+                      title: 'Scan',
+                      onTap: () {
+                        close();
+                        _scanLibrary();
+                      },
+                    ),
+                    ListMenuTile(
+                      icon: Icons.settings_outlined,
+                      title: 'Einstellungen',
+                      onTap: () {
+                        close();
+                        NavigationHelper.push(context, const SettingsScreen());
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// "Scan": dasselbe wie "Neu laden" im Mehr-Menü von Alle Songs.
+  Future<void> _scanLibrary() async {
+    final library = Provider.of<LibraryProvider>(context, listen: false);
+    final overlay = FloatingToast.overlayOf(context);
+    void toast(String text) {
+      if (overlay != null) FloatingToast.showOn(overlay, text);
+    }
+
+    toast('Bibliothek wird neu geladen ...');
+    try {
+      await library.reloadLibrary();
+      toast('Bibliothek aktualisiert');
+    } catch (_) {
+      toast('Neu laden fehlgeschlagen');
+    }
+  }
+
+  void _onBottomNavTap(int index) {
+    if (index == 4) {
+      _showMoreMenu(context);
+      return;
+    }
+    final navigatorState = NavigationHelper.mobileNavigatorKey.currentState;
+    navigatorState?.popUntil((route) => route.isFirst);
+
+    if (index == 3) {
+      final now = DateTime.now();
+      if (now.difference(_lastSearchTap).inSeconds > 3) {
+        _searchTapCount = 0;
+      }
+      _searchTapCount++;
+      _lastSearchTap = now;
+      if (_searchTapCount >= 11) {
+        _searchTapCount = 0;
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const FantasyScreen()),
+        );
+        return;
+      }
+    } else {
+      _searchTapCount = 0;
+    }
+
+    _goToTab(index);
+  }
+
+  /// Navigationsleiste in vier gleich große Felder: Alle Songs, Player,
+  /// Bibliothek und ein viertes, das sich Suche und Drei-Punkte-Menü teilen.
+  /// Keine Beschriftung, nur Symbole.
   Widget _buildBottomNav(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final l10n = AppLocalizations.of(context)!;
+    final navTheme = theme.bottomNavigationBarTheme;
+    final selectedColor = navTheme.selectedItemColor ?? theme.colorScheme.primary;
+    final unselectedColor = navTheme.unselectedItemColor ?? Colors.grey;
+    final lineColor =
+        isDark ? const Color(0xFF6E6E73) : const Color(0xFFB0B0B5);
+    final indicatorColor = isDark ? Colors.white : Colors.black87;
+    const lineHeight = 2.5;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: isDark ? const Color(0xFF38383A) : const Color(0xFFE5E5EA),
-            width: 0.5,
+    // Breiten in Achteln der Leiste: 2 + 2 + 2 + (1 + 1).
+    const flexes = [2, 2, 2, 1, 1];
+    const indicatorLeft = [0, 2, 4, 6]; // je Tab
+    const indicatorUnits = [2, 2, 2, 1];
+
+    Widget cell(int index, IconData icon, IconData activeIcon) {
+      final selected = index < 4 && _currentIndex == index;
+      return Expanded(
+        flex: flexes[index],
+        child: InkResponse(
+          onTap: () => _onBottomNavTap(index),
+          child: SizedBox(
+            height: kBottomNavigationBarHeight,
+            child: Center(
+              child: Icon(
+                selected ? activeIcon : icon,
+                size: 24,
+                color: selected ? selectedColor : unselectedColor,
+              ),
+            ),
           ),
         ),
-      ),
+      );
+    }
+
+    return Material(
+      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
       child: SafeArea(
         top: false,
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            final navigatorState =
-                NavigationHelper.mobileNavigatorKey.currentState;
-            navigatorState?.popUntil((route) => route.isFirst);
-
-            if (index == 3) {
-              final now = DateTime.now();
-              if (now.difference(_lastSearchTap).inSeconds > 3) {
-                _searchTapCount = 0;
-              }
-              _searchTapCount++;
-              _lastSearchTap = now;
-              if (_searchTapCount >= 11) {
-                _searchTapCount = 0;
-                Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const FantasyScreen()),
-                );
-                return;
-              }
-            } else {
-              _searchTapCount = 0;
-            }
-
-            _goToTab(index);
-          },
-          items: [
-            const BottomNavigationBarItem(
-              icon: Icon(CupertinoIcons.music_note_list),
-              activeIcon: Icon(CupertinoIcons.music_note_list),
-              label: 'Alle Songs',
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                cell(0, CupertinoIcons.music_note_list,
+                    CupertinoIcons.music_note_list),
+                cell(1, CupertinoIcons.play_circle,
+                    CupertinoIcons.play_circle_fill),
+                cell(2, CupertinoIcons.collections,
+                    CupertinoIcons.collections_solid),
+                cell(3, CupertinoIcons.search, CupertinoIcons.search),
+                cell(4, Icons.more_vert_rounded, Icons.more_vert_rounded),
+              ],
             ),
-            const BottomNavigationBarItem(
-              icon: Icon(CupertinoIcons.play_circle),
-              activeIcon: Icon(CupertinoIcons.play_circle_fill),
-              label: 'Player',
+            // Grauer Strich direkt über der Leiste ...
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: lineHeight,
+              child: ColoredBox(color: lineColor),
             ),
-            BottomNavigationBarItem(
-              icon: const Icon(CupertinoIcons.collections),
-              activeIcon: const Icon(CupertinoIcons.collections_solid),
-              label: l10n.library,
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(CupertinoIcons.search),
-              activeIcon: const Icon(CupertinoIcons.search),
-              label: l10n.search,
+            // ... darauf die Markierung, so breit wie das Feld des Tabs.
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: lineHeight,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final unit = constraints.maxWidth / 8;
+                  final tab = _currentIndex.clamp(0, 3);
+                  return Stack(
+                    children: [
+                      AnimatedPositioned(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOut,
+                        left: unit * indicatorLeft[tab],
+                        width: unit * indicatorUnits[tab],
+                        top: 0,
+                        height: lineHeight,
+                        child: ColoredBox(color: indicatorColor),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ],
         ),

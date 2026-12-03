@@ -51,11 +51,14 @@ class PlaybackControls extends StatelessWidget {
           size: 48,
           onTap: onNext,
         ),
+        // Equalizer: Funktion existiert noch nicht -> ausgegraut. (Der
+        // Wiederholen-Schalter sitzt in der Aktionsreihe über der Leiste.)
         _SecondaryControlButton(
-          icon: Icons.repeat,
-          isActive: isRepeatEnabled,
+          icon: Icons.equalizer_rounded,
+          isActive: false,
           activeColor: accentColor,
-          onTap: onRepeatToggle,
+          onTap: () {},
+          enabled: false,
         ),
       ],
     );
@@ -163,12 +166,14 @@ class _SecondaryControlButton extends StatelessWidget {
   final bool isActive;
   final Color activeColor;
   final VoidCallback onTap;
+  final bool enabled;
 
   const _SecondaryControlButton({
     required this.icon,
     required this.isActive,
     required this.activeColor,
     required this.onTap,
+    this.enabled = true,
   });
 
   @override
@@ -179,7 +184,9 @@ class _SecondaryControlButton extends StatelessWidget {
         children: [
           Icon(
             icon,
-            color: isActive ? activeColor : Colors.white.withValues(alpha: 0.5),
+            color: !enabled
+                ? Colors.white.withValues(alpha: 0.2)
+                : (isActive ? activeColor : Colors.white.withValues(alpha: 0.5)),
             size: 24,
           ),
           if (isActive)
@@ -196,10 +203,12 @@ class _SecondaryControlButton extends StatelessWidget {
             ),
         ],
       ),
-      onPressed: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
+      onPressed: !enabled
+          ? null
+          : () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
     );
   }
 }
