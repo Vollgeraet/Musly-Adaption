@@ -608,7 +608,7 @@ class _ServerUnreachableScreen extends StatelessWidget {
             color: Theme.of(ctx).brightness == Brightness.dark
                 ? AppTheme.darkSurface
                 : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
           ),
           child: SafeArea(
             child: Column(

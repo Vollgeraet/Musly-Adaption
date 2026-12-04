@@ -128,7 +128,7 @@ class _JukeboxScreenState extends State<JukeboxScreen> {
                 child: Column(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(6),
                       child: AlbumArtwork(
                         coverArt: song?.coverArt,
                         size: 200,

@@ -295,7 +295,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
               alignment: Alignment.center,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   child: coverUrl != null
                       ? Image.network(coverUrl,
                           width: 180, height: 180, fit: BoxFit.cover)

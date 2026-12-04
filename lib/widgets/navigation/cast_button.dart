@@ -79,7 +79,7 @@ class CastButton extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: isDark ? AppTheme.darkSurface : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         title: Row(
           children: [
             Icon(Icons.cast_connected,
@@ -118,14 +118,14 @@ class CastButton extends StatelessWidget {
                   color: (isDark ? Colors.white : Colors.black).withValues(
                     alpha: 0.05,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
                   children: [
                     if (castService.mediaState.imageUrl != null &&
                         castService.mediaState.imageUrl!.isNotEmpty)
                       ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(6),
                         child: CachedNetworkImage(
                           imageUrl: castService.mediaState.imageUrl!,
                           width: 60,
@@ -248,7 +248,7 @@ class CastButton extends StatelessWidget {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: isDark ? AppTheme.darkSurface : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         title: Row(
           children: [
             Icon(
@@ -290,7 +290,7 @@ class CastButton extends StatelessWidget {
                   color: (isDark ? Colors.white : Colors.black).withValues(
                     alpha: 0.05,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

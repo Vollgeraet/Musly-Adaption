@@ -392,7 +392,7 @@ class _AlbumCollectionScreenState extends State<AlbumCollectionScreen> {
           padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.35),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(6),
           ),
           child: SingleChildScrollView(
             child: Column(

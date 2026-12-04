@@ -85,7 +85,7 @@ class _TvFocusableCardState extends State<TvFocusableCard> {
     final theme = Theme.of(context);
     final isTv = Provider.of<TvDetectionService>(context).isTvMode;
     final primary = theme.colorScheme.primary;
-    final radius = widget.borderRadius ?? BorderRadius.circular(16);
+    final radius = widget.borderRadius ?? BorderRadius.circular(6);
 
     return FocusableActionDetector(
       autofocus: widget.autoFocus,

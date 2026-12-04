@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 /// Größe des Play-Knopfs (dp). Wird auch von der Player-Ansicht gebraucht, um
 /// die Fortschrittsleiste auf die Knöpfe abzustimmen.
-const double playButtonSize = 91.0;
+const double playButtonSize = 77.4; // 86 - 10 %
 
 class PlaybackControls extends StatelessWidget {
   final bool isPlaying;
@@ -46,6 +46,7 @@ class PlaybackControls extends StatelessWidget {
         _MainControlButton(
           icon: Icons.skip_previous_sharp,
           size: 48,
+          iconSize: 40.5, // 45 - 10 % (Feld bleibt 48)
           onTap: onPrevious,
         ),
         // Symbol 69,1 dp = 1,2 x 57,6 (das waren 1,2 x 48): insgesamt ca. 44 %
@@ -59,6 +60,7 @@ class PlaybackControls extends StatelessWidget {
         _MainControlButton(
           icon: Icons.skip_next_sharp,
           size: 48,
+          iconSize: 40.5, // 45 - 10 % (Feld bleibt 48)
           onTap: onNext,
         ),
         // Equalizer: Funktion existiert noch nicht -> ausgegraut. (Der
@@ -135,12 +137,14 @@ class _PlayPauseButtonState extends State<_PlayPauseButton> {
 class _MainControlButton extends StatefulWidget {
   final IconData icon;
   final double size;
+  final double? iconSize;
   final VoidCallback onTap;
 
   const _MainControlButton({
     required this.icon,
     required this.onTap,
     this.size = 48,
+    this.iconSize,
   });
 
   @override
@@ -186,7 +190,7 @@ class _MainControlButtonState extends State<_MainControlButton> {
               child: Center(
                 child: Icon(
                   widget.icon,
-                  size: widget.size,
+                  size: widget.iconSize ?? widget.size,
                   color: Colors.white,
                 ),
               ),

@@ -637,7 +637,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
             height: 32,
             decoration: BoxDecoration(
               color: const Color(0xFF5865F2),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Icon(
               CupertinoIcons.game_controller,
@@ -691,7 +691,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
             height: 32,
             decoration: BoxDecoration(
               color: const Color(0xFF5865F2),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Icon(
               CupertinoIcons.text_bubble,
@@ -790,7 +790,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         height: 32,
         decoration: BoxDecoration(
           color: const Color(0xFF34C759).withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(
           CupertinoIcons.cloud_download,
@@ -842,7 +842,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         height: 32,
         decoration: BoxDecoration(
           color: const Color(0xFF5AC8FA).withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(
           CupertinoIcons.heart_fill,
@@ -891,7 +891,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         height: MediaQuery.of(context).size.height * 0.75,
         decoration: BoxDecoration(
           color: context.isDark ? AppTheme.darkSurface : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
         ),
         child: Column(
           children: [
@@ -1140,7 +1140,7 @@ class _ThemeModeSelector extends StatelessWidget {
                     : (isDark
                         ? Colors.white.withValues(alpha: 0.08)
                         : Colors.black.withValues(alpha: 0.06)),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,

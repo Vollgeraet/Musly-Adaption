@@ -53,7 +53,7 @@ class DownloadPlaylistStatusScreen extends StatelessWidget {
                         .colorScheme
                         .primary
                         .withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: playlist.coverArt != null
                       ? AlbumArtwork(

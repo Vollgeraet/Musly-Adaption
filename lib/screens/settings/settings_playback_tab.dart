@@ -297,7 +297,7 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
               gradient: LinearGradient(
                 colors: [accent, accent.withValues(alpha: 0.6)],
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Icon(
               CupertinoIcons.text_quote,
@@ -350,7 +350,7 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                   colors: [accent, accent.withValues(alpha: 0.6)]),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Icon(CupertinoIcons.slider_horizontal_below_rectangle,
                 color: Colors.white, size: 18),
@@ -437,7 +437,7 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
                   gradient: LinearGradient(
                     colors: [accent, accent.withValues(alpha: 0.6)],
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(
                   CupertinoIcons.link,
@@ -490,7 +490,7 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
                   Theme.of(context).colorScheme.primary.withValues(alpha: 0.6),
                 ],
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Icon(
               CupertinoIcons.waveform,
@@ -565,7 +565,7 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
             decoration: BoxDecoration(
               color: (isWifi ? Colors.green : Colors.orange)
                   .withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -629,7 +629,7 @@ class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
                     gradient: LinearGradient(
                       colors: [accent, accent.withValues(alpha: 0.6)],
                     ),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Icon(
                     Icons.auto_fix_high_rounded,

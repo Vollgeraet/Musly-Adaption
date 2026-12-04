@@ -119,7 +119,7 @@ class RightSidebar extends StatelessWidget {
                                 const Color(0xFFFA243C).withValues(alpha: 0.2),
                             width: 1,
                           ),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
                           children: [
@@ -224,7 +224,7 @@ class _UpcomingSongTileState extends State<_UpcomingSongTile> {
           color: _isHovered
               ? Colors.white.withValues(alpha: 0.05)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
           children: [

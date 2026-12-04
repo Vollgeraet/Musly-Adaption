@@ -43,7 +43,7 @@ class NowPlayingMoreOverlay extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? AppTheme.darkElevated : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: SafeArea(
         top: false,

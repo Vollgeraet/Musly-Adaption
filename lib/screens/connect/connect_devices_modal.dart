@@ -101,8 +101,8 @@ class _ConnectDevicesModalState extends State<ConnectDevicesModal> {
           decoration: BoxDecoration(
             color: surfaceColor,
             borderRadius: widget.isDesktopDialog
-                ? BorderRadius.circular(16)
-                : const BorderRadius.vertical(top: Radius.circular(20)),
+                ? BorderRadius.circular(6)
+                : const BorderRadius.vertical(top: Radius.circular(6)),
             border: widget.isDesktopDialog
                 ? Border.all(color: dividerColor, width: 1)
                 : null,
@@ -246,7 +246,7 @@ class _ConnectDevicesModalState extends State<ConnectDevicesModal> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: primaryColor.withValues(alpha: isDark ? 0.12 : 0.08),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         children: [
@@ -255,7 +255,7 @@ class _ConnectDevicesModalState extends State<ConnectDevicesModal> {
             height: 38,
             decoration: BoxDecoration(
               color: primaryColor.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(Icons.volume_up_rounded, color: primaryColor, size: 20),
           ),
@@ -296,7 +296,7 @@ class _ConnectDevicesModalState extends State<ConnectDevicesModal> {
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
         color: tileBg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Material(
         color: Colors.transparent,
@@ -336,7 +336,7 @@ class _ConnectDevicesModalState extends State<ConnectDevicesModal> {
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
         color: tileBg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Material(
         color: Colors.transparent,

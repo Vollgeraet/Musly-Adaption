@@ -168,7 +168,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
         );
       } else {
@@ -256,7 +256,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
         );
       } else {
@@ -416,14 +416,14 @@ class _AddServerScreenState extends State<AddServerScreen> {
           _errorMessage = null;
         });
       },
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(6),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: isDark
               ? (isSelected ? const Color(0xFF282828) : AppTheme.darkSurface)
               : (isSelected ? Colors.white : const Color(0xFFF9FAFB)),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: isSelected
                 ? primaryColor
@@ -449,7 +449,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
               height: 44,
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: gradient),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: Icon(icon, color: Colors.white, size: 22),
             ),
@@ -539,7 +539,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.red.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
       ),
       child: Row(
@@ -579,7 +579,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: isDark ? AppTheme.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
         ),
@@ -594,7 +594,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 height: 36,
                 decoration: BoxDecoration(
                   color: const Color(0xFFFF3B30).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(CupertinoIcons.sparkles,
                     color: Color(0xFFFF3B30), size: 18),
@@ -656,7 +656,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                     ? const Color(0xFF34C759).withValues(alpha: 0.3)
                     : Colors.grey.withValues(alpha: 0.3),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                    borderRadius: BorderRadius.circular(6)),
               ),
               child: _isConnecting
                   ? const SizedBox(
@@ -719,7 +719,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: isDark ? AppTheme.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
         ),
@@ -736,7 +736,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                   gradient: const LinearGradient(
                     colors: [Color(0xFF34C759), Color(0xFF30B0C7)],
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(CupertinoIcons.folder_fill,
                     color: Colors.white, size: 22),
@@ -781,7 +781,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 backgroundColor: const Color(0xFF34C759),
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(6)),
                 elevation: 0,
               ),
             ),
@@ -837,7 +837,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: isDark ? AppTheme.darkSurface : Colors.white,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color:
                 isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
@@ -864,7 +864,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -889,7 +889,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -901,7 +901,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: Colors.amber.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   border:
                       Border.all(color: Colors.amber.withValues(alpha: 0.3)),
                 ),
@@ -935,7 +935,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -952,7 +952,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -968,7 +968,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -989,7 +989,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -1021,7 +1021,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   borderSide: BorderSide.none,
                 ),
               ),
@@ -1029,7 +1029,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
             const SizedBox(height: 16),
             InkWell(
               onTap: () => setState(() => _showAdvanced = !_showAdvanced),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
@@ -1062,7 +1062,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                   color: isDark
                       ? const Color(0xFF222222)
                       : const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Column(
                   children: [
@@ -1153,7 +1153,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 onPressed: _isConnecting ? null : _connectServer,
                 style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+                      borderRadius: BorderRadius.circular(6)),
                 ),
                 child: _isConnecting
                     ? const SizedBox(

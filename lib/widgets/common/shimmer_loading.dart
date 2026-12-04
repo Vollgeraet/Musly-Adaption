@@ -55,7 +55,7 @@ class AlbumCardShimmer extends StatelessWidget {
               height: size,
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(6),
               ),
             ),
           ),

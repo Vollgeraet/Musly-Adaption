@@ -203,7 +203,7 @@ class ArtistsBottomSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? AppTheme.darkSurface : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
       ),
       child: SafeArea(
         child: Column(

@@ -342,7 +342,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(6),
                           child: Image.asset('assets/logobig.png',
                               fit: BoxFit.cover),
                         ),
@@ -361,13 +361,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   InkWell(
                     onTap: _completeOnboarding,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(6),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                             color: Colors.white.withValues(alpha: 0.12)),
                       ),
@@ -465,7 +465,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                               color: currentItem.highlightColor
                                                   .withValues(alpha: 0.15),
                                               borderRadius:
-                                                  BorderRadius.circular(10),
+                                                  BorderRadius.circular(6),
                                             ),
                                             child: Icon(
                                               feature.icon,
@@ -555,7 +555,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     begin: Alignment.centerLeft,
                                     end: Alignment.centerRight,
                                   ),
-                                  borderRadius: BorderRadius.circular(23),
+                                  borderRadius: BorderRadius.circular(6),
                                   boxShadow: [
                                     BoxShadow(
                                       color: currentItem.glowColor
@@ -569,7 +569,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   color: Colors.transparent,
                                   child: InkWell(
                                     onTap: _onNextPressed,
-                                    borderRadius: BorderRadius.circular(23),
+                                    borderRadius: BorderRadius.circular(6),
                                     child: Padding(
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 28),
@@ -624,7 +624,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.1),
           width: 1,
@@ -711,7 +711,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
         ),
         child: Row(
@@ -744,7 +744,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(6),
           child: Container(
             width: 48,
             height: 48,
@@ -791,7 +791,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(6),
                   child: Image.asset('assets/logobig.png', fit: BoxFit.cover),
                 ),
               ),
@@ -893,7 +893,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                   ),
-                  borderRadius: BorderRadius.circular(26),
+                  borderRadius: BorderRadius.circular(6),
                   boxShadow: [
                     BoxShadow(
                       color: currentItem.glowColor.withValues(alpha: 0.35),
@@ -906,7 +906,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: _onNextPressed,
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(6),
                     child: Center(
                       child: Text(
                         widget.onFinished == null && _currentPage == 2

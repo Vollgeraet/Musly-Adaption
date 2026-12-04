@@ -49,7 +49,7 @@ Future<T?> showFloatingPanel<T>(
               maxWidth: size.width - 2 * sideMargin,
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(6),
               child: Material(
                 color: Colors.transparent,
                 child: builder(dialogContext),

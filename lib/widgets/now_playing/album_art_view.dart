@@ -9,7 +9,7 @@ class AlbumArtView extends StatelessWidget {
     super.key,
     required this.image,
     required this.tag,
-    this.borderRadius = 16.0,
+    this.borderRadius = 6.0,
   });
 
   @override

@@ -34,7 +34,7 @@ class _BrowseCategoryCardState extends State<BrowseCategoryCard> {
         duration: const Duration(milliseconds: 150),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(6),
           child: Container(
             height: 100,
             decoration: BoxDecoration(
@@ -43,7 +43,7 @@ class _BrowseCategoryCardState extends State<BrowseCategoryCard> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(6),
               boxShadow: [
                 BoxShadow(
                   color: widget.gradientColors.first.withValues(alpha: 0.3),
@@ -53,7 +53,7 @@ class _BrowseCategoryCardState extends State<BrowseCategoryCard> {
               ],
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(6),
               child: Stack(
                 children: [
                   Positioned(

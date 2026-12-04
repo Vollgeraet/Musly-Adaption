@@ -105,7 +105,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: isDark ? AppTheme.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
         ),
@@ -132,7 +132,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Icon(icon, color: Colors.white, size: 24),
                 ),
@@ -226,7 +226,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(6)),
                   ),
                 ),
               ],
@@ -352,7 +352,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
               margin: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
                 color: isDark ? AppTheme.darkSurface : Colors.white,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(
                   color: isDark
                       ? Colors.white10
@@ -360,7 +360,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                 ),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(6),
                 child: Column(
                   children: [
                     ...profiles.map((profile) {
@@ -398,7 +398,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                               height: 34,
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(colors: pGradient),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Icon(pIcon, color: Colors.white, size: 18),
                             ),
@@ -427,7 +427,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                                     decoration: BoxDecoration(
                                       color: const Color(0xFF34C759)
                                           .withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       l10n.serverActiveBadge,
@@ -514,7 +514,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFF5856D6), Color(0xFF7B68EE)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(CupertinoIcons.folder, color: Colors.white, size: 18),
       ),

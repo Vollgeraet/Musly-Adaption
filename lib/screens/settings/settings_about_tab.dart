@@ -206,7 +206,7 @@ class _SettingsAboutTabState extends State<SettingsAboutTab> {
         height: 32,
         decoration: BoxDecoration(
           color: iconColor.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(icon, color: iconColor, size: 18),
       ),
@@ -278,7 +278,7 @@ class _SettingsAboutTabState extends State<SettingsAboutTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFF5856D6), Color(0xFFAF52DE)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(Icons.code_rounded, color: Colors.white, size: 18),
       ),
@@ -308,7 +308,7 @@ class _SettingsAboutTabState extends State<SettingsAboutTab> {
         height: 32,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(
           icon,
@@ -440,7 +440,7 @@ class _SettingsAboutTabState extends State<SettingsAboutTab> {
           gradient: LinearGradient(
             colors: [iconColor, iconColor.withValues(alpha: 0.7)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(icon, color: Colors.white, size: 18),
       ),

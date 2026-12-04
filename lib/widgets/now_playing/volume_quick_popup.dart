@@ -88,7 +88,7 @@ class _VolumeQuickPopupState extends State<VolumeQuickPopup> {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 color: const Color(0xE62A2A2A),
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(color: Colors.white24),
               ),
               child: Row(

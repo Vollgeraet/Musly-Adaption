@@ -8,6 +8,7 @@ import '../common/floating_toast.dart';
 import '../modals/song_info_modal.dart';
 import 'now_playing_more_overlay.dart';
 import 'repeat_mode_menu.dart';
+import 'end_action_glyph.dart';
 
 /// Reihe unterhalb von Titel/Interpret: links geclustert Herz, Info,
 /// Playlist+, "..."; rechts Wiederholung (öffnet Musicolet-artiges
@@ -73,16 +74,24 @@ class NowPlayingBottomActions extends StatelessWidget {
           ),
           Consumer<PlayerProvider>(
             builder: (context, provider, _) {
-              final repeatActive = provider.repeatMode != RepeatMode.off;
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _ActionButton(
-                    icon: Icons.repeat_rounded,
-                    color: repeatActive
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.white70,
-                    onTap: () => RepeatModeMenu.show(context, provider),
+                  // Zeigt beide Einstellungen, z. B. "1 | Q".
+                  InkResponse(
+                    radius: 28,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      RepeatModeMenu.show(context, provider);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 13),
+                      child: EndActionSummaryIcon(
+                        player: provider,
+                        color: Colors.white70,
+                      ),
+                    ),
                   ),
                   _ActionButton(
                     icon: Icons.shuffle_rounded,

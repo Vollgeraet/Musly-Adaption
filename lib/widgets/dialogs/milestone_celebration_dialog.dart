@@ -98,7 +98,7 @@ class _MilestoneCelebrationDialogState extends State<MilestoneCelebrationDialog>
                 padding: const EdgeInsets.all(28),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF161722) : Colors.white,
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(6),
                   boxShadow: [
                     BoxShadow(
                       color: const Color(0xFFFFD700).withValues(alpha: 0.3),
@@ -145,7 +145,7 @@ class _MilestoneCelebrationDialogState extends State<MilestoneCelebrationDialog>
                           horizontal: 12, vertical: 4),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFD700).withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         '🏆 ${l10n.milestone50SongsBadge}',
@@ -196,7 +196,7 @@ class _MilestoneCelebrationDialogState extends State<MilestoneCelebrationDialog>
                           foregroundColor: Colors.black,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                         ),
                       ),

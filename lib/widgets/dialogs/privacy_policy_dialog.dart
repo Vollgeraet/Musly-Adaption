@@ -57,7 +57,7 @@ class _PrivacyPolicyDialogState extends State<PrivacyPolicyDialog> {
 
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420, maxHeight: 600),
         child: Column(
@@ -72,7 +72,7 @@ class _PrivacyPolicyDialogState extends State<PrivacyPolicyDialog> {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(20),
+                  top: Radius.circular(6),
                 ),
               ),
               child: Column(
@@ -82,7 +82,7 @@ class _PrivacyPolicyDialogState extends State<PrivacyPolicyDialog> {
                     height: 64,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Icon(
                       CupertinoIcons.shield_fill,
@@ -142,14 +142,14 @@ class _PrivacyPolicyDialogState extends State<PrivacyPolicyDialog> {
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: _openPrivacyPolicy,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(6),
                         child: Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color: const Color(
                               0xFF3B82F6,
                             ).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(6),
                             border: Border.all(
                               color: const Color(
                                 0xFF3B82F6,
@@ -163,7 +163,7 @@ class _PrivacyPolicyDialogState extends State<PrivacyPolicyDialog> {
                                 height: 40,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF3B82F6),
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Icon(
                                   CupertinoIcons.doc_text_fill,
@@ -221,7 +221,7 @@ class _PrivacyPolicyDialogState extends State<PrivacyPolicyDialog> {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         elevation: 0,
                       ),
@@ -268,7 +268,7 @@ class _PrivacyPolicyDialogState extends State<PrivacyPolicyDialog> {
           height: 36,
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(6),
           ),
           child: Icon(icon, color: color, size: 18),
         ),

@@ -56,7 +56,7 @@ class _SupportDialogState extends State<SupportDialog> {
 
     return Dialog(
       backgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       insetPadding: EdgeInsets.symmetric(
         horizontal: isSmallScreen ? 16 : 24,
         vertical: isSmallScreen ? 16 : 24,
@@ -81,7 +81,7 @@ class _SupportDialogState extends State<SupportDialog> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Icon(
                     CupertinoIcons.heart_fill,
@@ -169,7 +169,7 @@ class _SupportDialogState extends State<SupportDialog> {
                       padding: EdgeInsets.symmetric(
                           vertical: isSmallScreen ? 12 : 14),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(6),
                         side: BorderSide(
                           color: isDark ? Colors.grey[700]! : Colors.grey[300]!,
                         ),
@@ -204,12 +204,12 @@ class _SupportDialogState extends State<SupportDialog> {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         child: Container(
           padding: EdgeInsets.all(compact ? 12 : 16),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color: color.withValues(alpha: 0.3),
             ),

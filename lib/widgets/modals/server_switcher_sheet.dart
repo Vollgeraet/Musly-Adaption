@@ -91,7 +91,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
             duration: const Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
         );
       }
@@ -218,7 +218,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
           ),
           decoration: BoxDecoration(
             color: isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -270,7 +270,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 8),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                   ],
@@ -446,7 +446,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
         color: isDark
             ? (isActive ? const Color(0xFF282828) : AppTheme.darkSurface)
             : (isActive ? Colors.white : const Color(0xFFF9FAFB)),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color: isActive
               ? primaryColor.withValues(alpha: 0.6)
@@ -467,7 +467,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
       ),
       child: InkWell(
         onTap: isSwitching ? null : onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(6),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
@@ -481,7 +481,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Icon(icon, color: Colors.white, size: 22),
               ),
@@ -569,7 +569,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
                     color: isDark ? Colors.white54 : Colors.black45,
                   ),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(6)),
                   onSelected: (val) {
                     if (val == 'switch') onTap();
                     if (val == 'rename') onRename();
@@ -627,7 +627,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
     return Material(
       color: isDark ? const Color(0xFF1E1E1E) : Colors.grey[100],
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(6),
         side: BorderSide(
           color: const Color(0xFFFF3B30).withValues(alpha: 0.3),
         ),
@@ -640,7 +640,7 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
           height: 36,
           decoration: BoxDecoration(
             color: const Color(0xFFFF3B30).withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(6),
           ),
           child: const Icon(CupertinoIcons.play_rectangle_fill,
               color: Color(0xFFFF3B30), size: 18),

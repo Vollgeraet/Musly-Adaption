@@ -25,7 +25,7 @@ class NowPlayingMoreMenu extends StatelessWidget {
         color: Theme.of(context).brightness == Brightness.dark
             ? Colors.grey[900]
             : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
       ),
       padding: const EdgeInsets.only(bottom: 32, top: 16),
       child: Consumer<PlayerProvider>(

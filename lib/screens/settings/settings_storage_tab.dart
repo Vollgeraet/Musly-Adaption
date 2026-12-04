@@ -211,7 +211,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
         height: 32,
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: iconGradient),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(icon, color: Colors.white, size: 18),
       ),
@@ -269,7 +269,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                   gradient: const LinearGradient(
                     colors: [Color(0xFF8B5CF6), Color(0xFFA78BFA)],
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(CupertinoIcons.music_albums,
                     color: Colors.white, size: 18),
@@ -307,7 +307,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                   gradient: const LinearGradient(
                     colors: [Color(0xFF34C759), Color(0xFF30D158)],
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(CupertinoIcons.music_note,
                     color: Colors.white, size: 18),
@@ -339,7 +339,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                   gradient: const LinearGradient(
                     colors: [Color(0xFF007AFF), Color(0xFF5AC8FA)],
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(CupertinoIcons.plus,
                     color: Colors.white, size: 18),
@@ -360,7 +360,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                         gradient: const LinearGradient(
                           colors: [Color(0xFFFF9500), Color(0xFFFFB340)],
                         ),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: const Icon(CupertinoIcons.folder_fill,
                           color: Colors.white, size: 18),
@@ -401,7 +401,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                   gradient: const LinearGradient(
                     colors: [Color(0xFF5856D6), Color(0xFF7B68EE)],
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(CupertinoIcons.refresh,
                     color: Colors.white, size: 18),
@@ -473,7 +473,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFFFF9500), Color(0xFFFFCC00)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child:
             const Icon(CupertinoIcons.bolt_fill, color: Colors.white, size: 18),
@@ -511,7 +511,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFF007AFF), Color(0xFF5AC8FA)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(CupertinoIcons.arrow_down_to_line,
             color: Colors.white, size: 18),
@@ -685,7 +685,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFF34C759), Color(0xFF30D158)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(
           CupertinoIcons.music_note,
@@ -723,7 +723,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFFFF9500), Color(0xFFFFCC00)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(
           CupertinoIcons.photo,
@@ -761,7 +761,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFFFF3B30), Color(0xFFFF453A)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(
           CupertinoIcons.trash_fill,
@@ -866,7 +866,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                     ? const [Color(0xFF34C759), Color(0xFF30D158)]
                     : const [Color(0xFF8E8E93), Color(0xFFAEAEB2)],
               ),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(
               state.isDownloading
@@ -1111,7 +1111,7 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
           gradient: const LinearGradient(
             colors: [Color(0xFFFF3B30), Color(0xFFFF453A)],
           ),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: const Icon(
           CupertinoIcons.trash_fill,

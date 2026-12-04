@@ -124,7 +124,7 @@ class _ToastViewState extends State<_ToastView>
           child: Center(
             child: Material(
               color: Colors.black.withValues(alpha: 0.82),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(6),
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 10),

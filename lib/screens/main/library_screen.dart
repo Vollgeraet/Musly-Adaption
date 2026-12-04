@@ -100,7 +100,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       builder: (ctx) => Container(
         decoration: BoxDecoration(
           color: isDark ? AppTheme.darkSurface : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
         ),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         child: Column(
@@ -124,7 +124,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       .colorScheme
                       .primary
                       .withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Icon(CupertinoIcons.music_note_list,
                     color: Theme.of(context).colorScheme.primary, size: 22),
@@ -146,7 +146,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 height: 40,
                 decoration: BoxDecoration(
                   color: const Color(0xFF6366F1).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Icon(Icons.dns_rounded,
                     color: Color(0xFF6366F1), size: 22),
@@ -211,7 +211,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       builder: (ctx) => Container(
         decoration: BoxDecoration(
           color: isDark ? AppTheme.darkSurface : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
         ),
         // SafeArea statt fest verdrahtetem Extra-Abstand: das war die
         // Ursache für "BOTTOM OVERFLOWED BY 57 PIXELS" auf manchen
@@ -546,7 +546,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                   color: isDark
                                       ? const Color(0xFF282828)
                                       : Colors.grey[300],
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Icon(CupertinoIcons.clear,
                                     size: 14,
@@ -598,7 +598,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     children: [
                       InkWell(
                         onTap: () => _showSortMenu(context),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(6),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                               vertical: 4, horizontal: 4),
@@ -666,7 +666,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           color: isSelected
               ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF282828) : const Color(0xFFE5E7EB)),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           label,
@@ -1071,7 +1071,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.all(Radius.circular(8)),
+              borderRadius: BorderRadius.all(Radius.circular(6)),
             ),
             child: const Center(
               child: Icon(CupertinoIcons.music_note_list, color: Colors.white, size: 36),
@@ -1095,7 +1095,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.all(Radius.circular(8)),
+              borderRadius: BorderRadius.all(Radius.circular(6)),
             ),
             child: const Center(
               child: Icon(CupertinoIcons.clock_fill, color: Colors.white, size: 36),
@@ -1115,7 +1115,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.all(Radius.circular(8)),
+              borderRadius: BorderRadius.all(Radius.circular(6)),
             ),
             child: const Center(
               child: Icon(CupertinoIcons.heart_fill,
@@ -1136,7 +1136,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.all(Radius.circular(8)),
+              borderRadius: BorderRadius.all(Radius.circular(6)),
             ),
             child: const Center(
               child: Icon(CupertinoIcons.arrow_down_circle_fill,
@@ -1153,7 +1153,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           customArtwork: Container(
             decoration: BoxDecoration(
               color: const Color(0xFF34C759).withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Center(
               child: Icon(CupertinoIcons.antenna_radiowaves_left_right,
@@ -1170,7 +1170,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           customArtwork: Container(
             decoration: BoxDecoration(
               color: const Color(0xFFFF9500).withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: const Center(
               child: Icon(CupertinoIcons.star_fill,
@@ -1186,7 +1186,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           title: playlist.name,
           subtitle: item.subtitle,
           customArtwork: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(6),
             child: PlaylistArtwork(playlist: playlist, size: 240),
           ),
           onTap: item.onTap,
@@ -1278,7 +1278,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(6),
       child: Column(
         crossAxisAlignment:
             isRound ? CrossAxisAlignment.center : CrossAxisAlignment.start,

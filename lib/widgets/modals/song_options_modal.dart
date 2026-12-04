@@ -54,7 +54,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
     // DecoratedBox dazwischen verdeckt sie (und löst eine Assertion aus).
     return Material(
       color: isDark ? AppTheme.darkElevated : Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(6),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
         top: false,

@@ -39,7 +39,7 @@ class _TopResultCardState extends State<TopResultCard> {
       onExit: (_) => setState(() => _isHovered = false),
       child: InkWell(
         onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(6),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -50,7 +50,7 @@ class _TopResultCardState extends State<TopResultCard> {
                 : (_isHovered
                     ? const Color(0xFFF3F4F6)
                     : const Color(0xFFF9FAFB)),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color: isDark
                   ? Colors.white10
@@ -87,7 +87,7 @@ class _TopResultCardState extends State<TopResultCard> {
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: isDark ? Colors.black45 : Colors.black12,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           widget.typeLabel.toUpperCase(),

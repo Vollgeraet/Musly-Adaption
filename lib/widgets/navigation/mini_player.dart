@@ -114,7 +114,7 @@ class MiniPlayer extends StatelessWidget {
             child: Container(
               margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
+                borderRadius: BorderRadius.circular(6),
                 boxShadow: [
                   BoxShadow(
                     color: Colors.black.withValues(alpha: 0.18),
@@ -132,7 +132,7 @@ class MiniPlayer extends StatelessWidget {
                     color: isDark
                         ? const Color(0xF01C1C1E)
                         : const Color(0xF5FFFFFF),
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(
                       color: isDark
                           ? Colors.white.withValues(alpha: 0.14)

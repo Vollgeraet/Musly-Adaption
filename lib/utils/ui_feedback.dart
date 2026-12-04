@@ -71,7 +71,7 @@ class UiFeedback {
         backgroundColor: backgroundColor,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
         ),
         margin: const EdgeInsets.all(16),
         duration: duration,

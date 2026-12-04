@@ -170,7 +170,7 @@ class _LoginScreenState extends State<LoginScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(color: color.withValues(alpha: 0.35)),
         ),
         child: Column(
@@ -516,7 +516,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           height: ScreenHelper.loginLogoSize(context),
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(6),
                             boxShadow: [
                               BoxShadow(
                                 color: theme.colorScheme.primary.withValues(
@@ -528,7 +528,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ],
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(6),
                             child: Transform.translate(
                               offset: const Offset(0, 8),
                               child: Image.asset(
@@ -601,7 +601,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: const Color(0xFF34C759)
                                   .withValues(alpha: 0.3),
                             ),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -660,7 +660,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     backgroundColor: const Color(0xFF34C759),
                                     foregroundColor: Colors.white,
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     elevation: 0,
                                   ),
@@ -688,7 +688,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             border: Border.all(
                               color: const Color(0xFFFF0000).withAlpha(80),
                             ),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             children: [
@@ -731,7 +731,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : 'https://your-server.com',
                             prefixIcon: const Icon(CupertinoIcons.globe),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                           ),
                           validator: (value) {
@@ -753,7 +753,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
                               color: Colors.amber.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(6),
                               border: Border.all(
                                   color: Colors.amber.withValues(alpha: 0.3)),
                             ),
@@ -792,7 +792,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 'Username',
                             prefixIcon: const Icon(CupertinoIcons.person),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                           ),
                           validator: (value) {
@@ -828,7 +828,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               },
                             ),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                           ),
                           validator: (value) {
@@ -941,7 +941,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               hintText: 'e.g. Home, Work, VPN',
                               prefixIcon: const Icon(CupertinoIcons.tag),
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                             ),
                           ),
@@ -952,7 +952,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: theme.brightness == Brightness.dark
                                   ? const Color(0xFF2C2C2E)
                                   : const Color(0xFFF2F2F7),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -976,7 +976,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       color: theme.brightness == Brightness.dark
                                           ? const Color(0xFF3C3C3E)
                                           : Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Row(
                                       children: [
@@ -1032,7 +1032,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
-                                              BorderRadius.circular(8),
+                                              BorderRadius.circular(6),
                                         ),
                                       ),
                                     ),
@@ -1047,7 +1047,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: theme.brightness == Brightness.dark
                                   ? const Color(0xFF2C2C2E)
                                   : const Color(0xFFF2F2F7),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1071,7 +1071,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       color: theme.brightness == Brightness.dark
                                           ? const Color(0xFF3C3C3E)
                                           : Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Row(
                                       children: [
@@ -1131,7 +1131,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         },
                                       ),
                                       border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(6),
                                       ),
                                     ),
                                   ),
@@ -1158,7 +1158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                         shape: RoundedRectangleBorder(
                                           borderRadius:
-                                              BorderRadius.circular(8),
+                                              BorderRadius.circular(6),
                                         ),
                                       ),
                                     ),
@@ -1185,7 +1185,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ? Colors.white
                                       : Colors.black,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               elevation: 0,
                             ),
@@ -1405,7 +1405,7 @@ class _ServerFamilyToggle extends StatelessWidget {
                         : (isDark ? Colors.white12 : Colors.black12),
                     width: selected ? 1.5 : 1,
                   ),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,

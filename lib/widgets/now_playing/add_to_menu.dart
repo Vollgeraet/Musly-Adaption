@@ -25,7 +25,7 @@ class AddToMenu extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: isDark ? Colors.grey[900] : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
       ),
       padding: const EdgeInsets.only(bottom: 32, top: 16),
       child: Column(
@@ -45,7 +45,7 @@ class AddToMenu extends StatelessWidget {
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   child: Container(
                     width: 56,
                     height: 56,
@@ -207,7 +207,7 @@ class _PlaylistSelectionBottomSheetState
     return Container(
       decoration: BoxDecoration(
         color: isDark ? Colors.grey[900] : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
       ),
       padding: const EdgeInsets.only(bottom: 32, top: 16),
       constraints: BoxConstraints(

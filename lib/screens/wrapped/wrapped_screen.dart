@@ -343,7 +343,7 @@ class _WrappedScreenState extends State<WrappedScreen>
     Border? border,
     List<BoxShadow>? boxShadow,
   }) {
-    final radius = borderRadius ?? BorderRadius.circular(26);
+    final radius = borderRadius ?? BorderRadius.circular(6);
     return ClipRRect(
       borderRadius: radius,
       child: BackdropFilter(
@@ -490,7 +490,7 @@ class _WrappedScreenState extends State<WrappedScreen>
                 right: 0,
                 child: Center(
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(6),
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                       child: Container(
@@ -597,7 +597,7 @@ class _WrappedScreenState extends State<WrappedScreen>
                   padding:
                       const EdgeInsets.symmetric(horizontal: 26, vertical: 16),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
+                      borderRadius: BorderRadius.circular(6)),
                   elevation: 8,
                 ),
               ),
@@ -742,7 +742,7 @@ class _WrappedScreenState extends State<WrappedScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(6),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                   child: Container(
@@ -750,7 +750,7 @@ class _WrappedScreenState extends State<WrappedScreen>
                         horizontal: 10, vertical: 4.5),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFA243C).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                           color:
                               const Color(0xFFFA243C).withValues(alpha: 0.35)),
@@ -813,7 +813,7 @@ class _WrappedScreenState extends State<WrappedScreen>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(6),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
                     child: Container(
@@ -821,7 +821,7 @@ class _WrappedScreenState extends State<WrappedScreen>
                           horizontal: 18, vertical: 7),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFF0844).withValues(alpha: 0.22),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                             color:
                                 const Color(0xFFFF0844).withValues(alpha: 0.6)),
@@ -999,7 +999,7 @@ class _WrappedScreenState extends State<WrappedScreen>
         const SizedBox(height: 44),
         _buildGlassCard(
           padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 14),
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(6),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1031,7 +1031,7 @@ class _WrappedScreenState extends State<WrappedScreen>
       children: [
         _buildGlassCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(6),
           backgroundColor: const Color(0xFF00C6FF).withValues(alpha: 0.16),
           border: Border.all(
               color: const Color(0xFF00C6FF).withValues(alpha: 0.45)),
@@ -1293,7 +1293,7 @@ class _WrappedScreenState extends State<WrappedScreen>
             _buildGlassCard(
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(6),
               backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.2),
               border: Border.all(
                   color: const Color(0xFF10B981).withValues(alpha: 0.4)),
@@ -1493,7 +1493,7 @@ class _WrappedScreenState extends State<WrappedScreen>
             _buildGlassCard(
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(6),
               backgroundColor: const Color(0xFF11998E).withValues(alpha: 0.2),
               border: Border.all(
                   color: const Color(0xFF11998E).withValues(alpha: 0.4)),
@@ -1712,7 +1712,7 @@ class _WrappedScreenState extends State<WrappedScreen>
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 4.5),
                 decoration: BoxDecoration(
                   color: Colors.black38,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: Colors.white24),
                 ),
                 child: Text(
@@ -1754,7 +1754,7 @@ class _WrappedScreenState extends State<WrappedScreen>
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(color: Colors.white12),
                     ),
                     child: Text(
@@ -1900,7 +1900,7 @@ class _WrappedScreenState extends State<WrappedScreen>
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
+                  borderRadius: BorderRadius.circular(6)),
               elevation: 8,
             ),
           ),

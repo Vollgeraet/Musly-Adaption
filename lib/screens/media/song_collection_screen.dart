@@ -240,7 +240,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
             return Container(
               decoration: BoxDecoration(
                 color: isDark ? AppTheme.darkElevated : Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: SafeArea(
                 top: false,
@@ -321,7 +321,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
       builder: (sheetContext) => Container(
         decoration: BoxDecoration(
           color: isDark ? AppTheme.darkElevated : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: SafeArea(
           top: false,
@@ -557,7 +557,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 12),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(24)),
+                            borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                     const Spacer(),

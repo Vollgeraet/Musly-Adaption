@@ -194,7 +194,7 @@ class _MainScreenState extends State<MainScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         backgroundColor: isDark ? const Color(0xFF1C1C1E) : Colors.white,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480, maxHeight: 600),
@@ -210,7 +210,7 @@ class _MainScreenState extends State<MainScreen> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -311,7 +311,7 @@ class _MainScreenState extends State<MainScreen> {
                         style: OutlinedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                         ),
                         child: Text(l10n.remindLater),
@@ -346,7 +346,7 @@ class _MainScreenState extends State<MainScreen> {
                               ? Colors.white
                               : Colors.black,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                         ),
                       ),
@@ -669,7 +669,7 @@ class _MainScreenState extends State<MainScreen> {
         height: 62,
         decoration: BoxDecoration(
           color: isDark ? const Color(0xF018181A) : const Color(0xF5FFFFFF),
-          borderRadius: BorderRadius.circular(30),
+          borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: isDark
                 ? Colors.white.withValues(alpha: 0.12)
@@ -778,7 +778,7 @@ class _MainScreenState extends State<MainScreen> {
             child: Material(
               color: isDark ? AppTheme.darkElevated : Colors.white,
               elevation: 8,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(6),
               clipBehavior: Clip.antiAlias,
               child: SizedBox(
                 width: 240,
@@ -1003,7 +1003,7 @@ class _VersionBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
         label,

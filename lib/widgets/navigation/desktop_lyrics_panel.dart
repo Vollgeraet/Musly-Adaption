@@ -228,7 +228,7 @@ class _DesktopLyricsPanelState extends State<DesktopLyricsPanel> {
                   widget.onClose?.call();
                   NavigationHelper.isDesktopLyricsOpen.value = false;
                 },
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(6),
                 hoverColor: Colors.white.withValues(alpha: 0.1),
                 child: Container(
                   width: 32,

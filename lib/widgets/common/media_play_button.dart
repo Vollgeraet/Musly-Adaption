@@ -44,7 +44,7 @@ class MediaPlayButton extends StatelessWidget {
         padding: padding,
         elevation: 4,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(6),
         ),
       ),
     );

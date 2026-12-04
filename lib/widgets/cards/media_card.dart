@@ -45,7 +45,7 @@ class _MediaCardState extends State<MediaCard> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: isDark ? AppTheme.darkCard : AppTheme.lightCard,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,

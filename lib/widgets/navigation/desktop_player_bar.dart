@@ -56,7 +56,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     gradient: const LinearGradient(
                       colors: [Color(0xFF1565C0), Color(0xFF42A5F5)],
                       begin: Alignment.topLeft,

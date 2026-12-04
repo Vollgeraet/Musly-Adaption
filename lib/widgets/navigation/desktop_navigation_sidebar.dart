@@ -218,14 +218,14 @@ class _LogoRow extends StatelessWidget {
       child: isCollapsed
           ? Center(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(6),
                 child: Image.asset('assets/logo.png', width: 32, height: 32),
               ),
             )
           : Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   child: Image.asset('assets/logo.png', width: 32, height: 32),
                 ),
                 const SizedBox(width: 12),
@@ -291,7 +291,7 @@ class _NavItemState extends State<_NavItem> {
         waitDuration: const Duration(milliseconds: 400),
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
           splashColor: Colors.transparent,
           highlightColor: Colors.transparent,
           hoverColor: Colors.transparent,
@@ -302,7 +302,7 @@ class _NavItemState extends State<_NavItem> {
                 EdgeInsets.symmetric(horizontal: widget.isCollapsed ? 0 : 12),
             decoration: BoxDecoration(
               color: bgColor,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
             ),
             alignment:
                 widget.isCollapsed ? Alignment.center : Alignment.centerLeft,
@@ -469,7 +469,7 @@ class _LibrarySection extends StatelessWidget {
             filled: true,
             fillColor: const Color(0xFF383838),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(6),
               borderSide: BorderSide.none,
             ),
             contentPadding: const EdgeInsets.all(12),
@@ -650,7 +650,7 @@ class _DisconnectButtonState extends State<_DisconnectButton> {
         message: widget.isCollapsed ? 'Disconnect' : '',
         child: InkWell(
           onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(6),
           hoverColor: Colors.white.withValues(alpha: 0.05),
           child: Container(
             height: 40,
@@ -713,7 +713,7 @@ class _CollapseButton extends StatelessWidget {
       waitDuration: const Duration(milliseconds: 400),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(6),
         hoverColor: Colors.white.withValues(alpha: 0.05),
         child: Container(
           height: 36,

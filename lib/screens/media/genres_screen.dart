@@ -78,7 +78,7 @@ class _GenresScreenState extends State<GenresScreen> {
                       height: 40,
                       decoration: BoxDecoration(
                         color: AppTheme.lightDivider,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                     ),
                   ),
@@ -197,12 +197,12 @@ class _GenreChip extends StatelessWidget {
           onTap: () {
             NavigationHelper.push(context, GenreScreen(genre: genre.value));
           },
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(6),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: color.withValues(alpha: isDark ? 0.2 : 0.15),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(6),
               border: Border.all(color: color.withValues(alpha: 0.5), width: 1),
             ),
             child: Column(

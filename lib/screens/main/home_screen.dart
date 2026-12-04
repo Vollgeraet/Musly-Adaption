@@ -444,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
           color: isSelected
               ? primary
               : (isDark ? const Color(0xFF2A2A2A) : const Color(0xFFE5E7EB)),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           label,
@@ -656,7 +656,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: 140,
                 decoration: BoxDecoration(
                   color: Colors.white10,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                 ),
               ),
             ),
@@ -677,7 +677,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () {
             NavigationHelper.push(context, const WrappedScreen());
           },
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(6),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(
@@ -686,7 +686,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(6),
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xFFFA243C).withValues(alpha: 0.35),

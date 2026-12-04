@@ -30,7 +30,7 @@ class PillTabBar extends StatelessWidget {
           color: isDark
               ? Colors.white.withValues(alpha: 0.08)
               : Colors.black.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
           children: List.generate(tabs.length, (index) {
@@ -45,7 +45,7 @@ class PillTabBar extends StatelessWidget {
                           ? Colors.white.withValues(alpha: 0.15)
                           : Colors.white)
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(6),
                   boxShadow: isSelected && !isDark
                       ? [
                           BoxShadow(
@@ -60,7 +60,7 @@ class PillTabBar extends StatelessWidget {
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: () => onTabSelected(index),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     child: Center(
                       child: Text(
                         tabs[index],

@@ -108,7 +108,7 @@ class _SwipeableSongTileState extends State<SwipeableSongTile>
               padding: const EdgeInsets.only(left: 18),
               decoration: BoxDecoration(
                 color: bgColor,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(6),
               ),
               child: _dragOffset > 15
                   ? Transform.scale(

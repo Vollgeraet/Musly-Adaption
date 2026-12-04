@@ -50,7 +50,7 @@ class _AlbumCardState extends State<AlbumCard> {
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(6),
                       boxShadow: _isHovered
                           ? [
                               BoxShadow(
@@ -204,12 +204,12 @@ class AlbumCardWide extends StatelessWidget {
       child: Container(
         width: width,
         height: height,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(6)),
         child: Stack(
           fit: StackFit.expand,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(6),
               child: AlbumArtwork(
                 coverArt: album.coverArt,
                 size: width,
@@ -218,7 +218,7 @@ class AlbumCardWide extends StatelessWidget {
             ),
             Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(6),
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,

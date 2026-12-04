@@ -154,7 +154,7 @@ class _SongPreviewPanelState extends State<SongPreviewPanel> {
       child: Container(
         decoration: BoxDecoration(
           color: isDark ? AppTheme.darkElevated : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 16),

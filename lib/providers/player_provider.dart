@@ -72,6 +72,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   SongEndAction _songEndAction = SongEndAction.next;
   QueueEndAction _queueEndAction = QueueEndAction.stop;
   bool _reshuffleOnLoop = true;
+  // Eigene Merker für "Warteschlange wiederholen", damit er auch bei
+  // "Titel wiederholen" (RepeatMode.one) erhalten bleibt.
+  bool _queueRepeat = false;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   Song? _currentSong;
@@ -1005,6 +1008,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   SongEndAction get songEndAction => _songEndAction;
   QueueEndAction get queueEndAction => _queueEndAction;
   bool get reshuffleOnLoop => _reshuffleOnLoop;
+  bool get queueRepeat => _queueRepeat;
 
   Future<void> _loadEndActions() async {
     try {
@@ -1014,14 +1018,16 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _songEndAction = SongEndAction.values[s.clamp(0, 2)];
       _queueEndAction = QueueEndAction.values[q.clamp(0, 1)];
       _reshuffleOnLoop = _prefs!.getBool('reshuffleOnLoop') ?? true;
+      _queueRepeat = _prefs!.getBool('queueRepeat') ?? _queueRepeat;
       notifyListeners();
     } catch (_) {}
   }
 
   void setSongEndAction(SongEndAction a) {
     _songEndAction = a;
-    if (a != SongEndAction.next && _repeatMode == RepeatMode.one) {
-      setRepeatMode(RepeatMode.off);
+    // Titel-Einstellung ändert nichts an der Warteschlangen-Einstellung.
+    if (_repeatMode == RepeatMode.one) {
+      setRepeatMode(_queueRepeat ? RepeatMode.all : RepeatMode.off);
     }
     _prefs?.setInt('songEndAction', a.index);
     notifyListeners();
@@ -1029,9 +1035,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void setQueueEndAction(QueueEndAction a) {
     _queueEndAction = a;
+    _queueRepeat = false;
+    _prefs?.setBool('queueRepeat', false);
     if (_repeatMode == RepeatMode.all) setRepeatMode(RepeatMode.off);
     _prefs?.setInt('queueEndAction', a.index);
     notifyListeners();
+  }
+
+  /// "Warteschlange wiederholen" wählen, ohne "Titel wiederholen" zu ändern.
+  void setQueueRepeat() {
+    _queueRepeat = true;
+    _prefs?.setBool('queueRepeat', true);
+    if (_repeatMode != RepeatMode.one) {
+      setRepeatMode(RepeatMode.all);
+    } else {
+      notifyListeners();
+    }
   }
 
   void setReshuffleOnLoop(bool v) {
@@ -1380,6 +1399,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _storageService.getRepeatMode().then((saved) {
       _repeatMode =
           RepeatMode.values[saved.clamp(0, RepeatMode.values.length - 1)];
+      if (_repeatMode == RepeatMode.all) _queueRepeat = true;
       notifyListeners();
     });
 
@@ -2711,6 +2731,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void setRepeatMode(RepeatMode mode) {
     _repeatMode = mode;
+    if (mode != RepeatMode.one) {
+      _queueRepeat = mode == RepeatMode.all;
+      _prefs?.setBool('queueRepeat', _queueRepeat);
+    }
     switch (_repeatMode) {
       case RepeatMode.off:
         _audioPlayer.setLoopMode(LoopMode.off);

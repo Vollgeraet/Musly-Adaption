@@ -80,7 +80,7 @@ class _RadioScreenState extends State<RadioScreen> {
       context: context,
       backgroundColor: isDark ? AppTheme.darkSurface : Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
       ),
       builder: (context) => SafeArea(
         child: Padding(
@@ -299,7 +299,7 @@ class _RadioStationTile extends StatelessWidget {
                       ]
                     : [const Color(0xFF5856D6), const Color(0xFF007AFF)],
               ),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Icon(
               isPlaying
@@ -341,7 +341,7 @@ class _RadioStationTile extends StatelessWidget {
                         .colorScheme
                         .primary
                         .withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(6),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

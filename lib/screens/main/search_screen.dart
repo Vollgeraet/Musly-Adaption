@@ -164,7 +164,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   height: 48,
                   decoration: BoxDecoration(
                     color: isDark ? Colors.white : const Color(0xFFE5E7EB),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(6),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.1),
@@ -264,7 +264,7 @@ class _SearchScreenState extends State<SearchScreen> {
           color: isSelected
               ? primary
               : (isDark ? const Color(0xFF282828) : const Color(0xFFE5E7EB)),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Center(
           child: Text(

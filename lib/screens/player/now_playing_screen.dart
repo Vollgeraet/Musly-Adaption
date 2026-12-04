@@ -467,7 +467,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(6),
                   onTap: () {
                     _pageController.animateToPage(
                       1,
@@ -478,7 +478,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                   child: Ink(
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.14),
                         width: 1,
@@ -906,15 +906,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         final titleVerticalPadding = 4.0 + (6.0 * spacingScale);
         final sliderBottomSpacing = isSmall ? 4.0 : (6.0 + 8.0 * spacingScale);
         final controlsBottomSpacing =
-            (isVerySmall ? 4.0 : (isSmall ? 6.0 : (8.0 + 10.0 * spacingScale))) -
-                5.0;
+            ((isVerySmall ? 4.0 : (isSmall ? 6.0 : (8.0 + 10.0 * spacingScale))) -
+                    10.0)
+                .clamp(0.0, 1000.0) +
+            2.5; // v48: Leiste/Aktionen 1,25 höher, Play-Reihe 1,25 tiefer
         // Alles unter dem Cover rückt ca. 35 dp nach unten (unterer Abstand
         // um 35 verringert, nie unter 0).
         final bottomActionsSpacing = ((effectiveBottomPadding > 0
                     ? effectiveBottomPadding + 4.0
                     : (isSmall ? 6.0 : (10.0 + 6.0 * spacingScale))) -
                 48.0)
-            .clamp(0.0, 1000.0);
+            .clamp(0.0, 1000.0) +
+            8.75; // v46: +10 (alles 10 px höher); v48: Play-Reihe 1,25 tiefer
 
         // Geometrie der unteren Steuerung (an der Zeitangabe ausgerichtet):
         // links endet das Lautstärke-Symbol am ":" der Startzeit (z. B. 0:00),
@@ -922,8 +925,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         const sideMargin = 17.0; // Rand von Leiste und Aktionsreihe
         const iconInset = 12.0; // Innenabstand der Symbolknöpfe
         const buttonBox = 48.0;
-        const skipGlyphInset = 12.0; // sichtbares Symbol im 48-dp-Feld
-        const barOverhang = 20.0; // Leiste ragt so weit über Zurück/Weiter
+        const skipGlyphInset = 13.875; // (48 - 40,5) / 2 + 40,5 / 4 // sichtbares Symbol im 48-dp-Feld
+        const barOverhang = 30.0; // Leiste ragt so weit über Zurück/Weiter
         final labelStyle = DefaultTextStyle.of(context)
             .style
             .merge(const TextStyle(fontSize: 12, fontWeight: FontWeight.w500));
@@ -954,9 +957,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             buttonBox -
             controlsGap -
             skipGlyphInset;
-        final barStartInset = prevGlyphLeft - barOverhang - sideMargin;
+        // v47: links ca. 1,25 dp kürzer, rechts 2 dp länger.
+        final barStartInset = prevGlyphLeft - barOverhang - sideMargin + 2.5; // v49: links weitere 1,25 kürzer
         final barEndInset =
-            (screenWidth - sideMargin) - (nextGlyphRight + barOverhang);
+            (screenWidth - sideMargin) - (nextGlyphRight + barOverhang) - 2.0;
 
         return SafeArea(
           top: false,
@@ -988,16 +992,21 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 ),
               ),
               _buildLiveLyricPill(provider, accentColor, isSmall: isSmall),
-              const SizedBox(height: 5),
-              _buildTitleArtistRow(
-                context,
-                provider,
-                currentSong,
-                title,
-                artist,
-                isStarred,
-                isSmall: isSmall,
-                verticalPadding: titleVerticalPadding,
+              const SizedBox(height: 10),
+              // v48: Abstand Albumzeile -> Aktionsreihe 10 px kleiner
+              // (Titelblock rückt nach unten, Layout/Cover unverändert).
+              Transform.translate(
+                offset: const Offset(0, 7.5), // v50: 2,5 höher
+                child: _buildTitleArtistRow(
+                  context,
+                  provider,
+                  currentSong,
+                  title,
+                  artist,
+                  isStarred,
+                  isSmall: isSmall,
+                  verticalPadding: titleVerticalPadding,
+                ),
               ),
               _buildStarRatingRow(provider, currentSong, isSmall: isSmall),
               NowPlayingBottomActions(
