@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Größe des Play-Knopfs (dp). Wird auch von der Player-Ansicht gebraucht, um
+/// die Fortschrittsleiste auf die Knöpfe abzustimmen.
+const double playButtonSize = 91.0;
+
 class PlaybackControls extends StatelessWidget {
   final bool isPlaying;
   final VoidCallback onPlayPause;
@@ -27,8 +31,11 @@ class PlaybackControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // spaceBetween: Lautstärke links und Equalizer rechts sitzen fest am
+    // Rand (unabhängig davon, ob gerade Play oder Pause gezeigt wird); die
+    // Mitte (Play) bleibt dank der symmetrischen Knöpfe zentriert.
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         _SecondaryControlButton(
           icon: Icons.volume_up_rounded,
@@ -41,10 +48,13 @@ class PlaybackControls extends StatelessWidget {
           size: 48,
           onTap: onPrevious,
         ),
+        // Symbol 69,1 dp = 1,2 x 57,6 (das waren 1,2 x 48): insgesamt ca. 44 %
+        // größer als Zurück/Weiter.
         _PlayPauseButton(
           isPlaying: isPlaying,
           onTap: onPlayPause,
-          size: 72,
+          size: playButtonSize,
+          iconSize: playButtonSize * 0.76,
         ),
         _MainControlButton(
           icon: Icons.skip_next_rounded,
@@ -69,11 +79,13 @@ class _PlayPauseButton extends StatefulWidget {
   final bool isPlaying;
   final VoidCallback onTap;
   final double size;
+  final double? iconSize;
 
   const _PlayPauseButton({
     required this.isPlaying,
     required this.onTap,
     this.size = 72,
+    this.iconSize,
   });
 
   @override
@@ -99,16 +111,19 @@ class _PlayPauseButtonState extends State<_PlayPauseButton> {
         scale: _isPressed ? 0.92 : 1.0,
         duration: const Duration(milliseconds: 100),
         curve: Curves.easeOut,
-        child: Container(
+        child: AnimatedContainer(
+          // Grauer Ring nur kurz beim Drücken, danach blendet er aus.
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
           width: widget.size,
           height: widget.size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: 0.2),
+            color: Colors.white.withValues(alpha: _isPressed ? 0.2 : 0.0),
           ),
           child: Icon(
             widget.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            size: widget.size * 0.6,
+            size: widget.iconSize ?? widget.size * 0.6,
             color: Colors.white,
           ),
         ),
@@ -151,10 +166,32 @@ class _MainControlButtonState extends State<_MainControlButton> {
         scale: _isPressed ? 0.85 : 1.0,
         duration: const Duration(milliseconds: 100),
         curve: Curves.easeOut,
-        child: Icon(
-          widget.icon,
-          size: widget.size,
-          color: Colors.white,
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          // Ring ragt über die Größe des Symbols hinaus, ohne das Layout zu
+          // verändern.
+          child: OverflowBox(
+            minWidth: widget.size + 20,
+            maxWidth: widget.size + 20,
+            minHeight: widget.size + 20,
+            maxHeight: widget.size + 20,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: _isPressed ? 0.2 : 0.0),
+              ),
+              child: Center(
+                child: Icon(
+                  widget.icon,
+                  size: widget.size,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

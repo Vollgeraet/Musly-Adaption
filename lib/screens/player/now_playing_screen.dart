@@ -57,6 +57,9 @@ class NowPlayingScreen extends StatefulWidget {
 class _NowPlayingScreenState extends State<NowPlayingScreen> {
   late PageController _pageController;
   int _currentPage = 0;
+
+  /// Songtext statt Cover im Cover-Bereich (Tippen aufs Cover).
+  bool _lyricsInCover = false;
   List<Color> _bgColors = [];
   List<LyricLine> _fetchedLyrics = [];
   bool _isLoadingLyrics = true;
@@ -204,6 +207,50 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     super.dispose();
   }
 
+  void _showCoverLyrics() => setState(() => _lyricsInCover = true);
+
+  void _hideCoverLyrics() => setState(() => _lyricsInCover = false);
+
+  /// Songtext (oder Hinweis/Ladeanzeige) für den Cover-Bereich.
+  Widget _buildLyricsContent(BuildContext context) {
+    final provider = Provider.of<PlayerProvider>(context, listen: false);
+    if (_fetchedLyrics.isNotEmpty) {
+      return StreamBuilder<Duration>(
+        stream: provider.positionStream,
+        initialData: provider.position,
+        builder: (context, snapshot) {
+          return LyricsScreen(
+            lyrics: _fetchedLyrics,
+            currentTime: snapshot.data ?? Duration.zero,
+            onSeek: (duration) => provider.seek(duration),
+          );
+        },
+      );
+    }
+    return Center(
+      child: _isLoadingLyrics
+          ? const CircularProgressIndicator(color: Colors.white)
+          : Text(
+              AppLocalizations.of(context)?.noLyricsFound ??
+                  "No lyrics available",
+              style: const TextStyle(color: Colors.white70, fontSize: 18),
+            ),
+    );
+  }
+
+  /// Cover-Bereich: Songtext statt Cover. Tippen auf freie Fläche (oder dort,
+  /// wo das Cover wäre) blendet das Cover wieder ein.
+  Widget _buildInlineLyrics(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: _hideCoverLyrics,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+        child: _buildLyricsContent(context),
+      ),
+    );
+  }
+
   void _showLyricsPage() {
     if (_currentPage != 1) {
       _pageController.animateToPage(1,
@@ -339,24 +386,22 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    IconButton(
-                      icon: Icon(
-                        _currentPage == 0
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.close_rounded,
-                        color: Colors.white,
-                        size: 32,
-                      ),
-                      onPressed: () {
-                        if (_currentPage != 0) {
-                          _pageController.animateToPage(0,
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeInOut);
-                        } else {
-                          _closeOrSwitchTab();
-                        }
-                      },
-                    ),
+                    // Auf der Hauptseite kein Pfeil nach unten mehr (er führte zu
+                    // "Alle Titel"); auf Lyrics-/Warteschlangenseite bleibt das X.
+                    _currentPage == 0
+                        ? const SizedBox(width: 48, height: 48)
+                        : IconButton(
+                            icon: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white,
+                              size: 32,
+                            ),
+                            onPressed: () {
+                              _pageController.animateToPage(0,
+                                  duration: const Duration(milliseconds: 300),
+                                  curve: Curves.easeInOut);
+                            },
+                          ),
                     IconButton(
                       icon: const Icon(Icons.more_horiz_rounded,
                           color: Colors.white, size: 28),
@@ -700,7 +745,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Center(
+                    child: _lyricsInCover
+                        ? _buildInlineLyrics(context)
+                        : Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12.0, vertical: 4.0),
@@ -708,7 +755,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           aspectRatio: 1.0,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: _showLyricsPage,
+                            onTap: _showCoverLyrics,
                             child: AlbumArtView(
                               image: _currentImageProvider ?? widget.image,
                               tag: currentSong?.id ?? widget.heroTag,
@@ -843,9 +890,54 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         final sliderBottomSpacing = isSmall ? 4.0 : (6.0 + 8.0 * spacingScale);
         final controlsBottomSpacing =
             isVerySmall ? 4.0 : (isSmall ? 6.0 : (8.0 + 10.0 * spacingScale));
-        final bottomActionsSpacing = effectiveBottomPadding > 0
-            ? effectiveBottomPadding + 4.0
-            : (isSmall ? 6.0 : (10.0 + 6.0 * spacingScale));
+        // Alles unter dem Cover rückt ca. 35 dp nach unten (unterer Abstand
+        // um 35 verringert, nie unter 0).
+        final bottomActionsSpacing = ((effectiveBottomPadding > 0
+                    ? effectiveBottomPadding + 4.0
+                    : (isSmall ? 6.0 : (10.0 + 6.0 * spacingScale))) -
+                35.0)
+            .clamp(0.0, 1000.0);
+
+        // Geometrie der unteren Steuerung (an der Zeitangabe ausgerichtet):
+        // links endet das Lautstärke-Symbol am ":" der Startzeit (z. B. 0:00),
+        // rechts der Equalizer am ":" der Gesamtzeit (z. B. 4:25).
+        const sideMargin = 17.0; // Rand von Leiste und Aktionsreihe
+        const iconInset = 12.0; // Innenabstand der Symbolknöpfe
+        const buttonBox = 48.0;
+        const skipGlyphInset = 12.0; // sichtbares Symbol im 48-dp-Feld
+        const barOverhang = 15.0; // Leiste ragt so weit über Zurück/Weiter
+        final labelStyle = DefaultTextStyle.of(context)
+            .style
+            .merge(const TextStyle(fontSize: 12, fontWeight: FontWeight.w500));
+        double textWidth(String t) {
+          final tp = TextPainter(
+            text: TextSpan(text: t, style: labelStyle),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          return tp.width;
+        }
+
+        final colonHalf = textWidth(':') / 2;
+        final controlsLeftPad =
+            sideMargin + textWidth('0') + colonHalf - iconInset;
+        final controlsRightPad =
+            sideMargin + textWidth('25') + colonHalf - iconInset;
+        final controlsGap = (screenWidth -
+                controlsLeftPad -
+                controlsRightPad -
+                4 * buttonBox -
+                playButtonSize) /
+            4;
+        final prevGlyphLeft =
+            controlsLeftPad + buttonBox + controlsGap + skipGlyphInset;
+        final nextGlyphRight = screenWidth -
+            controlsRightPad -
+            buttonBox -
+            controlsGap -
+            skipGlyphInset;
+        final barStartInset = prevGlyphLeft - barOverhang - sideMargin;
+        final barEndInset =
+            (screenWidth - sideMargin) - (nextGlyphRight + barOverhang);
 
         return SafeArea(
           top: false,
@@ -854,7 +946,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             children: [
               SizedBox(height: headerClearance),
               Expanded(
-                child: Center(
+                child: _lyricsInCover
+                    ? _buildInlineLyrics(context)
+                    : Center(
                   child: Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: horizontalArtPadding,
@@ -864,7 +958,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                       aspectRatio: 1.0,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: _showLyricsPage,
+                        onTap: _showCoverLyrics,
                         child: AlbumArtView(
                           image: _currentImageProvider ?? widget.image,
                           tag: currentSong?.id ?? widget.heroTag,
@@ -897,7 +991,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 },
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                padding: const EdgeInsets.symmetric(horizontal: 17.0),
                 child: _showVolumePopup
                     ? const VolumeQuickPopup()
                     : StreamBuilder<Duration>(
@@ -908,6 +1002,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             position: snapshot.data ?? Duration.zero,
                             duration: provider.duration,
                             accentColor: Colors.white,
+                            barStartInset: barStartInset,
+                            barEndInset: barEndInset,
                             onChanged: (val) {
                               provider.seek(val);
                             },
@@ -916,8 +1012,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                       ),
               ),
               SizedBox(height: controlsBottomSpacing),
+              // Untere Steuerung an der Zeitangabe ausgerichtet (siehe oben).
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32.0),
+                padding: EdgeInsets.only(
+                  left: controlsLeftPad,
+                  right: controlsRightPad,
+                ),
                 child: PlaybackControls(
                   isPlaying: provider.isPlaying,
                   isVolumePopupActive: _showVolumePopup,

@@ -28,7 +28,9 @@ class NowPlayingBottomActions extends StatelessWidget {
     final isStarred = song?.starred ?? false;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+      // 5 + 12 (Innenabstand der Symbolknöpfe) = 17 bis zum Bildschirmrand,
+      // bündig mit der Fortschrittsleiste.
+      padding: const EdgeInsets.symmetric(horizontal: 5.0, vertical: 8.0),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [

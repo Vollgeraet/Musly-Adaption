@@ -6,12 +6,19 @@ class PlaybackProgressSlider extends StatefulWidget {
   final ValueChanged<Duration> onChanged;
   final Color accentColor;
 
+  /// Optional: Abstand vom linken/rechten Rand des Elements bis zum Anfang/Ende
+  /// der Leiste (sonst 10 dp neben den Zeitfeldern).
+  final double? barStartInset;
+  final double? barEndInset;
+
   const PlaybackProgressSlider({
     super.key,
     required this.position,
     required this.duration,
     required this.onChanged,
     required this.accentColor,
+    this.barStartInset,
+    this.barEndInset,
   });
 
   @override
@@ -54,6 +61,15 @@ class _PlaybackProgressSliderState extends State<PlaybackProgressSlider> {
     // Beide Zeitfelder gleich breit (nach der Gesamtzeit bemessen), damit die
     // Leiste beim Hochzählen nicht hin- und herspringt.
     final labelWidth = totalLabel.length * 7.2 + 2;
+    // Abstand zwischen Zeitfeld und Leiste: Standard 10, oder so, dass die
+    // Leiste [barStartInset]/[barEndInset] vom jeweiligen Rand entfernt
+    // beginnt/endet.
+    final leftGap = widget.barStartInset != null
+        ? (widget.barStartInset! - labelWidth).clamp(10.0, 400.0)
+        : 10.0;
+    final rightGap = widget.barEndInset != null
+        ? (widget.barEndInset! - labelWidth).clamp(10.0, 400.0)
+        : 10.0;
 
     return SizedBox(
       height: 30,
@@ -70,7 +86,7 @@ class _PlaybackProgressSliderState extends State<PlaybackProgressSlider> {
               overflow: TextOverflow.visible,
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: leftGap),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -115,7 +131,7 @@ class _PlaybackProgressSliderState extends State<PlaybackProgressSlider> {
               },
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: rightGap),
           SizedBox(
             width: labelWidth,
             child: Text(

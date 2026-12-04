@@ -811,7 +811,12 @@ class _MainScreenState extends State<MainScreen> {
                       title: 'Einstellungen',
                       onTap: () {
                         close();
-                        NavigationHelper.push(context, const SettingsScreen());
+                        // Vollbild: über dem Root-Navigator, also ohne die
+                        // Navigationsleiste.
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute(
+                              builder: (_) => const SettingsScreen()),
+                        );
                       },
                     ),
                   ],
@@ -882,7 +887,7 @@ class _MainScreenState extends State<MainScreen> {
     final lineColor =
         isDark ? const Color(0xFF6E6E73) : const Color(0xFFB0B0B5);
     final indicatorColor = isDark ? Colors.white : Colors.black87;
-    const lineHeight = 2.5;
+    const lineHeight = 1.5;
 
     // Breiten in Achteln der Leiste: 2 + 2 + 2 + (1 + 1).
     const flexes = [2, 2, 2, 1, 1];
@@ -909,8 +914,20 @@ class _MainScreenState extends State<MainScreen> {
       );
     }
 
-    return Material(
-      color: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+    final navColor = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+
+    // Die Systemleiste (Zurück-Knopf usw.) bekommt dieselbe Farbe und keinen
+    // automatisch aufgehellten Streifen (Kontrast-Erzwingung aus).
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: navColor,
+        systemNavigationBarDividerColor: navColor,
+        systemNavigationBarContrastEnforced: false,
+        systemNavigationBarIconBrightness:
+            isDark ? Brightness.light : Brightness.dark,
+      ),
+      child: Material(
+      color: navColor,
       child: SafeArea(
         top: false,
         child: Stack(
@@ -963,6 +980,7 @@ class _MainScreenState extends State<MainScreen> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
