@@ -581,28 +581,45 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             isLandscape ? 2.0 : (verticalPadding ?? (isSmall ? 6.0 : 12.0)),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
           MarqueeText(
             text: title,
+            centered: true,
             style: TextStyle(
-              fontSize: isLandscape ? 19 : (isSmall ? 20 : 24),
-              fontWeight: FontWeight.bold,
+              fontSize: isLandscape ? 13 : (isSmall ? 14 : 17),
+              fontWeight: FontWeight.w500,
               color: Colors.white,
             ),
           ),
           SizedBox(height: isLandscape ? 2 : (isSmall ? 2 : 4)),
-          MultiArtistWidget(
+          Center(child: MultiArtistWidget(
             artists: currentSong?.artistParticipants,
             artistFallback: artist,
             artistIdFallback: currentSong?.artistId,
             onBeforeNavigate: () => Navigator.pop(context),
             style: TextStyle(
-              fontSize: isLandscape ? 14 : (isSmall ? 15 : 18),
+              fontSize: isLandscape ? 11 : (isSmall ? 12 : 14),
+              fontWeight: FontWeight.w400,
               color: Colors.white.withValues(alpha: 0.75),
             ),
-          ),
+          )),
+          if ((currentSong?.album ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                currentSong!.album!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: isLandscape ? 11 : (isSmall ? 12 : 14),
+                  fontWeight: FontWeight.w400,
+                  color: Colors.white.withValues(alpha: 0.75),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -889,13 +906,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         final titleVerticalPadding = 4.0 + (6.0 * spacingScale);
         final sliderBottomSpacing = isSmall ? 4.0 : (6.0 + 8.0 * spacingScale);
         final controlsBottomSpacing =
-            isVerySmall ? 4.0 : (isSmall ? 6.0 : (8.0 + 10.0 * spacingScale));
+            (isVerySmall ? 4.0 : (isSmall ? 6.0 : (8.0 + 10.0 * spacingScale))) -
+                5.0;
         // Alles unter dem Cover rückt ca. 35 dp nach unten (unterer Abstand
         // um 35 verringert, nie unter 0).
         final bottomActionsSpacing = ((effectiveBottomPadding > 0
                     ? effectiveBottomPadding + 4.0
                     : (isSmall ? 6.0 : (10.0 + 6.0 * spacingScale))) -
-                35.0)
+                48.0)
             .clamp(0.0, 1000.0);
 
         // Geometrie der unteren Steuerung (an der Zeitangabe ausgerichtet):
@@ -905,7 +923,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         const iconInset = 12.0; // Innenabstand der Symbolknöpfe
         const buttonBox = 48.0;
         const skipGlyphInset = 12.0; // sichtbares Symbol im 48-dp-Feld
-        const barOverhang = 15.0; // Leiste ragt so weit über Zurück/Weiter
+        const barOverhang = 20.0; // Leiste ragt so weit über Zurück/Weiter
         final labelStyle = DefaultTextStyle.of(context)
             .style
             .merge(const TextStyle(fontSize: 12, fontWeight: FontWeight.w500));
@@ -917,11 +935,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           return tp.width;
         }
 
-        final colonHalf = textWidth(':') / 2;
+        // Symbolkanten im 24-dp-Icon: Lautstärke rechts bei 21, Equalizer
+        // rechts bei 22 (jeweils ab Icon-Rand 12 dp im 48-dp-Feld).
         final controlsLeftPad =
-            sideMargin + textWidth('0') + colonHalf - iconInset;
+            sideMargin + textWidth('0:00') - (iconInset + 21.0);
         final controlsRightPad =
-            sideMargin + textWidth('25') + colonHalf - iconInset;
+            sideMargin + textWidth('25') - (buttonBox - iconInset - 22.0);
         final controlsGap = (screenWidth -
                 controlsLeftPad -
                 controlsRightPad -
@@ -969,6 +988,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 ),
               ),
               _buildLiveLyricPill(provider, accentColor, isSmall: isSmall),
+              const SizedBox(height: 5),
               _buildTitleArtistRow(
                 context,
                 provider,

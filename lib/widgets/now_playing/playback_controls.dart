@@ -44,7 +44,7 @@ class PlaybackControls extends StatelessWidget {
           onTap: onVolumeTap,
         ),
         _MainControlButton(
-          icon: Icons.skip_previous_rounded,
+          icon: Icons.skip_previous_sharp,
           size: 48,
           onTap: onPrevious,
         ),
@@ -57,7 +57,7 @@ class PlaybackControls extends StatelessWidget {
           iconSize: playButtonSize * 0.76,
         ),
         _MainControlButton(
-          icon: Icons.skip_next_rounded,
+          icon: Icons.skip_next_sharp,
           size: 48,
           onTap: onNext,
         ),
@@ -122,7 +122,7 @@ class _PlayPauseButtonState extends State<_PlayPauseButton> {
             color: Colors.white.withValues(alpha: _isPressed ? 0.2 : 0.0),
           ),
           child: Icon(
-            widget.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            widget.isPlaying ? Icons.pause_sharp : Icons.play_arrow_sharp,
             size: widget.iconSize ?? widget.size * 0.6,
             color: Colors.white,
           ),

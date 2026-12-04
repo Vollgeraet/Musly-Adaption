@@ -190,8 +190,8 @@ class _SliderPainter extends CustomPainter {
     );
     canvas.drawRRect(activeRect, activePaint);
 
-    if (isDragging) {
-      final thumbRadius = trackHeight + 2;
+    {
+      final thumbRadius = isDragging ? trackHeight + 6 : 10.0;
       final thumbPaint = Paint()..color = Colors.white;
       canvas.drawCircle(Offset(activeWidth, centerY), thumbRadius, thumbPaint);
     }

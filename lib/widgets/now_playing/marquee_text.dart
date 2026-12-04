@@ -6,6 +6,7 @@ class MarqueeText extends StatefulWidget {
   final TextStyle? style;
   final double pauseDuration;
   final double scrollVelocity;
+  final bool centered;
 
   const MarqueeText({
     super.key,
@@ -13,6 +14,7 @@ class MarqueeText extends StatefulWidget {
     this.style,
     this.pauseDuration = 2.0,
     this.scrollVelocity = 30.0,
+    this.centered = false,
   });
 
   @override
@@ -123,8 +125,15 @@ class _MarqueeTextState extends State<MarqueeText> {
         controller: _scrollController,
         scrollDirection: Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
-        child: Row(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: widget.centered && !_needsScroll
+                ? constraints.maxWidth
+                : 0,
+          ),
+          child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
               widget.text,
@@ -133,6 +142,7 @@ class _MarqueeTextState extends State<MarqueeText> {
             ),
             if (_needsScroll) const SizedBox(width: 40),
           ],
+        ),
         ),
       );
     });

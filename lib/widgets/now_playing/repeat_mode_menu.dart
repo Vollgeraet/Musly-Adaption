@@ -30,9 +30,6 @@ enum _Tab { einfach, erweitert }
 
 class _RepeatModeMenuState extends State<RepeatModeMenu> {
   _Tab _tab = _Tab.einfach;
-  // Rein visueller Platzhalter für "Warteschlange neu mischen" -
-  // ist (noch) nicht mit echtem Engine-Verhalten verknüpft.
-  bool _reshuffleOnLoop = true;
 
   Color _red(BuildContext context) => Theme.of(context).colorScheme.primary;
 
@@ -82,7 +79,10 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
                   icon: const Icon(Icons.restore_rounded),
                   onPressed: () {
                     widget.player.setRepeatMode(RepeatMode.off);
-                    setState(() => _reshuffleOnLoop = true);
+                    widget.player.setSongEndAction(SongEndAction.next);
+                    widget.player.setQueueEndAction(QueueEndAction.stop);
+                    widget.player.setReshuffleOnLoop(true);
+                    setState(() {});
                   },
                 ),
                 IconButton(
@@ -136,9 +136,17 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
     // "Wenn ein Titel endet": off->Nächsten Titel spielen, one->Titel
     // wiederholen. "all" gehört konzeptionell zur Warteschlangen-Gruppe
     // unten, daher hier keine Auswahl.
-    final songEndValue =
-        mode == RepeatMode.off ? 'next' : (mode == RepeatMode.one ? 'repeatSong' : null);
-    final queueEndValue = mode == RepeatMode.all ? 'repeatQueue' : null;
+    final sea = widget.player.songEndAction;
+    final songEndValue = mode == RepeatMode.one
+        ? 'repeatSong'
+        : (sea == SongEndAction.stop
+            ? 'stop'
+            : (sea == SongEndAction.loadPause ? 'loadPause' : 'next'));
+    final queueEndValue = mode == RepeatMode.all
+        ? 'repeatQueue'
+        : (widget.player.queueEndAction == QueueEndAction.nextQueue
+            ? 'nextQueue'
+            : 'stopQueue');
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -155,7 +163,12 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
           activeColor: _red(context),
           dense: true,
           title: const Text('Wiedergabe beenden'),
-          onChanged: null,
+          onChanged: (_) => setState(() {
+            if (widget.player.repeatMode == RepeatMode.one) {
+              widget.player.setRepeatMode(RepeatMode.off);
+            }
+            widget.player.setSongEndAction(SongEndAction.stop);
+          }),
         ),
         RadioListTile<String>(
           value: 'loadPause',
@@ -163,7 +176,12 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
           activeColor: _red(context),
           dense: true,
           title: const Text('Laden Sie das nächste Lied und Pause'),
-          onChanged: null,
+          onChanged: (_) => setState(() {
+            if (widget.player.repeatMode == RepeatMode.one) {
+              widget.player.setRepeatMode(RepeatMode.off);
+            }
+            widget.player.setSongEndAction(SongEndAction.loadPause);
+          }),
         ),
         RadioListTile<String>(
           value: 'next',
@@ -171,8 +189,10 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
           activeColor: _red(context),
           dense: true,
           title: const Text('Nächsten Titel spielen'),
-          onChanged: (_) =>
-              setState(() => widget.player.setRepeatMode(RepeatMode.off)),
+          onChanged: (_) => setState(() {
+            widget.player.setSongEndAction(SongEndAction.next);
+            widget.player.setRepeatMode(RepeatMode.off);
+          }),
         ),
         RadioListTile<String>(
           value: 'repeatSong',
@@ -190,14 +210,14 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
               style: TextStyle(color: _red(context), fontWeight: FontWeight.bold)),
         ),
         CheckboxListTile(
-          value: _reshuffleOnLoop,
+          value: widget.player.reshuffleOnLoop,
           activeColor: _red(context),
           dense: true,
           controlAffinity: ListTileControlAffinity.leading,
           title: const Text(
               'Die Warteschlange neu mischen (wenn Zufallswiedergabe aktiviert ist)'),
-          // Noch nicht mit echtem Engine-Verhalten verknüpft.
-          onChanged: null,
+          onChanged: (v) =>
+              setState(() => widget.player.setReshuffleOnLoop(v ?? true)),
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -209,7 +229,8 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
           activeColor: _red(context),
           dense: true,
           title: const Text('Wiedergabe beenden'),
-          onChanged: null,
+          onChanged: (_) => setState(
+              () => widget.player.setQueueEndAction(QueueEndAction.stop)),
         ),
         RadioListTile<String>(
           value: 'nextQueue',
@@ -217,7 +238,8 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
           activeColor: _red(context),
           dense: true,
           title: const Text('Die nächste Warteschlange abspielen'),
-          onChanged: null,
+          onChanged: (_) => setState(
+              () => widget.player.setQueueEndAction(QueueEndAction.nextQueue)),
         ),
         RadioListTile<String>(
           value: 'repeatQueue',

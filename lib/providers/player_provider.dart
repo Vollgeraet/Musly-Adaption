@@ -37,6 +37,12 @@ import '../utils/navigation_helper.dart';
 
 enum RepeatMode { off, all, one }
 
+/// Was passiert, wenn ein Titel endet (zusätzlich zu RepeatMode.one).
+enum SongEndAction { next, stop, loadPause }
+
+/// Was passiert, wenn die Warteschlange endet (ohne Wiederholung).
+enum QueueEndAction { stop, nextQueue }
+
 class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   final SubsonicService _subsonicService;
   late final StorageService _storageService;
@@ -63,6 +69,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _gaplessEnabled = true;
   final List<String> _shuffleHistory = [];
   RepeatMode _repeatMode = RepeatMode.off;
+  SongEndAction _songEndAction = SongEndAction.next;
+  QueueEndAction _queueEndAction = QueueEndAction.stop;
+  bool _reshuffleOnLoop = true;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
   Song? _currentSong;
@@ -993,6 +1002,77 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get shuffleEnabled => _shuffleEnabled;
   bool get gaplessEnabled => _gaplessEnabled;
   RepeatMode get repeatMode => _repeatMode;
+  SongEndAction get songEndAction => _songEndAction;
+  QueueEndAction get queueEndAction => _queueEndAction;
+  bool get reshuffleOnLoop => _reshuffleOnLoop;
+
+  Future<void> _loadEndActions() async {
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+      final s = _prefs!.getInt('songEndAction') ?? 0;
+      final q = _prefs!.getInt('queueEndAction') ?? 0;
+      _songEndAction = SongEndAction.values[s.clamp(0, 2)];
+      _queueEndAction = QueueEndAction.values[q.clamp(0, 1)];
+      _reshuffleOnLoop = _prefs!.getBool('reshuffleOnLoop') ?? true;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void setSongEndAction(SongEndAction a) {
+    _songEndAction = a;
+    if (a != SongEndAction.next && _repeatMode == RepeatMode.one) {
+      setRepeatMode(RepeatMode.off);
+    }
+    _prefs?.setInt('songEndAction', a.index);
+    notifyListeners();
+  }
+
+  void setQueueEndAction(QueueEndAction a) {
+    _queueEndAction = a;
+    if (_repeatMode == RepeatMode.all) setRepeatMode(RepeatMode.off);
+    _prefs?.setInt('queueEndAction', a.index);
+    notifyListeners();
+  }
+
+  void setReshuffleOnLoop(bool v) {
+    _reshuffleOnLoop = v;
+    _prefs?.setBool('reshuffleOnLoop', v);
+    notifyListeners();
+  }
+
+  /// Prüft beim automatischen Titelwechsel, ob "Wiedergabe beenden" bzw.
+  /// "Nächstes Lied laden und Pause" greift. true = Wechsel wurde
+  /// abgefangen (alter Titel bleibt am Anfang stehen, pausiert).
+  bool _applyEndActionOnAdvance(int newIndex) {
+    final old = _currentIndex;
+    if (old < 0 || _repeatMode == RepeatMode.one) return false;
+    if (_duration.inMilliseconds <= 0 ||
+        (_duration - _position).inMilliseconds > 2500) {
+      return false;
+    }
+    final wrapped = newIndex == 0 && old == _queue.length - 1 && _queue.length > 1;
+    if (_songEndAction == SongEndAction.stop) {
+      () async {
+        await _audioPlayer.pause();
+        await _audioPlayer.seek(Duration.zero, index: old);
+        _isPlaying = false;
+        notifyListeners();
+      }();
+      return true;
+    }
+    if (wrapped && _shuffleEnabled && _reshuffleOnLoop) {
+      final tail = _queue.sublist(1)..shuffle();
+      _queue.replaceRange(1, _queue.length, tail);
+      final src = _concatenatingSource;
+      if (src != null && tail.isNotEmpty) _replaceSourceTail(src, 0, tail);
+      _saveQueueState();
+    }
+    if (_songEndAction == SongEndAction.loadPause) {
+      _audioPlayer.pause();
+      _isPlaying = false;
+    }
+    return false;
+  }
   Duration get position => _position;
   Duration get duration => _duration;
   Song? get currentSong => _currentSong;
@@ -1296,6 +1376,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _offlineService.resumeIncompleteDownloads(_subsonicService);
     });
 
+    _loadEndActions();
     _storageService.getRepeatMode().then((saved) {
       _repeatMode =
           RepeatMode.values[saved.clamp(0, RepeatMode.values.length - 1)];
@@ -1406,6 +1487,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             index != _currentIndex &&
             !_isRenderingRemotely &&
             _concatenatingSource != null) {
+          if (_applyEndActionOnAdvance(index)) return;
           _onCurrentIndexChanged(index).catchError((e) {
             debugPrint('[Player] _onCurrentIndexChanged error: $e');
           });
@@ -1579,7 +1661,23 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
       if (_currentIndex < _queue.length - 1) {
         await skipToIndex(_currentIndex + 1);
+        return;
       }
+    }
+    if (_repeatMode != RepeatMode.off || _queue.isEmpty) return;
+
+    final stopOnly = _songEndAction != SongEndAction.next ||
+        _queueEndAction == QueueEndAction.stop;
+    if (stopOnly) {
+      // Titel pausieren und an dessen Anfang setzen.
+      await pause();
+      await _audioPlayer.seek(Duration.zero);
+      _position = Duration.zero;
+      notifyListeners();
+    } else {
+      // Nächste Warteschlange: zufällig gemischte Neuauflage.
+      final next = List<Song>.from(_queue)..shuffle();
+      await playSong(next.first, playlist: next, startIndex: 0);
     }
   }
 
