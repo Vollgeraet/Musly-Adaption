@@ -39,6 +39,7 @@ class PlaybackControls extends StatelessWidget {
       children: [
         _SecondaryControlButton(
           icon: Icons.volume_up_rounded,
+          iconSize: 21, // v51: ca. 12,5 % kleiner
           isActive: isVolumePopupActive,
           activeColor: accentColor,
           onTap: onVolumeTap,
@@ -208,9 +209,11 @@ class _SecondaryControlButton extends StatelessWidget {
   final Color activeColor;
   final VoidCallback onTap;
   final bool enabled;
+  final double iconSize;
 
   const _SecondaryControlButton({
     required this.icon,
+    this.iconSize = 24,
     required this.isActive,
     required this.activeColor,
     required this.onTap,
@@ -222,13 +225,23 @@ class _SecondaryControlButton extends StatelessWidget {
     return IconButton(
       icon: Stack(
         alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
-          Icon(
-            icon,
-            color: !enabled
-                ? Colors.white.withValues(alpha: 0.2)
-                : (isActive ? activeColor : Colors.white.withValues(alpha: 0.5)),
-            size: 24,
+          // 24er-Feld bleibt, das Symbol sitzt mittig darin.
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: Center(
+              child: Icon(
+                icon,
+                color: !enabled
+                    ? Colors.white.withValues(alpha: 0.2)
+                    : (isActive
+                        ? activeColor
+                        : Colors.white.withValues(alpha: 0.5)),
+                size: iconSize,
+              ),
+            ),
           ),
           if (isActive)
             Positioned(

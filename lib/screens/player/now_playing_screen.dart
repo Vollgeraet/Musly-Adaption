@@ -909,7 +909,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             ((isVerySmall ? 4.0 : (isSmall ? 6.0 : (8.0 + 10.0 * spacingScale))) -
                     10.0)
                 .clamp(0.0, 1000.0) +
-            2.5; // v48: Leiste/Aktionen 1,25 höher, Play-Reihe 1,25 tiefer
+            3.5; // v48: Leiste/Aktionen 1,25 höher, Play-Reihe 1,25 tiefer; v52: Leiste/Aktionen 1 höher
         // Alles unter dem Cover rückt ca. 35 dp nach unten (unterer Abstand
         // um 35 verringert, nie unter 0).
         final bottomActionsSpacing = ((effectiveBottomPadding > 0
@@ -941,7 +941,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         // Symbolkanten im 24-dp-Icon: Lautstärke rechts bei 21, Equalizer
         // rechts bei 22 (jeweils ab Icon-Rand 12 dp im 48-dp-Feld).
         final controlsLeftPad =
-            sideMargin + textWidth('0:00') - (iconInset + 21.0);
+            // v51: Lautstärke-Symbol 21 statt 24 (mittig im 24er-Feld);
+            // seine rechte Glyphenkante (21/24 des Symbols) schließt mit der
+            // rechten Kante der letzten Null von "0:00" ab.
+            sideMargin +
+                textWidth('0:00') -
+                (iconInset + (24.0 - 21.0) / 2 + 21.0 * 21.0 / 24.0);
         final controlsRightPad =
             sideMargin + textWidth('25') - (buttonBox - iconInset - 22.0);
         final controlsGap = (screenWidth -
@@ -996,7 +1001,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               // v48: Abstand Albumzeile -> Aktionsreihe 10 px kleiner
               // (Titelblock rückt nach unten, Layout/Cover unverändert).
               Transform.translate(
-                offset: const Offset(0, 7.5), // v50: 2,5 höher
+                offset: const Offset(0, 10.0), // v50: 2,5 höher; v51: 1,5 tiefer; v52: +1 gleicht Leiste/Aktionen aus
                 child: _buildTitleArtistRow(
                   context,
                   provider,
@@ -1009,15 +1014,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 ),
               ),
               _buildStarRatingRow(provider, currentSong, isSmall: isSmall),
-              NowPlayingBottomActions(
-                song: currentSong,
-                onShowLyrics: () {
-                  if (_currentPage != 1) {
-                    _pageController.animateToPage(1,
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeInOut);
-                  }
-                },
+              // v53: Aktionsreihe 0,5 px höher (nur optisch, sonst nichts verschoben)
+              Transform.translate(
+                offset: const Offset(0, -0.5),
+                child: NowPlayingBottomActions(
+                  song: currentSong,
+                  onShowLyrics: () {
+                    if (_currentPage != 1) {
+                      _pageController.animateToPage(1,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut);
+                    }
+                  },
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 17.0),

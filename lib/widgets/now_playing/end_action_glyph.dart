@@ -82,6 +82,27 @@ class EndActionGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = color ?? IconTheme.of(context).color ?? Colors.white;
+    // Wiederholen-Symbole: Material Symbols (fonts.google.com/icons),
+    // Pfade 1:1 übernommen, da Flutters Icons nur die alten Material Icons
+    // enthalten.
+    if (kind == EndGlyphKind.repeat) {
+      return CustomPaint(
+        size: Size(size, size),
+        painter: _SymbolPainter(
+          char == '1' ? _symRepeatOne : _symRepeat,
+          c,
+        ),
+      );
+    }
+    // Nächsten Titel spielen: "1" aus MUI PlusOne (ohne Plus) schwebt knapp
+    // über Material Symbols "trending_flat" (Pfeil an der Unterstrich-
+    // Position); nicht größer als "Titel wiederholen".
+    if (kind == EndGlyphKind.charArrow && char == '1') {
+      return CustomPaint(
+        size: Size(size, size),
+        painter: _SymbolPainter(_symNextTrack, c),
+      );
+    }
     // Einheitliches 1:1-Feld, Icon mittig.
     return SizedBox(
       width: size,
@@ -89,6 +110,56 @@ class EndActionGlyph extends StatelessWidget {
       child: Center(child: Icon(icon, size: size, color: c)),
     );
   }
+}
+
+// Material Symbols "repeat" / "repeat_one" (Outlined, 400, 24 px),
+// Apache 2.0. Koordinaten im 24er-Raster, je Liste ein Polygon (x, y, ...).
+const List<List<double>> _symRepeat = [
+  [7.0, 22.0, 3.0, 18.0, 7.0, 14.0, 8.4, 15.45, 6.85, 17.0, 17.0, 17.0, 17.0, 13.0, 19.0, 13.0, 19.0, 19.0, 6.85, 19.0, 8.4, 20.55, 7.0, 22.0],
+  [5.0, 11.0, 5.0, 5.0, 17.15, 5.0, 15.6, 3.45, 17.0, 2.0, 21.0, 6.0, 17.0, 10.0, 15.6, 8.55, 17.15, 7.0, 7.0, 7.0, 7.0, 11.0, 5.0, 11.0],
+];
+const List<List<double>> _symRepeatOne = [
+  [11.5, 15.0, 11.5, 10.5, 10.0, 10.5, 10.0, 9.0, 13.0, 9.0, 13.0, 15.0, 11.5, 15.0],
+  [7.0, 22.0, 3.0, 18.0, 7.0, 14.0, 8.4, 15.45, 6.85, 17.0, 17.0, 17.0, 17.0, 13.0, 19.0, 13.0, 19.0, 19.0, 6.85, 19.0, 8.4, 20.55, 7.0, 22.0],
+  [5.0, 11.0, 5.0, 5.0, 17.15, 5.0, 15.6, 3.45, 17.0, 2.0, 21.0, 6.0, 17.0, 10.0, 15.6, 8.55, 17.15, 7.0, 7.0, 7.0, 7.0, 11.0, 5.0, 11.0],
+];
+
+
+// "1" aus MUI PlusOne + Material Symbols "trending_flat" (beide Apache 2.0),
+// zusammengesetzt im 24er-Raster.
+const List<List<double>> _symNextTrack = [
+  // v56: 1 um 1,5 kürzer (oben gekappt), Stamm 0,5 dicker (2,5 statt 2,0),
+  // Unterkante 0,25 höher, damit der Abstand zum dickeren Schaft bleibt.
+  // v57: 1 nach links, Fahne endet 0,5 vor dem linken Rand des Pfeils (x=3).
+  // v58–v60: insgesamt 2,5 nach rechts, 1,25 nach oben.
+  [6.000, 3.762, 6.000, 5.582, 8.500, 5.082, 8.500, 14.062, 11.000, 14.062, 11.000, 2.562],
+  // Pfeil: Schaft 0,5 dicker (2,346 statt 1,846), symmetrisch zur Spitze.
+  // v58: Schaft 0,25 dünner (2,096), symmetrisch.
+  [16.385, 21.438, 15.069, 20.146, 16.883, 18.333, 3.000, 18.333, 3.000, 16.237, 16.883, 16.237, 15.092, 14.423, 16.408, 13.131, 20.538, 17.285, 16.385, 21.438],
+];
+
+class _SymbolPainter extends CustomPainter {
+  final List<List<double>> polys;
+  final Color color;
+  _SymbolPainter(this.polys, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24;
+    final path = Path();
+    for (final p in polys) {
+      path.moveTo(p[0] * s, p[1] * s);
+      for (var i = 2; i < p.length; i += 2) {
+        path.lineTo(p[i] * s, p[i + 1] * s);
+      }
+      path.close();
+    }
+    canvas.drawPath(path, Paint()..color = color..isAntiAlias = true);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SymbolPainter old) =>
+      old.polys != polys || old.color != color;
 }
 
 /// Zusammenfassung beider Einstellungen für den Knopf im Player,
