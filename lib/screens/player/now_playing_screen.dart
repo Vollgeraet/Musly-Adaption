@@ -7,6 +7,7 @@ import 'package:musly/widgets/now_playing/playback_progress_slider.dart';
 import 'package:musly/widgets/now_playing/volume_quick_popup.dart';
 import 'package:musly/widgets/now_playing/now_playing_bottom_actions.dart';
 import 'lyrics_screen.dart';
+import 'package:musly/widgets/lyrics/lyrics_list_view.dart';
 import 'package:musly/models/lyric_line.dart';
 import 'package:provider/provider.dart';
 import 'package:musly/providers/player_provider.dart';
@@ -17,12 +18,13 @@ import 'package:musly/services/offline_service.dart';
 import 'package:musly/services/lrc_ttml_parser.dart';
 import 'package:musly/widgets/now_playing/queue_view.dart';
 import 'package:musly/widgets/now_playing/now_playing_more_menu.dart';
-import 'package:musly/widgets/common/multi_artist_widget.dart';
 import 'dart:async';
 import 'package:musly/services/player_ui_settings_service.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:musly/utils/navigation_helper.dart';
+import 'package:musly/widgets/now_playing/lyrics_tools.dart';
+import 'package:musly/widgets/modals/song_info_modal.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   final ImageProvider image;
@@ -120,6 +122,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
     setState(() => _isLoadingLyrics = true);
     try {
+      // Selbst erstellter/bearbeiteter Songtext hat Vorrang.
+      final songId = _lastSong!.id;
+      final custom = await CustomLyricsStore.load(songId);
+      if (!mounted || _lastSong?.id != songId) return;
+      if (custom != null) {
+        setState(() {
+          _fetchedLyrics = LrcParser.parseLrc(custom);
+          _isLoadingLyrics = false;
+        });
+        return;
+      }
+
       final subsonic = Provider.of<SubsonicService>(context, listen: false);
       final offlineService = OfflineService();
 
@@ -215,11 +229,33 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget _buildLyricsContent(BuildContext context) {
     final provider = Provider.of<PlayerProvider>(context, listen: false);
     if (_fetchedLyrics.isNotEmpty) {
+      // v87: Im Cover-Bereich ohne LyricsScreen-Kopfabstand. Unsynchroner
+      // Text wird direkt von oben gezeigt (vorher lag er außerhalb der Fläche).
+      final unsynced =
+          _fetchedLyrics.every((l) => l.startTime == Duration.zero);
+      if (unsynced) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 24),
+          child: SizedBox(
+            width: double.infinity,
+            child: Text(
+              _fetchedLyrics.map((l) => l.text).join('\n'),
+              textAlign: lyricsTextAlign(),
+              style: lyricsTextStyle(
+                baseSize: 20,
+                weight: FontWeight.w600,
+                color: Colors.white,
+                height: 1.45,
+              ),
+            ),
+          ),
+        );
+      }
       return StreamBuilder<Duration>(
         stream: provider.positionStream,
         initialData: provider.position,
         builder: (context, snapshot) {
-          return LyricsScreen(
+          return LyricsListView(
             lyrics: _fetchedLyrics,
             currentTime: snapshot.data ?? Duration.zero,
             onSeek: (duration) => provider.seek(duration),
@@ -227,14 +263,74 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         },
       );
     }
-    return Center(
-      child: _isLoadingLyrics
-          ? const CircularProgressIndicator(color: Colors.white)
-          : Text(
-              AppLocalizations.of(context)?.noLyricsFound ??
-                  "No lyrics available",
-              style: const TextStyle(color: Colors.white70, fontSize: 18),
-            ),
+    if (_isLoadingLyrics) {
+      return const Center(
+          child: CircularProgressIndicator(color: Colors.white));
+    }
+    final song = _lastSong;
+    final fileName = song != null ? lyricsFileNameFor(song) : '';
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          'In den Tags der Datei „$fileName“ konnte kein eingebetteter '
+          'Liedtext gefunden werden.',
+          textAlign: lyricsTextAlign(),
+          style: lyricsTextStyle(
+            baseSize: 18,
+            weight: FontWeight.w400,
+            color: Colors.white70,
+            height: 1.35,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Aktueller Songtext als Klartext (für den Editor).
+  String _lyricsAsText() =>
+      _fetchedLyrics.map((l) => l.text).join('\n');
+
+  Future<void> _editLyrics() async {
+    final song = _lastSong;
+    if (song == null) return;
+    final initial = await CustomLyricsStore.load(song.id) ?? _lyricsAsText();
+    if (!mounted) return;
+    final result = await LyricsEditorScreen.open(context, song, initial);
+    if (result == null || !mounted) return;
+    await CustomLyricsStore.save(song.id, result);
+    if (!mounted) return;
+    if (result.trim().isEmpty) {
+      _fetchLyrics();
+    } else {
+      setState(() => _fetchedLyrics = LrcParser.parseLrc(result));
+    }
+  }
+
+  /// Knopfleiste über dem Songtext: Bearbeiten, Darstellung, Schließen.
+  Widget _buildLyricsToolbar(BuildContext context) {
+    const color = Colors.white70;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        IconButton(
+          tooltip: 'Songtext bearbeiten',
+          icon: const Icon(Icons.edit, color: color, size: 22),
+          onPressed: _editLyrics,
+        ),
+        IconButton(
+          tooltip: 'Songtext-Auftritt',
+          icon: const Icon(Icons.format_size, color: color, size: 22),
+          onPressed: () =>
+              showLyricsAppearanceDialog(context, () => setState(() {})),
+        ),
+        IconButton(
+          tooltip: 'Schließen',
+          icon: const Icon(Icons.close, color: color, size: 22),
+          onPressed: _hideCoverLyrics,
+        ),
+      ],
     );
   }
 
@@ -246,7 +342,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       onTap: _hideCoverLyrics,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-        child: _buildLyricsContent(context),
+        child: Column(
+          children: [
+            _buildLyricsToolbar(context),
+            Expanded(child: _buildLyricsContent(context)),
+          ],
+        ),
       ),
     );
   }
@@ -299,6 +400,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       data: ThemeData.dark(),
       child: Scaffold(
         backgroundColor: Colors.black,
+        // v87: Tastatur (z. B. im Songtext-Editor) schiebt den Player nicht
+        // zusammen – sonst kurz "RenderFlex overflowed".
+        resizeToAvoidBottomInset: false,
         body: GestureDetector(
           child: Stack(
             children: [
@@ -580,7 +684,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         vertical:
             isLandscape ? 2.0 : (verticalPadding ?? (isSmall ? 6.0 : 12.0)),
       ),
-      child: Column(
+      // v88: Tippen auf Titel, Interpret oder Album öffnet die Song-Infos
+      // (wie der i-Knopf).
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: currentSong == null
+            ? null
+            : () => SongInfoModal.show(context, currentSong),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -594,17 +705,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             ),
           ),
           SizedBox(height: isLandscape ? 2 : (isSmall ? 2 : 4)),
-          Center(child: MultiArtistWidget(
-            artists: currentSong?.artistParticipants,
-            artistFallback: artist,
-            artistIdFallback: currentSong?.artistId,
-            onBeforeNavigate: () => Navigator.pop(context),
+          Text(
+            artist,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: isLandscape ? 11 : (isSmall ? 12 : 14),
               fontWeight: FontWeight.w400,
               color: Colors.white.withValues(alpha: 0.75),
             ),
-          )),
+          ),
           if ((currentSong?.album ?? '').isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -621,6 +732,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               ),
             ),
         ],
+      ),
       ),
     );
   }

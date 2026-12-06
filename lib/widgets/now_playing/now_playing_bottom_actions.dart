@@ -99,9 +99,8 @@ class NowPlayingBottomActions extends StatelessWidget {
                     iconWidget: provider.shuffleEnabled
                         ? null
                         : const _StraightArrowsIcon(color: Colors.white70),
-                    color: provider.shuffleEnabled
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.white70,
+                    // v95: auch eingeschaltet grau wie die übrigen Symbole.
+                    color: Colors.white70,
                     onTap: () {
                       final willBeOn = !provider.shuffleEnabled;
                       provider.toggleShuffle();
@@ -171,28 +170,27 @@ class _StraightArrowsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // v93: dieselben Pfeile wie bei "Zufallswiedergabe an" (Material
+    // "shuffle": 2 px Schaft, gefüllte Spitze mit 45°-Flanken), nur
+    // waagrecht und parallel übereinander. Ein Pfad, einmal gefüllt.
+    final u = size.width / 24;
     final paint = Paint()
       ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    // Beide Pfeile in EINEM Pfad zeichnen und nur einmal streichen: Bei
-    // halbtransparenter Farbe würden sich einzeln gezeichnete Striche an
-    // Spitzen und Übergängen doppelt überlagern (heller wirken).
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    const tip = 21.5, head = 3.889, half = 1.0, left = 2.5;
     final path = Path();
-    // Abstand der Pfeile = 2 x Flügelhöhe, damit der untere Flügel des oberen
-    // und der obere Flügel des unteren Pfeils sich in einem Punkt treffen.
-    final cy = size.height / 2;
-    for (final y in [cy - 4.5, cy + 4.5]) {
-      final left = size.width * 0.12;
-      final right = size.width * 0.88;
+    for (final cy in [12.0 - 4.5, 12.0 + 4.5]) {
+      final base = tip - head;
       path
-        ..moveTo(left, y)
-        ..lineTo(right, y)
-        ..moveTo(right - 4.5, y - 4.5)
-        ..lineTo(right, y)
-        ..lineTo(right - 4.5, y + 4.5);
+        ..moveTo(left * u, (cy - half) * u)
+        ..lineTo(base * u, (cy - half) * u)
+        ..lineTo(base * u, (cy - head) * u)
+        ..lineTo(tip * u, cy * u)
+        ..lineTo(base * u, (cy + head) * u)
+        ..lineTo(base * u, (cy + half) * u)
+        ..lineTo(left * u, (cy + half) * u)
+        ..close();
     }
     canvas.drawPath(path, paint);
   }

@@ -1010,6 +1010,89 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get reshuffleOnLoop => _reshuffleOnLoop;
   bool get queueRepeat => _queueRepeat;
 
+  // v91: Zusatzoptionen für "Wenn die aktuelle Warteschlange endet".
+  bool _endSetFirstSong = true; // Aktuellen Song einstellen = Erster Song
+  bool _nextQueueResume = true; // nächste Warteschlange ab letzter Position
+  bool _nextQueueWrap = false; // nach der letzten die erste und umgekehrt
+  bool get endSetFirstSong => _endSetFirstSong;
+  bool get nextQueueResume => _nextQueueResume;
+  bool get nextQueueWrap => _nextQueueWrap;
+
+  void setEndSetFirstSong(bool v) {
+    leaveSimpleMode();
+    _endSetFirstSong = v;
+    _prefs?.setBool('endSetFirstSong', v);
+    notifyListeners();
+  }
+
+  void setNextQueueResume(bool v) {
+    leaveSimpleMode();
+    _nextQueueResume = v;
+    _prefs?.setBool('nextQueueResume', v);
+    notifyListeners();
+  }
+
+  void setNextQueueWrap(bool v) {
+    leaveSimpleMode();
+    _nextQueueWrap = v;
+    _prefs?.setBool('nextQueueWrap', v);
+    notifyListeners();
+  }
+
+  // v89: Einfache Ansicht = Entweder-oder. Ist eine Wahl aktiv
+  // (0 Nächsten Titel spielen, 1 Warteschlange wiederholen, 2 Titel
+  // wiederholen), gilt nur sie; die Erweitert-Einstellungen bleiben
+  // gespeichert und gelten wieder, sobald dort etwas gewählt wird.
+  int? _simpleChoice;
+  RepeatMode _advRepeatMode = RepeatMode.off;
+  int? get simpleChoice => _simpleChoice;
+
+  /// Wiederholmodus, wie ihn die Ansicht "Erweitert" zeigen soll.
+  RepeatMode get advancedRepeatMode =>
+      _simpleChoice != null ? _advRepeatMode : _repeatMode;
+
+  SongEndAction get _effSongEnd =>
+      _simpleChoice != null ? SongEndAction.next : _songEndAction;
+  QueueEndAction get _effQueueEnd =>
+      _simpleChoice != null ? QueueEndAction.stop : _queueEndAction;
+
+  void setSimpleChoice(int choice) {
+    if (_simpleChoice == null) {
+      _advRepeatMode = _repeatMode;
+      _prefs?.setInt('advRepeatMode', _advRepeatMode.index);
+    }
+    _simpleChoice = choice.clamp(0, 2);
+    _prefs?.setInt('simpleChoice', _simpleChoice!);
+    _applyRepeatMode(const [RepeatMode.off, RepeatMode.all, RepeatMode.one][
+        _simpleChoice!]);
+  }
+
+  /// v90: Wechsel zum Reiter "Einfach": Wahl aus den Erweitert-Werten
+  /// ableiten. Zählt nur "Wenn ein Titel endet"; einzige Ausnahme ist
+  /// "Warteschlange wiederholen". Titel wiederholen → 2, sonst
+  /// Warteschlange wiederholen → 1, sonst (beenden, laden + Pause,
+  /// nächster Titel) → 0.
+  void enterSimpleFromAdvanced() {
+    final adv = advancedRepeatMode;
+    final int choice;
+    if (adv == RepeatMode.one) {
+      choice = 2;
+    } else if (adv == RepeatMode.all || _queueRepeat) {
+      choice = 1;
+    } else {
+      choice = 0;
+    }
+    setSimpleChoice(choice);
+  }
+
+  /// Verlässt die einfache Ansicht und stellt die Erweitert-Werte her.
+  void leaveSimpleMode() {
+    if (_simpleChoice == null) return;
+    _simpleChoice = null;
+    _prefs?.remove('simpleChoice');
+    _applyRepeatMode(_advRepeatMode);
+  }
+
   Future<void> _loadEndActions() async {
     try {
       _prefs ??= await SharedPreferences.getInstance();
@@ -1019,11 +1102,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _queueEndAction = QueueEndAction.values[q.clamp(0, 1)];
       _reshuffleOnLoop = _prefs!.getBool('reshuffleOnLoop') ?? true;
       _queueRepeat = _prefs!.getBool('queueRepeat') ?? _queueRepeat;
+      _endSetFirstSong = _prefs!.getBool('endSetFirstSong') ?? true;
+      _nextQueueResume = _prefs!.getBool('nextQueueResume') ?? true;
+      _nextQueueWrap = _prefs!.getBool('nextQueueWrap') ?? false;
+      final sc = _prefs!.getInt('simpleChoice');
+      _simpleChoice = sc == null ? null : sc.clamp(0, 2);
+      final ar = _prefs!.getInt('advRepeatMode');
+      if (ar != null) {
+        _advRepeatMode = RepeatMode.values[ar.clamp(0, 2)];
+      }
       notifyListeners();
     } catch (_) {}
   }
 
   void setSongEndAction(SongEndAction a) {
+    leaveSimpleMode();
     _songEndAction = a;
     // Titel-Einstellung ändert nichts an der Warteschlangen-Einstellung.
     if (_repeatMode == RepeatMode.one) {
@@ -1034,6 +1127,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void setQueueEndAction(QueueEndAction a) {
+    leaveSimpleMode();
     _queueEndAction = a;
     _queueRepeat = false;
     _prefs?.setBool('queueRepeat', false);
@@ -1044,6 +1138,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// "Warteschlange wiederholen" wählen, ohne "Titel wiederholen" zu ändern.
   void setQueueRepeat() {
+    leaveSimpleMode();
     _queueRepeat = true;
     _prefs?.setBool('queueRepeat', true);
     if (_repeatMode != RepeatMode.one) {
@@ -1054,6 +1149,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void setReshuffleOnLoop(bool v) {
+    leaveSimpleMode();
     _reshuffleOnLoop = v;
     _prefs?.setBool('reshuffleOnLoop', v);
     notifyListeners();
@@ -1070,7 +1166,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       return false;
     }
     final wrapped = newIndex == 0 && old == _queue.length - 1 && _queue.length > 1;
-    if (_songEndAction == SongEndAction.stop) {
+    if (_effSongEnd == SongEndAction.stop) {
       () async {
         await _audioPlayer.pause();
         await _audioPlayer.seek(Duration.zero, index: old);
@@ -1079,14 +1175,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }();
       return true;
     }
-    if (wrapped && _shuffleEnabled && _reshuffleOnLoop) {
+    if (wrapped && _shuffleEnabled && _reshuffleOnLoop && _simpleChoice == null) {
       final tail = _queue.sublist(1)..shuffle();
       _queue.replaceRange(1, _queue.length, tail);
       final src = _concatenatingSource;
       if (src != null && tail.isNotEmpty) _replaceSourceTail(src, 0, tail);
       _saveQueueState();
     }
-    if (_songEndAction == SongEndAction.loadPause) {
+    if (_effSongEnd == SongEndAction.loadPause) {
       _audioPlayer.pause();
       _isPlaying = false;
     }
@@ -1399,7 +1495,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _storageService.getRepeatMode().then((saved) {
       _repeatMode =
           RepeatMode.values[saved.clamp(0, RepeatMode.values.length - 1)];
-      if (_repeatMode == RepeatMode.all) _queueRepeat = true;
+      if (_repeatMode == RepeatMode.all &&
+          _prefs?.getBool('queueRepeat') == null) {
+        _queueRepeat = true;
+      }
       notifyListeners();
     });
 
@@ -1686,12 +1785,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_repeatMode != RepeatMode.off || _queue.isEmpty) return;
 
-    final stopOnly = _songEndAction != SongEndAction.next ||
-        _queueEndAction == QueueEndAction.stop;
+    final stopOnly = _effSongEnd != SongEndAction.next ||
+        _effQueueEnd == QueueEndAction.stop;
     if (stopOnly) {
-      // Titel pausieren und an dessen Anfang setzen.
+      // Titel pausieren und an dessen Anfang setzen; bei "Wiedergabe
+      // beenden" (Warteschlange) und "Aktuellen Song = Erster Song" auf den
+      // ersten Song der Warteschlange springen.
       await pause();
-      await _audioPlayer.seek(Duration.zero);
+      if (_simpleChoice == null &&
+          _queueEndAction == QueueEndAction.stop &&
+          _endSetFirstSong &&
+          _queue.isNotEmpty) {
+        await _audioPlayer.seek(Duration.zero, index: 0);
+      } else {
+        await _audioPlayer.seek(Duration.zero);
+      }
       _position = Duration.zero;
       notifyListeners();
     } else {
@@ -2730,11 +2838,18 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void setRepeatMode(RepeatMode mode) {
-    _repeatMode = mode;
+    leaveSimpleMode();
     if (mode != RepeatMode.one) {
       _queueRepeat = mode == RepeatMode.all;
       _prefs?.setBool('queueRepeat', _queueRepeat);
     }
+    _applyRepeatMode(mode);
+  }
+
+  /// Setzt den Wiederholmodus am Player, ohne die Erweitert-Werte
+  /// (Warteschlange wiederholen) anzufassen.
+  void _applyRepeatMode(RepeatMode mode) {
+    _repeatMode = mode;
     switch (_repeatMode) {
       case RepeatMode.off:
         _audioPlayer.setLoopMode(LoopMode.off);

@@ -19,6 +19,7 @@ class RepeatModeMenu extends StatefulWidget {
     return showFloatingPanel(
       context,
       alignment: Alignment.center,
+      fadeIn: const Duration(milliseconds: 250), // v95: etwas längerer Auslauf
       builder: (ctx) => RepeatModeMenu(player: player),
     );
   }
@@ -30,7 +31,10 @@ class RepeatModeMenu extends StatefulWidget {
 enum _Tab { einfach, erweitert }
 
 class _RepeatModeMenuState extends State<RepeatModeMenu> {
-  _Tab _tab = _Tab.einfach;
+  // v90: Der Reiter bestimmt, welche Ansicht gilt: "Einfach" = ein Symbol,
+  // "Erweitert" = zwei Symbole. Beim Öffnen den aktuell gültigen Reiter zeigen.
+  late _Tab _tab =
+      widget.player.simpleChoice != null ? _Tab.einfach : _Tab.erweitert;
 
   Color _red(BuildContext context) => Theme.of(context).colorScheme.primary;
 
@@ -56,9 +60,16 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
             child: SingleChildScrollView(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
-                child: _tab == _Tab.einfach
-                    ? _buildEinfach(context)
-                    : _buildErweitert(context, dividerColor),
+                // v92: Fenstergröße ändert sich fließend.
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 160),
+                  reverseDuration: const Duration(milliseconds: 160),
+                  curve: Curves.easeOutQuart,
+                  alignment: Alignment.topCenter,
+                  child: _tab == _Tab.einfach
+                      ? _buildEinfach(context)
+                      : _buildErweitert(context, dividerColor),
+                ),
               ),
             ),
           ),
@@ -69,20 +80,41 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
               children: [
                 _TabSwitch(
                   einfachActive: _tab == _Tab.einfach,
-                  onEinfach: () => setState(() => _tab = _Tab.einfach),
-                  onErweitert: () => setState(() => _tab = _Tab.erweitert),
+                  onEinfach: () => setState(() {
+                    if (_tab != _Tab.einfach) {
+                      widget.player.enterSimpleFromAdvanced();
+                    }
+                    _tab = _Tab.einfach;
+                  }),
+                  onErweitert: () => setState(() {
+                    widget.player.leaveSimpleMode();
+                    _tab = _Tab.erweitert;
+                  }),
                 ),
                 const Spacer(),
-                IconButton(
-                  tooltip: 'Zurücksetzen',
-                  icon: const Icon(Icons.restore_rounded),
-                  onPressed: () {
-                    widget.player.setRepeatMode(RepeatMode.off);
-                    widget.player.setSongEndAction(SongEndAction.next);
-                    widget.player.setQueueEndAction(QueueEndAction.stop);
-                    widget.player.setReshuffleOnLoop(true);
-                    setState(() {});
-                  },
+                // v92: nur in "Erweitert" und nur solange "Die nächste
+                // Warteschlange abspielen" nicht gewählt ist; Tippen wählt
+                // diese Option und zeigt damit ihre Zusatzoptionen.
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: (_tab == _Tab.erweitert &&
+                          !(widget.player.advancedRepeatMode != RepeatMode.all &&
+                              widget.player.queueEndAction ==
+                                  QueueEndAction.nextQueue &&
+                              !(widget.player.advancedRepeatMode ==
+                                      RepeatMode.one &&
+                                  widget.player.queueRepeat)))
+                      ? IconButton(
+                          key: const ValueKey('more'),
+                          tooltip: 'Weitere Einstellungen',
+                          icon: CustomPaint(
+                            size: const Size(24, 24),
+                            painter: _RestoreDotPainter(_fg(context)),
+                          ),
+                          onPressed: () => setState(() => widget.player
+                              .setQueueEndAction(QueueEndAction.nextQueue)),
+                        )
+                      : const SizedBox.shrink(key: ValueKey('none')),
                 ),
                 IconButton(
                   tooltip: 'Fertig',
@@ -110,7 +142,8 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
       {required bool selected,
       required Widget glyph,
       required String title,
-      required VoidCallback onTap}) {
+      required VoidCallback onTap,
+      bool checkbox = false}) {
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -118,9 +151,13 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
         child: Row(
           children: [
             Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
+              checkbox
+                  ? (selected
+                      ? Icons.check_box
+                      : Icons.check_box_outline_blank)
+                  : (selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked),
               size: 22,
               color: selected ? _red(context) : _fg(context),
             ),
@@ -136,32 +173,70 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
     );
   }
 
+  /// v89: "Einfach" = Entweder-oder. Genau eine Option ist gültig; sie
+  /// überdeckt die Erweitert-Einstellungen, ohne sie zu löschen.
   Widget _buildEinfach(BuildContext context) {
-    final mode = widget.player.repeatMode;
+    final p = widget.player;
+    final choice = p.simpleChoice;
+    Widget opt(int i, Widget glyph, String title) => _row(context,
+        selected: choice == i,
+        glyph: glyph,
+        title: title,
+        onTap: () => setState(() => p.setSimpleChoice(i)));
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _row(context,
-            selected: mode == RepeatMode.off,
-            glyph: _g('1', EndGlyphKind.charArrow),
-            title: 'Nächsten Titel spielen',
-            onTap: () => setState(() => widget.player.setRepeatMode(RepeatMode.off))),
-        _row(context,
-            selected: mode == RepeatMode.all,
-            glyph: _g('Q', EndGlyphKind.repeat),
-            title: 'Warteschlange wiederholen',
-            onTap: () => setState(() => widget.player.setRepeatMode(RepeatMode.all))),
-        _row(context,
-            selected: mode == RepeatMode.one,
-            glyph: _g('1', EndGlyphKind.repeat),
-            title: 'Titel wiederholen',
-            onTap: () => setState(() => widget.player.setRepeatMode(RepeatMode.one))),
+        opt(0, _g('1', EndGlyphKind.charArrow), 'Nächsten Titel spielen'),
+        opt(1, _g('Q', EndGlyphKind.repeat), 'Warteschlange wiederholen'),
+        opt(2, _g('1', EndGlyphKind.repeat), 'Titel wiederholen'),
       ],
     );
   }
 
+  /// v92: Zusatzoptionen fließend ein-/ausblenden (Höhe + Deckkraft).
+  Widget _reveal(bool show, Widget child) {
+    return AnimatedCrossFade(
+      firstChild: child,
+      secondChild: const SizedBox(width: double.infinity),
+      crossFadeState:
+          show ? CrossFadeState.showFirst : CrossFadeState.showSecond,
+      // v94: etwa so kurz wie das Ausblenden des Fensters (ca. 0,13 s),
+      // gegen Ende langsamer werdend.
+      // v95: 0,16 s, wie ein Gummiband: schnell los, sanft auslaufend.
+      duration: const Duration(milliseconds: 160),
+      reverseDuration: const Duration(milliseconds: 160),
+      sizeCurve: Curves.easeOutQuart,
+      firstCurve: Curves.easeOutQuart,
+      secondCurve: Curves.easeOutQuart,
+    );
+  }
+
+  /// Kästchen-Zeile im Stil von "Die Warteschlange neu mischen".
+  Widget _check(BuildContext context,
+      {required bool value,
+      required String title,
+      required ValueChanged<bool> onChanged,
+      double indent = 0}) {
+    return CheckboxListTile(
+      value: value,
+      activeColor: _red(context),
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      controlAffinity: ListTileControlAffinity.leading,
+      contentPadding: EdgeInsets.only(left: 6 + indent, right: 12),
+      title: Text(title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              fontSize: 12.5, height: 1.25, color: _fg(context))),
+      onChanged: (v) => setState(() => onChanged(v ?? false)),
+    );
+  }
+
   Widget _buildErweitert(BuildContext context, Color dividerColor) {
-    final mode = widget.player.repeatMode;
+    // v89: zeigt die gespeicherten Erweitert-Werte, auch wenn gerade die
+    // einfache Wahl gilt.
+    final mode = widget.player.advancedRepeatMode;
     final sea = widget.player.songEndAction;
     final songEndValue = mode == RepeatMode.one
         ? 'repeatSong'
@@ -235,6 +310,14 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
           onChanged: (v) =>
               setState(() => widget.player.setReshuffleOnLoop(v ?? true)),
         ),
+        // v91: nur bei "Wiedergabe beenden" und "Nächste Warteschlange".
+        _reveal(
+          queueEndValue != 'repeatQueue',
+          _check(context,
+              value: widget.player.endSetFirstSong,
+              title: 'Aktuellen Song einstellen = Erster Song',
+              onChanged: (v) => widget.player.setEndSetFirstSong(v)),
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Text('Und dann...',
@@ -252,6 +335,26 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
             title: 'Die nächste Warteschlange abspielen',
             onTap: () => setState(() =>
                 widget.player.setQueueEndAction(QueueEndAction.nextQueue))),
+        _reveal(
+          queueEndValue == 'nextQueue',
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _check(context,
+                  indent: 28,
+                  value: widget.player.nextQueueResume,
+                  title:
+                      'Setzen Sie die nächste Warteschlange von ihrer letzten Position fort',
+                  onChanged: (v) => widget.player.setNextQueueResume(v)),
+              _check(context,
+                  indent: 28,
+                  value: widget.player.nextQueueWrap,
+                  title:
+                      'Wenn die letzte Warteschlange endet, die erste Warteschlange abspielen und umgekehrt',
+                  onChanged: (v) => widget.player.setNextQueueWrap(v)),
+            ],
+          ),
+        ),
         _row(context,
             selected: queueEndValue == 'repeatQueue',
             glyph: _g('Q', EndGlyphKind.repeat),
@@ -362,4 +465,43 @@ class _TabSwitchPainter extends CustomPainter {
       old.leftActive != leftActive ||
       old.border != border ||
       old.accent != accent;
+}
+
+/// v92: Punkt mit Kreispfeil (wie Material "settings_backup_restore"),
+/// Pfeilkopf links, zeigt senkrecht nach unten.
+class _RestoreDotPainter extends CustomPainter {
+  final Color color;
+  _RestoreDotPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / 24;
+    final fill = Paint()
+      ..color = color
+      ..isAntiAlias = true;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2 * u
+      ..isAntiAlias = true;
+    final c = Offset(12 * u, 12 * u);
+    // Kreisbogen: beginnt links (Pfeilseite), läuft über oben/rechts/unten
+    // bis kurz vor links unten.
+    canvas.drawArc(Rect.fromCircle(center: c, radius: 7 * u), 3.14159265,
+        5.2, false, stroke);
+    // Pfeilkopf am linken Ende, Spitze senkrecht nach unten.
+    canvas.drawPath(
+      Path()
+        ..moveTo(1.5 * u, 12 * u)
+        ..lineTo(8.5 * u, 12 * u)
+        ..lineTo(5 * u, 15.5 * u)
+        ..close(),
+      fill,
+    );
+    // Punkt in der Mitte.
+    canvas.drawCircle(c, 2 * u, fill);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RestoreDotPainter old) => old.color != color;
 }

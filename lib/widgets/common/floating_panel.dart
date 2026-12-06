@@ -25,6 +25,8 @@ Future<T?> showFloatingPanel<T>(
   required WidgetBuilder builder,
   Alignment alignment = Alignment.bottomCenter,
   bool useRootNavigator = true,
+  // v92: optional kurz einblenden statt sofort aufpoppen.
+  Duration fadeIn = Duration.zero,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -32,7 +34,27 @@ Future<T?> showFloatingPanel<T>(
     barrierLabel: 'Panel',
     barrierDismissible: false,
     barrierColor: Colors.black54,
-    transitionDuration: Duration.zero,
+    transitionDuration: fadeIn,
+    transitionBuilder: fadeIn == Duration.zero
+        ? null
+        : (ctx, anim, _, child) {
+            // v95: Einblenden mit etwas längerem Auslauf (easeOutQuart);
+            // Ausblenden wie bisher nach ca. 0,13 s weg, aber langsam
+            // beginnend und schnell endend.
+            final curved = CurvedAnimation(
+              parent: anim,
+              curve: Curves.easeOutQuart,
+              reverseCurve:
+                  const Interval(0.48, 1.0, curve: Curves.easeOutCubic),
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(
+                scale: Tween(begin: 0.96, end: 1.0).animate(curved),
+                child: child,
+              ),
+            );
+          },
     pageBuilder: (dialogContext, anim1, anim2) {
       final size = MediaQuery.of(dialogContext).size;
       final sideMargin = size.width * kFloatingPanelSideMargin;

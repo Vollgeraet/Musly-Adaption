@@ -1036,7 +1036,9 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
       title: Text(l10n.lyricsAlignment),
       subtitle: Text(_lyricsAlignment == 'center'
           ? l10n.lyricsAlignmentCentered
-          : l10n.lyricsAlignmentLeft),
+          : (_lyricsAlignment == 'right'
+              ? 'Rechtsbündig'
+              : l10n.lyricsAlignmentLeft)),
       trailing: SegmentedButton<String>(
         segments: [
           ButtonSegment(
@@ -1047,6 +1049,11 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
               value: 'center',
               label: Text(l10n.alignCenter),
               icon: const Icon(Icons.format_align_center, size: 16)),
+          // v86: rechtsbündig (auch im Songtext-Auftritt wählbar)
+          const ButtonSegment(
+              value: 'right',
+              label: Text('Rechts'),
+              icon: Icon(Icons.format_align_right, size: 16)),
         ],
         selected: {_lyricsAlignment},
         onSelectionChanged: (val) async {

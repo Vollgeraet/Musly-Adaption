@@ -253,6 +253,18 @@ class EndActionSummaryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // v89: Einfache Ansicht aktiv → nur ein Symbol, kein Trennstrich.
+    final simple = player.simpleChoice;
+    if (simple != null) {
+      return switch (simple) {
+        0 => EndActionGlyph(
+            char: '1', kind: EndGlyphKind.charArrow, size: size, color: color),
+        1 => EndActionGlyph(
+            char: 'Q', kind: EndGlyphKind.repeat, size: size, color: color),
+        _ => EndActionGlyph(
+            char: '1', kind: EndGlyphKind.repeat, size: size, color: color),
+      };
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

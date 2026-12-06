@@ -39,11 +39,15 @@ class LyricsLineWidget extends StatelessWidget {
 
   Widget _buildContent(BuildContext context) {
     final uiSettings = PlayerUiSettingsService();
-    final isCentered = uiSettings.getLyricsAlignment() == 'center';
+    final align = uiSettings.getLyricsAlignment();
     final blurUnfocused = uiSettings.getLyricsBlurUnfocused();
     final glowEffect = uiSettings.getLyricsGlowEffect();
-    final textAlign = isCentered ? TextAlign.center : TextAlign.left;
-    final alignment = isCentered ? Alignment.center : Alignment.centerLeft;
+    final textAlign = align == 'center'
+        ? TextAlign.center
+        : (align == 'right' ? TextAlign.right : TextAlign.left);
+    final alignment = align == 'center'
+        ? Alignment.center
+        : (align == 'right' ? Alignment.centerRight : Alignment.centerLeft);
 
     switch (state) {
       case LyricLineState.past:
@@ -54,7 +58,8 @@ class LyricsLineWidget extends StatelessWidget {
             line.text,
             textAlign: textAlign,
             style: TextStyle(
-              fontSize: 24,
+              fontSize: 24 * PlayerUiSettingsService().getLyricsFontScale(),
+              fontFamily: PlayerUiSettingsService().getLyricsSerif() ? 'serif' : null,
               fontWeight: FontWeight.bold,
               color: Colors.white.withValues(alpha: 0.35),
             ),
@@ -65,7 +70,8 @@ class LyricsLineWidget extends StatelessWidget {
           line.text,
           textAlign: textAlign,
           style: TextStyle(
-            fontSize: 24,
+            fontSize: 24 * PlayerUiSettingsService().getLyricsFontScale(),
+              fontFamily: PlayerUiSettingsService().getLyricsSerif() ? 'serif' : null,
             fontWeight: FontWeight.bold,
             color: Colors.white.withValues(alpha: 0.30),
           ),
@@ -116,7 +122,8 @@ class LyricsLineWidget extends StatelessWidget {
       line.text,
       textAlign: textAlign,
       style: TextStyle(
-        fontSize: 24,
+        fontSize: 24 * PlayerUiSettingsService().getLyricsFontScale(),
+              fontFamily: PlayerUiSettingsService().getLyricsSerif() ? 'serif' : null,
         fontWeight: FontWeight.w800,
         color: Colors.white,
         height: 1.4,
@@ -162,7 +169,8 @@ class LyricsLineWidget extends StatelessWidget {
               child: Text(
                 '${word.text} ',
                 style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 24 * PlayerUiSettingsService().getLyricsFontScale(),
+              fontFamily: PlayerUiSettingsService().getLyricsSerif() ? 'serif' : null,
                   fontWeight: FontWeight.w800,
                   color: Colors.white,
                   height: 1.4,

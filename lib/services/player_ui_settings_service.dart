@@ -14,6 +14,8 @@ class PlayerUiSettingsService {
   static const String _keyLiveSearch = 'search_live_search';
   static const String _keyLyricsBlurUnfocused = 'lyrics_blur_unfocused';
   static const String _keyLyricsAlignment = 'lyrics_alignment';
+  static const String _keyLyricsTextSize = 'lyrics_text_size'; // 0 klein, 1 mittel, 2 groß
+  static const String _keyLyricsSerif = 'lyrics_serif';
   static const String _keyLyricsGlowEffect = 'lyrics_glow_effect';
   static const String _keyShowLiveLyricUnderArtwork =
       'player_show_live_lyric_under_artwork';
@@ -206,6 +208,29 @@ class PlayerUiSettingsService {
 
   String getLyricsAlignment() {
     return _prefs?.getString(_keyLyricsAlignment) ?? 'left';
+  }
+
+  Future<void> setLyricsTextSize(int size) async {
+    await initialize();
+    await _prefs!.setInt(_keyLyricsTextSize, size.clamp(0, 2));
+  }
+
+  int getLyricsTextSize() {
+    return (_prefs?.getInt(_keyLyricsTextSize) ?? 1).clamp(0, 2);
+  }
+
+  /// Faktor auf die Grundgröße der Songtexte: klein / mittel / groß.
+  double getLyricsFontScale() {
+    return const [0.8, 1.0, 1.25][getLyricsTextSize()];
+  }
+
+  Future<void> setLyricsSerif(bool serif) async {
+    await initialize();
+    await _prefs!.setBool(_keyLyricsSerif, serif);
+  }
+
+  bool getLyricsSerif() {
+    return _prefs?.getBool(_keyLyricsSerif) ?? false;
   }
 
   Future<void> setLyricsGlowEffect(bool enabled) async {

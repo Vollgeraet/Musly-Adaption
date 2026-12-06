@@ -55,6 +55,11 @@ class _LyricsListViewState extends State<LyricsListView> {
     _scrollController = ScrollController();
     _buildItems();
     _updateCurrentIndex();
+    // v87: nach dem ersten Layout zur aktuellen Zeile springen (in kleinen
+    // Flächen wie dem Cover-Bereich lag der Text sonst außerhalb).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollToCurrentLine();
+    });
   }
 
   @override
