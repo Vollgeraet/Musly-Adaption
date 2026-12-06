@@ -31,7 +31,7 @@ class NowPlayingTab extends StatelessWidget {
         final imageProvider = (coverUrl != null && coverUrl.isNotEmpty)
             ? CachedNetworkImageProvider(coverUrl) as ImageProvider
             : const AssetImage('assets/logo.png') as ImageProvider;
-        final topPadding = MediaQuery.of(context).padding.top;
+        final topPadding = MediaQuery.paddingOf(context).top;
 
         return NowPlayingScreen(
           embedded: true,

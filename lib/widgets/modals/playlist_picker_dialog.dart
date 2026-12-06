@@ -194,7 +194,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.78,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
         ),
         child: ListenableBuilder(
           listenable: widget.library,

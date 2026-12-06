@@ -338,7 +338,7 @@ class _AlbumCollectionScreenState extends State<AlbumCollectionScreen> {
   }
 
   int _getColumnCount(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
+    final width = MediaQuery.sizeOf(context).width;
     if (width > 1200) return 6;
     if (width > 900) return 5;
     if (width > 600) return 3;
@@ -363,7 +363,7 @@ class _AlbumCollectionScreenState extends State<AlbumCollectionScreen> {
 
     if (targetIndex >= 0 && _scrollController.hasClients) {
       final columns = _getColumnCount(context);
-      final width = MediaQuery.of(context).size.width;
+      final width = MediaQuery.sizeOf(context).width;
       final itemWidth = (width - 32 - (columns - 1) * 16) / columns;
       final itemHeight = itemWidth / 0.76 + 16;
       final row = targetIndex ~/ columns;

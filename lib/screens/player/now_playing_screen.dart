@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide RepeatMode;
+import 'package:musly/theme/app_theme.dart';
 import 'package:musly/widgets/common/blurred_gradient_background.dart';
 import 'package:musly/widgets/now_playing/album_art_view.dart';
 import 'package:musly/widgets/now_playing/marquee_text.dart';
@@ -375,10 +376,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget build(BuildContext context) {
     final accentColor = _bgColors.isNotEmpty ? _bgColors.first : Colors.white;
     final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     final view = View.of(context);
     final viewPadding = MediaQueryData.fromView(view).padding;
-    final mediaQueryPadding = MediaQuery.of(context).padding;
+    final mediaQueryPadding = MediaQuery.paddingOf(context);
 
     final effectiveTopPadding = widget.topPadding > 0
         ? widget.topPadding
@@ -394,7 +395,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     return Theme(
       data: ThemeData.dark(),
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: AppTheme.darkBackground,
         // v87: Tastatur (z. B. im Songtext-Editor) schiebt den Player nicht
         // zusammen – sonst kurz "RenderFlex overflowed".
         resizeToAvoidBottomInset: false,

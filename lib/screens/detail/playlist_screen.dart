@@ -583,6 +583,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
     if (_isLoading) {
       return Scaffold(
+        // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+        // nicht bei jedem Frame neu gelayoutet werden.
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title:
               widget.playlistName != null ? Text(widget.playlistName!) : null,
@@ -593,6 +596,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
     if (_playlist == null) {
       return Scaffold(
+        // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+        // nicht bei jedem Frame neu gelayoutet werden.
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(),
         body:
             Center(child: Text(AppLocalizations.of(context)!.playlistNotFound)),
@@ -604,6 +610,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
     if (_isReordering) {
       return Scaffold(
+        // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+        // nicht bei jedem Frame neu gelayoutet werden.
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: Text(AppLocalizations.of(context)!.reorderSongs),
           leading: IconButton(
@@ -752,6 +761,12 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     );
 
     return Scaffold(
+
+      // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+
+      // nicht bei jedem Frame neu gelayoutet werden.
+
+      resizeToAvoidBottomInset: false,
       body: Column(
         children: [
           Expanded(

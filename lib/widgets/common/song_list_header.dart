@@ -182,17 +182,23 @@ class SongListSearchBar extends StatelessWidget {
     this.applySafeArea = false,
   });
 
+  /// v109: true, solange ein Such-Popup offen ist (die Navigationsleiste
+  /// bleibt dann stehen statt beim Tastatur-Öffnen zu verschwinden).
+  static final ValueNotifier<bool> popupOpen = ValueNotifier(false);
+
   /// Such-Popup: blendet in der Bildschirmmitte ein, fährt mit der
   /// Tastatur nach oben. Erstes Zurück schließt die Tastatur (Popup fährt
   /// zurück in die Mitte), zweites Zurück schließt das Popup.
   Future<void> _openPopup(BuildContext context) async {
+    if (popupOpen.value) return;
+    popupOpen.value = true;
     await showGeneralDialog<void>(
       context: context,
       useRootNavigator: true,
       barrierDismissible: true,
       barrierLabel: 'Suche schließen',
       barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 140),
+      transitionDuration: const Duration(milliseconds: 100),
       pageBuilder: (ctx, _, __) => _SearchPopup(
         controller: controller,
         hintText: hintText,
@@ -204,6 +210,7 @@ class SongListSearchBar extends StatelessWidget {
         child: child,
       ),
     );
+    popupOpen.value = false;
     // Die Hintergrundliste bleibt ungefiltert; das Popup startet beim
     // nächsten Mal leer.
     controller.clear();
@@ -225,7 +232,10 @@ class SongListSearchBar extends StatelessWidget {
         final bar = Material(
           color: barColor,
           child: InkWell(
-            onTap: () => _openPopup(context),
+            // v109: Schon beim Aufsetzen des Fingers öffnen – die Tastatur
+            // startet so früher als beim Loslassen.
+            onTapDown: (_) => _openPopup(context),
+            onTap: () {},
             child: Container(
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: lineColor, width: 1)),
@@ -279,6 +289,7 @@ class _SearchPopupState extends State<_SearchPopup> {
 
   final FocusNode _focus = FocusNode();
   double _prevInset = 0;
+  bool _kbDirty = false;
   // v107: Tastatur wird sofort angefordert, das Popup steht direkt an
   // seinem Platz über der Tastatur (keine Verzögerung, kein Hinfahren).
   bool _keyboardUp = true;
@@ -299,6 +310,10 @@ class _SearchPopupState extends State<_SearchPopup> {
 
   @override
   void dispose() {
+    if (_kbDirty) {
+      final v = _knownKeyboard;
+      SharedPreferences.getInstance().then((p) => p.setDouble(_kbPrefKey, v));
+    }
     _focus.dispose();
     super.dispose();
   }
@@ -312,11 +327,11 @@ class _SearchPopupState extends State<_SearchPopup> {
     } else if (inset < _prevInset) {
       _keyboardUp = false;
     }
+    // Nur merken, NICHT pro Frame speichern (Speichern läuft über den
+    // Android-Hauptthread und würde die Tastatur-Animation ausbremsen).
     if (inset > _knownKeyboard) {
       _knownKeyboard = inset;
-      final v = inset;
-      SharedPreferences.getInstance()
-          .then((p) => p.setDouble(_kbPrefKey, v));
+      _kbDirty = true;
     }
     _prevInset = inset;
   }

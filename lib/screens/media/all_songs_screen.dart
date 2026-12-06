@@ -232,6 +232,12 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
     );
 
     return Scaffold(
+
+      // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+
+      // nicht bei jedem Frame neu gelayoutet werden.
+
+      resizeToAvoidBottomInset: false,
       body: Column(
         children: [
           Expanded(

@@ -57,7 +57,7 @@ Future<T?> showFloatingPanel<T>(
             );
           },
     pageBuilder: (dialogContext, anim1, anim2) {
-      final size = MediaQuery.of(dialogContext).size;
+      final size = MediaQuery.sizeOf(dialogContext);
       final sideMargin = size.width * kFloatingPanelSideMargin;
       final topMargin = size.height * kFloatingPanelTopMargin;
       final bottomMargin = size.height * kFloatingPanelBottomMargin;

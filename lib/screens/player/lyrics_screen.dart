@@ -17,10 +17,10 @@ class LyricsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLandscape =
-        MediaQuery.of(context).orientation == Orientation.landscape;
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     final view = View.of(context);
     final viewPadding = MediaQueryData.fromView(view).padding;
-    final mediaQueryPadding = MediaQuery.of(context).padding;
+    final mediaQueryPadding = MediaQuery.paddingOf(context);
     final topPadding =
         viewPadding.top > 0 ? viewPadding.top : mediaQueryPadding.top;
     final headerClearance = topPadding > 0

@@ -514,6 +514,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
         subsonicService.isYoutube || authProvider.config?.isYoutube == true;
 
     return Scaffold(
+
+      // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+
+      // nicht bei jedem Frame neu gelayoutet werden.
+
+      resizeToAvoidBottomInset: false,
       backgroundColor:
           isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
       body: Column(

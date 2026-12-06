@@ -340,7 +340,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
                   collapseMode: CollapseMode.pin,
                   background: LayoutBuilder(
                     builder: (context, constraints) {
-                      final topPadding = MediaQuery.of(context).padding.top;
+                      final topPadding = MediaQuery.paddingOf(context).top;
                       final isSmall = ScreenHelper.isSmallScreen(context);
                       final minHeight = kToolbarHeight + topPadding;
                       final maxHeight = isSmall ? 280.0 : 360.0;

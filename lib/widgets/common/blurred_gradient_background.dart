@@ -100,10 +100,10 @@ class _BlurredGradientBackgroundState extends State<BlurredGradientBackground>
                     ),
                   ),
                   Positioned(
-                    top: MediaQuery.of(context).size.height / 2 -
+                    top: MediaQuery.sizeOf(context).height / 2 -
                         200 +
                         (150 * math.sin(value * math.pi * 2)),
-                    left: MediaQuery.of(context).size.width / 2 -
+                    left: MediaQuery.sizeOf(context).width / 2 -
                         200 +
                         (100 * math.cos(value * math.pi * 2)),
                     width: 400,

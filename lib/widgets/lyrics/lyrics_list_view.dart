@@ -229,7 +229,7 @@ class _LyricsListViewState extends State<LyricsListView> {
       child: SingleChildScrollView(
         controller: _scrollController,
         padding: EdgeInsets.symmetric(
-          vertical: MediaQuery.of(context).size.height / 2,
+          vertical: MediaQuery.sizeOf(context).height / 2,
         ),
         child: Column(
           children: List.generate(_items.length, (index) {

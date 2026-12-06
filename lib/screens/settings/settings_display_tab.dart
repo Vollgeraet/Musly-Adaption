@@ -888,7 +888,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (context) => Container(
-        height: MediaQuery.of(context).size.height * 0.75,
+        height: MediaQuery.sizeOf(context).height * 0.75,
         decoration: BoxDecoration(
           color: context.isDark ? AppTheme.darkSurface : Colors.white,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),

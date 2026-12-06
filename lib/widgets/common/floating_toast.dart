@@ -111,13 +111,13 @@ class _ToastViewState extends State<_ToastView>
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
     return Positioned(
       left: 24,
       right: 24,
       // Etwa über dem Play-Button der Player-Ansicht (oberhalb der
       // Navigationsleiste).
-      bottom: mq.padding.bottom + 190,
+      bottom: bottomPad + 190,
       child: IgnorePointer(
         child: FadeTransition(
           opacity: _fade,

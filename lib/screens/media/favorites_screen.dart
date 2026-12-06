@@ -218,6 +218,12 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final l10n = AppLocalizations.of(context)!;
 
     return Scaffold(
+
+      // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+
+      // nicht bei jedem Frame neu gelayoutet werden.
+
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         title: Text(l10n.favorites),
         bottom: PreferredSize(

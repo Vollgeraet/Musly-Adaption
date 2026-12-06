@@ -61,7 +61,7 @@ class _VolumeQuickPopupState extends State<VolumeQuickPopup> {
     final baseVolume = isRemote ? player.volume : _systemVolume;
     final currentVolume = _isDragging ? _dragValue : baseVolume;
     final stepLabel = (currentVolume.clamp(0.0, 1.0) * _steps).round().toString();
-    final screenWidth = MediaQuery.of(context).size.width;
+    final screenWidth = MediaQuery.sizeOf(context).width;
 
     // Der Platz im Layout bleibt so hoch wie die Fortschrittsleiste (30), das
     // Fenster selbst ist höher und ragt darüber hinaus (OverflowBox), damit

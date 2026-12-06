@@ -234,7 +234,7 @@ class ArtistsBottomSheet extends StatelessWidget {
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.45,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.45,
               ),
               child: ListView.builder(
                 shrinkWrap: true,

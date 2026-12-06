@@ -118,7 +118,7 @@ class _ConnectDevicesModalState extends State<ConnectDevicesModal> {
           constraints: BoxConstraints(
             maxHeight: widget.isDesktopDialog
                 ? 600
-                : MediaQuery.of(context).size.height * 0.82,
+                : MediaQuery.sizeOf(context).height * 0.82,
           ),
           child: SafeArea(
             child: Column(

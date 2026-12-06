@@ -14,8 +14,9 @@ class AppTheme {
   static const Color lightDivider = Color(0xFFE5E5EA);
   static const Color lightSecondaryText = Color(0xFF8E8E93);
 
-  static const Color darkBackground = Color(0xFF000000);
-  static const Color darkSurface = Color(0xFF121212);
+  // v111: allgemeiner Hintergrund = Farbe der Suchleiste (darkSurface).
+  static const Color darkBackground = Color(0xFF1A1A1A); // v112: eine Spur heller
+  static const Color darkSurface = Color(0xFF1A1A1A); // v112: = Hintergrund
   static const Color darkCard = Color(0xFF181818);
   static const Color darkElevated = Color(0xFF282828);
   static const Color darkDivider = Color(0xFF404040);

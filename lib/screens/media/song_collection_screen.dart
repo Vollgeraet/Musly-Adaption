@@ -581,6 +581,9 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
 
     if (!isAllSongs) {
       return Scaffold(
+        // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+        // nicht bei jedem Frame neu gelayoutet werden.
+        resizeToAvoidBottomInset: false,
         body: RefreshIndicator(onRefresh: _loadSongs, child: scrollView),
       );
     }
@@ -588,6 +591,9 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
     // "Alle Titel": zusätzlich eine ein-/ausblendbare Such-Zeile direkt
     // über der Navigationsleiste (siehe Einstellungen-Gear oben).
     return Scaffold(
+      // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
+      // nicht bei jedem Frame neu gelayoutet werden.
+      resizeToAvoidBottomInset: false,
       body: Column(
         children: [
           Expanded(

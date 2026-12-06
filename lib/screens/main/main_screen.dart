@@ -601,8 +601,14 @@ class _MainScreenState extends State<MainScreen> {
                     },
                   ),
                 ),
-                if (MediaQuery.of(context).viewInsets.bottom == 0)
-                  Column(
+                // v108: Nur dieser kleine Teil hängt an der Tastaturhöhe –
+                // vorher wurde der ganze Hauptbildschirm bei jedem Frame der
+                // Tastatur-Animation neu gebaut.
+                // v109: Während das Such-Popup offen ist, bleibt die Leiste
+                // stehen (liegt hinter der Tastatur) – spart ein komplettes
+                // Neu-Layout aller Tabs beim Auf-/Zugehen der Tastatur.
+                _KeyboardHidden(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       // MiniPlayer entfernt: der "Player"-Tab in der
@@ -612,6 +618,7 @@ class _MainScreenState extends State<MainScreen> {
                           : _buildBottomNav(context),
                     ],
                   ),
+                ),
               ],
             ),
           ),
@@ -639,7 +646,7 @@ class _MainScreenState extends State<MainScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final accent = theme.colorScheme.primary;
-    final safeBottom = MediaQuery.of(context).padding.bottom;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
     final l10n = AppLocalizations.of(context)!;
 
     final items = [
@@ -761,7 +768,7 @@ class _MainScreenState extends State<MainScreen> {
   /// Menü unten rechts (Drei-Punkte-Eintrag der Navigationsleiste).
   void _showMoreMenu(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     showGeneralDialog<void>(
       context: context,
@@ -1022,4 +1029,63 @@ class _VersionBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// v108: Blendet [child] aus, solange die Tastatur offen ist. Baut sich nur
+/// beim Wechsel offen/zu neu, nicht bei jedem Frame der Tastatur-Animation.
+class _KeyboardHidden extends StatelessWidget {
+  final Widget child;
+  const _KeyboardHidden({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return _KeyboardOpenBuilder(
+      builder: (open) => ValueListenableBuilder<bool>(
+        valueListenable: SongListSearchBar.popupOpen,
+        builder: (_, popup, __) =>
+            (open && !popup) ? const SizedBox.shrink() : child,
+      ),
+    );
+  }
+}
+
+class _KeyboardOpenBuilder extends StatefulWidget {
+  final Widget Function(bool open) builder;
+  const _KeyboardOpenBuilder({required this.builder});
+
+  @override
+  State<_KeyboardOpenBuilder> createState() => _KeyboardOpenBuilderState();
+}
+
+class _KeyboardOpenBuilderState extends State<_KeyboardOpenBuilder>
+    with WidgetsBindingObserver {
+  bool _open = false;
+
+  bool _readOpen() {
+    final views = WidgetsBinding.instance.platformDispatcher.views;
+    if (views.isEmpty) return false;
+    return views.first.viewInsets.bottom > 0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _open = _readOpen();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    final open = _readOpen();
+    if (open != _open && mounted) setState(() => _open = open);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_open);
 }

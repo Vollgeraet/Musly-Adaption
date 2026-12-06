@@ -228,7 +228,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final l10n = AppLocalizations.of(context)!;
     final slides = _getSlides(l10n);
     final currentItem = slides[_currentPage];
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final isDesktop = size.width >= 820;
 
     return KeyboardListener(

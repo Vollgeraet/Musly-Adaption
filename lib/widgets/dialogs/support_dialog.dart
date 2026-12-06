@@ -50,7 +50,7 @@ class _SupportDialogState extends State<SupportDialog> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final isSmallScreen = size.width < 360 || size.height < 600;
     final l10n = AppLocalizations.of(context)!;
 

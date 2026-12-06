@@ -450,7 +450,7 @@ class _WrappedScreenState extends State<WrappedScreen>
         },
         onTapUp: (details) {
           if (!_isSuspenseLocked) {
-            final width = MediaQuery.of(context).size.width;
+            final width = MediaQuery.sizeOf(context).width;
             if (details.globalPosition.dx < width * 0.3) {
               _prevSlide();
             } else {
