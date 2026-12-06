@@ -1,4 +1,8 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../models/song.dart';
+import '../../providers/providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../screens/media/all_songs_settings_screen.dart';
 import '../../services/player_ui_settings_service.dart';
@@ -118,62 +122,321 @@ class SongListHeader extends StatelessWidget {
   }
 }
 
+/// v106: Ein Treffer im Such-Popup.
+class SearchSuggestion {
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+  const SearchSuggestion(
+      {required this.title, this.subtitle, required this.onTap});
+}
+
+typedef SearchSuggestionsBuilder = List<SearchSuggestion> Function(
+    String query);
+
+/// v106: Standard-Treffer für Song-Listen (Titel, Interpret, Album).
+/// Antippen spielt den Song im Kontext der ganzen Liste.
+List<SearchSuggestion> songSearchSuggestions(
+    BuildContext context, List<Song> songs, String q) {
+  final out = <SearchSuggestion>[];
+  for (var i = 0; i < songs.length; i++) {
+    final s = songs[i];
+    if (s.title.toLowerCase().contains(q) ||
+        (s.artist?.toLowerCase().contains(q) ?? false) ||
+        (s.album?.toLowerCase().contains(q) ?? false)) {
+      final index = i;
+      out.add(SearchSuggestion(
+        title: s.title,
+        subtitle: s.artist,
+        onTap: () => Provider.of<PlayerProvider>(context, listen: false)
+            .playSong(s, playlist: songs, startIndex: index),
+      ));
+      if (out.length >= 100) break;
+    }
+  }
+  return out;
+}
+
 /// Such-Zeile direkt über der Navigationsleiste. Ein-/ausblendbar über
 /// die Einstellung (Zahnrad in [SongListHeader]).
 class SongListSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final String hintText;
 
-  /// Standardmäßig false: Jeder Screen, der diese Suchleiste verwendet
-  /// (Tabs wie auch per NavigationHelper.push/pushInstant gepushte
-  /// Screens wie Playlists/Favoriten), läuft über denselben
-  /// "mobileNavigatorKey"-Navigator, der innerhalb von MainScreens
-  /// Spalte OBERHALB der immer sichtbaren Navigationsleiste sitzt - nie
-  /// am echten unteren Bildschirmrand. Eine eigene SafeArea hier würde
-  /// daher nur einen zusätzlichen Leerraum in Höhe der Suchleiste
-  /// selbst erzeugen. Nur auf true setzen, wenn ein Screen nachweislich
-  /// über einen anderen, echten Vollbild-Navigator angezeigt wird.
+  /// v106: Liefert die Treffer, die im Popup unter dem Suchfeld stehen.
+  final SearchSuggestionsBuilder? suggestions;
+
+  /// Standardmäßig false: Jeder Screen, der diese Suchleiste verwendet,
+  /// läuft über denselben "mobileNavigatorKey"-Navigator oberhalb der
+  /// Navigationsleiste. Nur auf true setzen, wenn ein Screen nachweislich
+  /// über einen echten Vollbild-Navigator angezeigt wird.
   final bool applySafeArea;
 
   const SongListSearchBar({
     super.key,
     required this.controller,
     required this.onChanged,
+    this.hintText = 'In dieser Liste suchen...',
+    this.suggestions,
     this.applySafeArea = false,
   });
 
+  /// Such-Popup: blendet in der Bildschirmmitte ein, fährt mit der
+  /// Tastatur nach oben. Erstes Zurück schließt die Tastatur (Popup fährt
+  /// zurück in die Mitte), zweites Zurück schließt das Popup.
+  Future<void> _openPopup(BuildContext context) async {
+    await showGeneralDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: true,
+      barrierLabel: 'Suche schließen',
+      barrierColor: Colors.black54,
+      transitionDuration: const Duration(milliseconds: 140),
+      pageBuilder: (ctx, _, __) => _SearchPopup(
+        controller: controller,
+        hintText: hintText,
+        suggestions: suggestions,
+      ),
+      transitionBuilder: (ctx, anim, _, child) => FadeTransition(
+        opacity: CurvedAnimation(
+            parent: anim, curve: Curves.easeOut, reverseCurve: Curves.easeIn),
+        child: child,
+      ),
+    );
+    // Die Hintergrundliste bleibt ungefiltert; das Popup startet beim
+    // nächsten Mal leer.
+    controller.clear();
+    onChanged('');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    // 40 px hohe, durchgehend graue Leiste, oben 1 px graue Linie.
+    final barColor =
+        isDark ? AppTheme.darkSurface : Colors.grey.withValues(alpha: 0.1);
+    final lineColor = isDark ? Colors.white24 : Colors.black26;
     return ValueListenableBuilder<bool>(
       valueListenable: PlayerUiSettingsService().showListSearchBarNotifier,
       builder: (context, showSearchBar, _) {
         if (!showSearchBar) return const SizedBox.shrink();
-        final field = Padding(
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              style: const TextStyle(fontSize: 13),
-              decoration: InputDecoration(
-                hintText: 'In dieser Liste suchen...',
-                hintStyle: const TextStyle(fontSize: 13),
-                prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: isDark
-                    ? AppTheme.darkSurface
-                    : Colors.grey.withValues(alpha: 0.1),
+        final bar = Material(
+          color: barColor,
+          child: InkWell(
+            onTap: () => _openPopup(context),
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: lineColor, width: 1)),
+              ),
+              height: 41, // 1 px Linie + 40 px Leiste
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded,
+                      size: 20, color: theme.hintColor),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      hintText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 15, color: theme.hintColor),
+                    ),
+                  ),
+                ],
               ),
             ),
-          );
-        return applySafeArea ? SafeArea(top: false, child: field) : field;
+          ),
+        );
+        return applySafeArea ? SafeArea(top: false, child: bar) : bar;
       },
+    );
+  }
+}
+
+class _SearchPopup extends StatefulWidget {
+  final TextEditingController controller;
+  final String hintText;
+  final SearchSuggestionsBuilder? suggestions;
+
+  const _SearchPopup({
+    required this.controller,
+    required this.hintText,
+    required this.suggestions,
+  });
+
+  @override
+  State<_SearchPopup> createState() => _SearchPopupState();
+}
+
+class _SearchPopupState extends State<_SearchPopup> {
+  /// Zuletzt gesehene volle Tastaturhöhe – damit das Popup beim nächsten
+  /// Öffnen sofort (und schneller als die Tastatur) an seinen Platz fährt.
+  static double _knownKeyboard = 0;
+  static const _kbPrefKey = 'search_popup_keyboard_height';
+
+  final FocusNode _focus = FocusNode();
+  double _prevInset = 0;
+  // v107: Tastatur wird sofort angefordert, das Popup steht direkt an
+  // seinem Platz über der Tastatur (keine Verzögerung, kein Hinfahren).
+  bool _keyboardUp = true;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_knownKeyboard == 0) {
+      SharedPreferences.getInstance().then((p) {
+        final v = p.getDouble(_kbPrefKey) ?? 0;
+        if (v > _knownKeyboard && mounted) {
+          setState(() => _knownKeyboard = v);
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final inset = MediaQuery.of(context).viewInsets.bottom;
+    if (inset > _prevInset) {
+      _keyboardUp = true;
+    } else if (inset < _prevInset) {
+      _keyboardUp = false;
+    }
+    if (inset > _knownKeyboard) {
+      _knownKeyboard = inset;
+      final v = inset;
+      SharedPreferences.getInstance()
+          .then((p) => p.setDouble(_kbPrefKey, v));
+    }
+    _prevInset = inset;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final mq = MediaQuery.of(context);
+    final inset = mq.viewInsets.bottom;
+    // Ziel: Mitte des freien Bereichs. Mit bekannter Tastaturhöhe fährt das
+    // Popup sofort dorthin, ohne auf die (langsamere) Tastatur zu warten.
+    final bottom = _keyboardUp
+        ? (_knownKeyboard > inset ? _knownKeyboard : inset)
+        : inset;
+    final results = (widget.suggestions != null && _query.isNotEmpty)
+        ? widget.suggestions!(_query)
+        : const <SearchSuggestion>[];
+    final primary = theme.colorScheme.primary;
+    final underline = UnderlineInputBorder(
+      borderSide: BorderSide(color: primary, width: 2),
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(top: mq.padding.top, bottom: bottom),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 12),
+          child: Material(
+            color: isDark ? const Color(0xFF2A2A2A) : Colors.white,
+            elevation: 6,
+            borderRadius: BorderRadius.circular(6),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+                  child: TextField(
+                    controller: widget.controller,
+                    focusNode: _focus,
+                    autofocus: true,
+                    onChanged: (v) =>
+                        setState(() => _query = v.trim().toLowerCase()),
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _focus.unfocus(),
+                    style: const TextStyle(fontSize: 18),
+                    cursorColor: primary,
+                    decoration: InputDecoration(
+                      hintText: widget.hintText,
+                      hintStyle:
+                          TextStyle(fontSize: 18, color: theme.hintColor),
+                      isDense: true,
+                      contentPadding: const EdgeInsets.only(bottom: 6, top: 8),
+                      prefixIcon: Padding(
+                        padding: const EdgeInsets.only(left: 2, right: 14),
+                        child: Icon(Icons.search_rounded,
+                            size: 22, color: theme.hintColor),
+                      ),
+                      prefixIconConstraints:
+                          const BoxConstraints(minWidth: 0, minHeight: 0),
+                      filled: false,
+                      border: underline,
+                      enabledBorder: underline,
+                      focusedBorder: underline,
+                    ),
+                  ),
+                ),
+                if (results.isNotEmpty)
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.only(bottom: 8),
+                      itemCount: results.length,
+                      itemBuilder: (context, i) {
+                        final r = results[i];
+                        return InkWell(
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            r.onTap();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 10, 20, 10),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(r.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 15)),
+                                if (r.subtitle != null &&
+                                    r.subtitle!.isNotEmpty)
+                                  Text(r.subtitle!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: theme.hintColor)),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                else if (_query.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 4, 20, 14),
+                    child: Text('Keine Treffer',
+                        style:
+                            TextStyle(fontSize: 14, color: theme.hintColor)),
+                  )
+                else
+                  const SizedBox(height: 4),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

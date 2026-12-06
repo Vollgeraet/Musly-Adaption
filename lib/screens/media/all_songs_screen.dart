@@ -223,7 +223,8 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
         : baseSongs
             .where((s) =>
                 s.title.toLowerCase().contains(_searchQuery) ||
-                (s.artist?.toLowerCase().contains(_searchQuery) ?? false))
+                (s.artist?.toLowerCase().contains(_searchQuery) ?? false) ||
+                (s.album?.toLowerCase().contains(_searchQuery) ?? false))
             .toList();
     final displaySongs = sortSongs(searchedSongs, _currentSort, recProfiles);
     final totalDuration = Duration(
@@ -283,6 +284,11 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
           SongListSearchBar(
             controller: _searchController,
             onChanged: _onSearchChanged,
+            suggestions: (q) => songSearchSuggestions(
+                context,
+                Provider.of<LibraryProvider>(context, listen: false)
+                    .withEdits(_songs),
+                q),
           ),
         ],
       ),

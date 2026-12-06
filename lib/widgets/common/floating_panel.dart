@@ -45,12 +45,13 @@ Future<T?> showFloatingPanel<T>(
               parent: anim,
               curve: Curves.easeOutQuart,
               reverseCurve:
-                  const Interval(0.48, 1.0, curve: Curves.easeOutCubic),
+                  // v96: Einblenden jetzt 0,32 s → Ausblenden bleibt bei ca. 0,13 s.
+                  const Interval(0.59, 1.0, curve: Curves.easeOutCubic),
             );
             return FadeTransition(
               opacity: curved,
               child: ScaleTransition(
-                scale: Tween(begin: 0.96, end: 1.0).animate(curved),
+                scale: Tween(begin: 0.92, end: 1.0).animate(curved), // v96: ausgeprägter
                 child: child,
               ),
             );

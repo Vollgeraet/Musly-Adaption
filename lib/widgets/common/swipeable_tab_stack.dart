@@ -55,17 +55,14 @@ class _SwipeableTabStackState extends State<SwipeableTabStack> {
     final target = widget.index.value;
     final current = _controller.page?.round() ?? target;
     if (current == target) return;
-    if ((current - target).abs() == 1) {
-      _controller.animateToPage(
-        target,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
-      );
-    } else {
-      // Nicht-benachbarter Sprung: ohne Durchblättern (sonst würden die
-      // dazwischenliegenden Tabs unnötig gebaut).
-      _controller.jumpToPage(target);
-    }
+    // v101: auch über mehrere Tabs hinweg durchgleiten statt springen
+    // (wie beim Wechsel zu benachbarten Tabs); etwas länger je Zwischenschritt.
+    final steps = (current - target).abs();
+    _controller.animateToPage(
+      target,
+      duration: Duration(milliseconds: 150 + 90 * (steps - 1)), // v103
+      curve: Curves.easeOut,
+    );
   }
 
   @override

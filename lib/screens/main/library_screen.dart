@@ -25,6 +25,7 @@ import 'package:musly/models/playlist.dart';
 import 'package:musly/models/album.dart';
 import 'package:musly/models/artist.dart';
 import 'package:musly/models/song.dart';
+import 'package:musly/widgets/common/song_list_header.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -73,6 +74,15 @@ class _LibraryItem {
 class _LibraryScreenState extends State<LibraryScreen> {
   String? _selectedFilter;
   bool _isGridView = false;
+  // v104: Suchleiste unten – sucht nur Wiedergabelisten.
+  final TextEditingController _playlistSearchCtrl = TextEditingController();
+  String _playlistQuery = '';
+
+  @override
+  void dispose() {
+    _playlistSearchCtrl.dispose();
+    super.dispose();
+  }
   _SortOption _currentSort = _SortOption.recents;
 
   bool get _isDesktop =>
@@ -288,6 +298,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }) {
     final items = <_LibraryItem>[];
     final offlineService = OfflineService();
+    if (_playlistQuery.isNotEmpty) {
+      return _playlistSearchItems(context, libraryProvider, l10n);
+    }
 //NEU
     if (_selectedFilter == null || _selectedFilter == 'Playlists') {
       items.add(
@@ -455,6 +468,41 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return items;
   }
 
+  /// v104: Treffer der Wiedergabelisten-Suche (nur Wiedergabelisten).
+  List<_LibraryItem> _playlistSearchItems(BuildContext context,
+      LibraryProvider libraryProvider, AppLocalizations? l10n) {
+    final q = _playlistQuery;
+    final items = <_LibraryItem>[];
+    final liked = l10n?.likedSongs ?? 'Liked Songs';
+    if (liked.toLowerCase().contains(q)) {
+      items.add(_LibraryItem(
+        type: _LibraryItemType.likedSongs,
+        title: liked,
+        subtitle: 'Playlist • Favorites',
+        onTap: () =>
+            NavigationHelper.pushInstant(context, const FavoritesScreen()),
+      ));
+    }
+    final playlists = _sortList(
+        libraryProvider.playlists
+            .where((p) => p.name.toLowerCase().contains(q))
+            .toList(),
+        (p) => p.name);
+    for (final p in playlists) {
+      items.add(_LibraryItem(
+        type: _LibraryItemType.playlist,
+        title: p.name,
+        subtitle: 'Playlist • ${p.songCount ?? 0} songs',
+        data: p,
+        onTap: () => NavigationHelper.pushInstant(
+          context,
+          PlaylistScreen(playlistId: p.id, playlistName: p.name),
+        ),
+      ));
+    }
+    return items;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -468,7 +516,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return Scaffold(
       backgroundColor:
           isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
-      body: Consumer<LibraryProvider>(
+      body: Column(
+        children: [
+          Expanded(
+            child: Consumer<LibraryProvider>(
         builder: (context, libraryProvider, _) {
           return CustomScrollView(
             cacheExtent: 600.0,
@@ -647,6 +698,45 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ],
           );
         },
+      ),
+          ),
+          SongListSearchBar(
+            controller: _playlistSearchCtrl,
+            hintText: 'Wiedergabeliste suchen...',
+            onChanged: (v) =>
+                setState(() => _playlistQuery = v.trim().toLowerCase()),
+            // v106: Treffer erscheinen im Popup, nur Wiedergabelisten.
+            suggestions: (q) {
+              final lib =
+                  Provider.of<LibraryProvider>(context, listen: false);
+              final l10n = AppLocalizations.of(context);
+              final hits = <SearchSuggestion>[];
+              final liked = l10n?.likedSongs ?? 'Liked Songs';
+              if (liked.toLowerCase().contains(q)) {
+                hits.add(SearchSuggestion(
+                  title: liked,
+                  onTap: () => NavigationHelper.pushInstant(
+                      context, const FavoritesScreen()),
+                ));
+              }
+              final pls = _sortList(
+                  lib.playlists
+                      .where((p) => p.name.toLowerCase().contains(q))
+                      .toList(),
+                  (p) => p.name);
+              for (final p in pls) {
+                hits.add(SearchSuggestion(
+                  title: p.name,
+                  onTap: () => NavigationHelper.pushInstant(
+                    context,
+                    PlaylistScreen(playlistId: p.id, playlistName: p.name),
+                  ),
+                ));
+              }
+              return hits;
+            },
+          ),
+        ],
       ),
     );
   }

@@ -19,7 +19,7 @@ class RepeatModeMenu extends StatefulWidget {
     return showFloatingPanel(
       context,
       alignment: Alignment.center,
-      fadeIn: const Duration(milliseconds: 250), // v95: etwas längerer Auslauf
+      fadeIn: const Duration(milliseconds: 320), // v96: ausgeprägteres Einblenden
       builder: (ctx) => RepeatModeMenu(player: player),
     );
   }
@@ -62,9 +62,9 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
                 padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
                 // v92: Fenstergröße ändert sich fließend.
                 child: AnimatedSize(
-                  duration: const Duration(milliseconds: 160),
-                  reverseDuration: const Duration(milliseconds: 160),
-                  curve: Curves.easeOutQuart,
+                  duration: _revealDuration,
+                  reverseDuration: _revealDuration,
+                  curve: _revealCurve,
                   alignment: Alignment.topCenter,
                   child: _tab == _Tab.einfach
                       ? _buildEinfach(context)
@@ -193,23 +193,10 @@ class _RepeatModeMenuState extends State<RepeatModeMenu> {
     );
   }
 
-  /// v92: Zusatzoptionen fließend ein-/ausblenden (Höhe + Deckkraft).
-  Widget _reveal(bool show, Widget child) {
-    return AnimatedCrossFade(
-      firstChild: child,
-      secondChild: const SizedBox(width: double.infinity),
-      crossFadeState:
-          show ? CrossFadeState.showFirst : CrossFadeState.showSecond,
-      // v94: etwa so kurz wie das Ausblenden des Fensters (ca. 0,13 s),
-      // gegen Ende langsamer werdend.
-      // v95: 0,16 s, wie ein Gummiband: schnell los, sanft auslaufend.
-      duration: const Duration(milliseconds: 160),
-      reverseDuration: const Duration(milliseconds: 160),
-      sizeCurve: Curves.easeOutQuart,
-      firstCurve: Curves.easeOutQuart,
-      secondCurve: Curves.easeOutQuart,
-    );
-  }
+  /// v96: Zusatzoptionen gleiten mit derselben "Gummiband"-Bewegung wie
+  /// das Fenster: schnell los, lange sanft auslaufend; dazu leicht von oben
+  /// hereingleitend und eingeblendet.
+  Widget _reveal(bool show, Widget child) => _Reveal(show: show, child: child);
 
   /// Kästchen-Zeile im Stil von "Die Warteschlange neu mischen".
   Widget _check(BuildContext context,
@@ -505,3 +492,69 @@ class _RestoreDotPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RestoreDotPainter old) => old.color != color;
 }
+
+class _Reveal extends StatefulWidget {
+  final bool show;
+  final Widget child;
+  const _Reveal({required this.show, required this.child});
+
+  @override
+  State<_Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<_Reveal> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: _revealDuration,
+    reverseDuration: _revealDuration,
+    value: widget.show ? 1 : 0,
+  );
+
+  @override
+  void didUpdateWidget(covariant _Reveal old) {
+    super.didUpdateWidget(old);
+    if (old.show != widget.show) {
+      widget.show ? _c.forward() : _c.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = CurvedAnimation(
+        parent: _c, curve: _revealCurve, reverseCurve: _revealCurve.flipped);
+    final fade = CurvedAnimation(
+        parent: _c,
+        curve: const Interval(0.0, 0.45, curve: Curves.easeOut),
+        reverseCurve: const Interval(0.0, 0.45, curve: Curves.easeIn));
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        if (_c.value == 0) return const SizedBox(width: double.infinity);
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: size.value,
+            child: Opacity(
+              opacity: fade.value,
+              child: Transform.translate(
+                offset: Offset(0, -10 * (1 - size.value)),
+                child: child,
+              ),
+            ),
+          ),
+        );
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// v96: gemeinsame Bewegung für Zusatzoptionen und Fenstergröße.
+const Duration _revealDuration = Duration(milliseconds: 240); // v98: 0,24 s
+const Curve _revealCurve = Curves.easeOutQuart;

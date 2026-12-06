@@ -312,7 +312,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   Widget _buildLyricsToolbar(BuildContext context) {
     const color = Colors.white70;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           tooltip: 'Songtext bearbeiten',
@@ -342,12 +342,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       onTap: _hideCoverLyrics,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-        child: Column(
-          children: [
-            _buildLyricsToolbar(context),
-            Expanded(child: _buildLyricsContent(context)),
-          ],
-        ),
+        child: _buildLyricsContent(context),
       ),
     );
   }
@@ -506,18 +501,37 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                                   curve: Curves.easeInOut);
                             },
                           ),
-                    IconButton(
-                      icon: const Icon(Icons.more_horiz_rounded,
-                          color: Colors.white, size: 28),
-                      onPressed: () {
-                        showModalBottomSheet(
-                          context: context,
-                          backgroundColor: Colors.transparent,
-                          isScrollControlled: true,
-                          useRootNavigator: true,
-                          builder: (context) => const NowPlayingMoreMenu(),
-                        );
-                      },
+                    // v99: Bei eingeblendetem Songtext nehmen dessen Knöpfe
+                    // (Bearbeiten, Darstellung, Schließen) den Platz der drei
+                    // Punkte ein; ohne Songtext sind die Punkte wieder da.
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      // v100: rechtsbündig überblenden, sonst stehen die drei
+                      // Punkte kurz mittig in der breiteren Knopfleiste.
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.centerRight,
+                        children: [...previous, if (current != null) current],
+                      ),
+                      child: (_lyricsInCover && _currentPage == 0)
+                          ? KeyedSubtree(
+                              key: const ValueKey('lyricsTools'),
+                              child: _buildLyricsToolbar(context),
+                            )
+                          : IconButton(
+                              key: const ValueKey('more'),
+                              icon: const Icon(Icons.more_horiz_rounded,
+                                  color: Colors.white, size: 28),
+                              onPressed: () {
+                                showModalBottomSheet(
+                                  context: context,
+                                  backgroundColor: Colors.transparent,
+                                  isScrollControlled: true,
+                                  useRootNavigator: true,
+                                  builder: (context) =>
+                                      const NowPlayingMoreMenu(),
+                                );
+                              },
+                            ),
                     ),
                   ],
                 ),

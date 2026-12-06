@@ -596,6 +596,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
           SongListSearchBar(
             controller: _searchController,
             onChanged: _onSearchChanged,
+            suggestions: (q) => songSearchSuggestions(context, _songs, q),
           ),
         ],
       ),

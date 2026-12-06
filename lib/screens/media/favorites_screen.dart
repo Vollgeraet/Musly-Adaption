@@ -337,6 +337,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         SongListSearchBar(
           controller: _searchController,
           onChanged: _onSearchChanged,
+          suggestions: (q) => songSearchSuggestions(
+              context,
+              Provider.of<LibraryProvider>(context, listen: false)
+                  .withEdits(_favoriteSongs),
+              q),
         ),
       ],
     );

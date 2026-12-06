@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'global_search_screen.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -593,7 +594,8 @@ class _MainScreenState extends State<MainScreen> {
                         builder: (_) => SwipeableTabStack(
                           index: _tabNotifier,
                           onIndexChanged: _goToTab,
-                          children: _screens,
+                          // v104: Suche ist kein Tab mehr (Vollbild).
+                          children: _screens.sublist(0, 3),
                         ),
                       );
                     },
@@ -712,6 +714,8 @@ class _MainScreenState extends State<MainScreen> {
                       );
                       return;
                     }
+                    GlobalSearchScreen.open(context);
+                    return;
                   } else {
                     _searchTapCount = 0;
                   }
@@ -868,6 +872,9 @@ class _MainScreenState extends State<MainScreen> {
         );
         return;
       }
+      // v104: Suche als Vollbild, von rechts hereinwischend.
+      GlobalSearchScreen.open(context);
+      return;
     } else {
       _searchTapCount = 0;
     }

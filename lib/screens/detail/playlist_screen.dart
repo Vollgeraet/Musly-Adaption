@@ -941,6 +941,11 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
             SongListSearchBar(
               controller: _searchController,
               onChanged: _onSearchChanged,
+              suggestions: (q) => songSearchSuggestions(
+                  context,
+                  Provider.of<LibraryProvider>(context, listen: false)
+                      .withEdits(_playlist?.songs ?? []),
+                  q),
             ),
         ],
       ),
