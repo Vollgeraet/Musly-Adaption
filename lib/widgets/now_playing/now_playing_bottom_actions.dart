@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide RepeatMode;
+import '../common/song_more_icon.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../models/song.dart';
@@ -62,6 +63,9 @@ class NowPlayingBottomActions extends StatelessWidget {
               ),
               _ActionButton(
                 icon: Icons.more_horiz_rounded,
+                iconWidget: SongMoreIcon(
+                    size: 24,
+                    color: song == null ? Colors.white24 : Colors.white70),
                 onTap: song == null
                     ? null
                     : () => NowPlayingMoreOverlay.show(

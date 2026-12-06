@@ -94,7 +94,7 @@ class NowPlayingMoreOverlay extends StatelessWidget {
                     ),
                     Divider(height: 17, indent: 16, endIndent: 16, color: dividerColor),
                     _Tile(
-                      icon: Icons.edit_note_rounded,
+                      icon: Icons.edit, // v135: Stift
                       title: 'Tags bearbeiten',
                       onTap: () {
                         Navigator.pop(context);

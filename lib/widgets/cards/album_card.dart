@@ -209,7 +209,7 @@ class AlbumCardWide extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.zero, // v128: eckig
               child: AlbumArtwork(
                 coverArt: album.coverArt,
                 size: width,
@@ -218,7 +218,7 @@ class AlbumCardWide extends StatelessWidget {
             ),
             Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.zero, // v128
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,

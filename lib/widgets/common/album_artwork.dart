@@ -75,12 +75,16 @@ class AlbumArtwork extends StatelessWidget {
     final shadowLevel = svc.getArtworkShadow();
     final shadowColor = svc.getArtworkShadowColor();
 
-    final resolvedRadius = borderRadius ??
+    // v128: Cover/Icons außerhalb der Player-Ansicht ohne gerundete Ecken.
+    // Nur echte Kreise (z. B. Interpreten-Bilder) bleiben rund.
+    final requestedRadius = borderRadius ??
         (shape == 'circle'
             ? 9999.0
             : shape == 'square'
                 ? 0.0
                 : globalRadius);
+    final resolvedRadius =
+        requestedRadius >= size / 2 ? requestedRadius : 0.0;
 
     return _buildContent(
       context,

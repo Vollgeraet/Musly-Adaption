@@ -5,6 +5,7 @@ import '../../models/song.dart';
 import '../../providers/library_provider.dart';
 import '../../services/subsonic_service.dart';
 import '../common/floating_toast.dart';
+import '../../theme/app_theme.dart';
 
 /// Zentral schwebender Dialog für "Zu Wiedergabelisten hinzufügen" und
 /// "Von Wiedergabelisten entfernen" (Musicolet-Stil).
@@ -14,13 +15,50 @@ class PlaylistPickerDialog extends StatefulWidget {
   final SubsonicService subsonic;
   final OverlayState? overlay;
 
+  /// v132: Mehrere Songs auf einmal (z. B. alle Titel einer Wiedergabeliste).
+  final List<Song>? songs;
+
+  /// v132: Überschrift statt des Songtitels (bei mehreren Songs).
+  final String? title;
+
+  /// v132: Diese Wiedergabeliste nicht anbieten (die Liste selbst).
+  final String? excludePlaylistId;
+
   const PlaylistPickerDialog({
     super.key,
     required this.song,
     required this.library,
     required this.subsonic,
     required this.overlay,
+    this.songs,
+    this.title,
+    this.excludePlaylistId,
   });
+
+  /// v132: Gleiche Ansicht wie im Player, aber für alle [songs].
+  static Future<void> showMany(
+    BuildContext context,
+    List<Song> songs, {
+    String? title,
+    String? excludePlaylistId,
+  }) {
+    final library = Provider.of<LibraryProvider>(context, listen: false);
+    final subsonic = Provider.of<SubsonicService>(context, listen: false);
+    final overlay = FloatingToast.overlayOf(context);
+    return showDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      builder: (_) => PlaylistPickerDialog(
+        song: songs.first,
+        songs: songs,
+        title: title,
+        excludePlaylistId: excludePlaylistId,
+        library: library,
+        subsonic: subsonic,
+        overlay: overlay,
+      ),
+    );
+  }
 
   static Future<void> show(BuildContext context, Song song) {
     // Alles Kontextabhängige vorab holen (das Menü schließt sich beim Öffnen).
@@ -58,15 +96,25 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
     _loadMembership();
   }
 
+  // v132: ein oder mehrere Songs.
+  bool get _many => widget.songs != null;
+  late final Set<String> _ids =
+      (widget.songs ?? [widget.song]).map((s) => s.id).toSet();
+
+  /// Wiedergabelisten, die angeboten werden (ohne die Liste selbst).
+  List<Playlist> get _playlists => widget.library.playlists
+      .where((p) => p.id != widget.excludePlaylistId)
+      .toList();
+
   Future<void> _loadMembership() async {
     final result = <String, List<int>>{};
-    await Future.wait(widget.library.playlists.map((p) async {
+    await Future.wait(_playlists.map((p) async {
       try {
         final full = await widget.subsonic.getPlaylist(p.id);
         final songs = full.songs ?? p.songs ?? const <Song>[];
         final idx = <int>[];
         for (var i = 0; i < songs.length; i++) {
-          if (songs[i].id == widget.song.id) idx.add(i);
+          if (_ids.contains(songs[i].id)) idx.add(i);
         }
         if (idx.isNotEmpty) result[p.id] = idx;
       } catch (_) {
@@ -152,8 +200,11 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
           await widget.subsonic
               .updatePlaylist(playlistId: id, songIndexesToRemove: idx);
         } else {
-          await widget.subsonic
-              .updatePlaylist(playlistId: id, songIdsToAdd: [widget.song.id]);
+          await widget.subsonic.updatePlaylist(
+              playlistId: id,
+              songIdsToAdd: (widget.songs ?? [widget.song])
+                  .map((s) => s.id)
+                  .toList());
         }
         names.add(name);
       } catch (_) {
@@ -166,13 +217,13 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
 
     if (mounted) Navigator.of(context).pop();
 
-    final title = widget.song.title;
+    final title = _many ? '${_ids.length} Titel' : '"${widget.song.title}"';
     final verb = _removeMode ? 'entfernt' : 'hinzugefügt';
     final prep = _removeMode ? 'aus' : 'zu';
     if (names.isNotEmpty) {
       final target =
           names.length == 1 ? '"${names.first}"' : '${names.length} Wiedergabelisten';
-      _toast('"$title" $prep $target $verb' +
+      _toast('$title $prep $target $verb' +
           (failed > 0 ? ' ($failed fehlgeschlagen)' : ''));
     } else if (failed > 0) {
       _toast('Vorgang fehlgeschlagen');
@@ -183,7 +234,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.primary;
+    final accent = AppTheme.musicoletRed; // v133: Rot statt Akzent (lila)
     final bg = isDark ? const Color(0xFF383838) : Colors.white;
     final textColor = isDark ? Colors.white : Colors.black87;
     final mutedColor = isDark ? Colors.white70 : Colors.black54;
@@ -205,16 +256,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      widget.song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: mutedColor, fontSize: 15),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  // v133: Kopfzeile (Songtitel bzw. "Liste (N Titel)") entfernt.
                   Row(
                     children: [
                       Expanded(
@@ -297,7 +339,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
   }
 
   Widget _buildList(Color accent, Color textColor, Color mutedColor) {
-    final List<Playlist> all = widget.library.playlists;
+    final List<Playlist> all = _playlists;
 
     if (_removeMode && _loadingMembership) {
       return const Padding(
@@ -315,7 +357,9 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
         padding: const EdgeInsets.all(24),
         child: Text(
           _removeMode
-              ? 'Der Song ist in keiner Wiedergabeliste.'
+              ? (_many
+                  ? 'Keiner der Titel ist in einer anderen Wiedergabeliste.'
+                  : 'Der Song ist in keiner Wiedergabeliste.')
               : 'Noch keine Wiedergabelisten vorhanden.',
           style: TextStyle(color: mutedColor),
         ),
@@ -339,6 +383,8 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
                       }
                     }),
             controlAffinity: ListTileControlAffinity.leading,
+            // v133: Abstand zwischen den Wiedergabelisten etwa halbiert.
+            visualDensity: const VisualDensity(vertical: -4),
             activeColor: accent,
             checkColor: Colors.white,
             side: BorderSide(color: mutedColor, width: 1.6),
@@ -347,10 +393,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
               p.name,
               style: TextStyle(color: textColor, fontSize: 17),
             ),
-            subtitle: (!_removeMode && _membership.containsKey(p.id))
-                ? Text('enthält den Song',
-                    style: TextStyle(color: mutedColor, fontSize: 12))
-                : null,
+            // v133: "enthält …"-Zähler entfernt.
           ),
       ],
     );

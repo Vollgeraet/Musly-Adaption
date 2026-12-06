@@ -112,7 +112,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                     ),
                     _OptionTile(
                       icon: Icons.queue_music_rounded,
-                      title: 'Zur aktuellen Warteschlange hinzufügen',
+                      title: 'Zur Warteschlange hinzufügen',
                       onTap: () {
                         playerProvider.addToQueue(widget.song);
                         Navigator.pop(context);
@@ -136,7 +136,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                       },
                     ),
                     _OptionTile(
-                      icon: Icons.edit_note_rounded,
+                      icon: Icons.edit, // v135: Stift
                       title: 'Tags bearbeiten',
                       onTap: () {
                         Navigator.pop(context);

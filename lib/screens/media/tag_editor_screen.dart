@@ -24,7 +24,13 @@ import '../../theme/app_theme.dart';
 class TagEditorScreen extends StatefulWidget {
   final Song song;
 
-  const TagEditorScreen({super.key, required this.song});
+  /// v131: Wenn gesetzt, werden die Änderungen auf ALLE diese Songs
+  /// angewendet (z. B. alle Titel einer Wiedergabeliste). Titel und
+  /// Titel-Nummer sind dann ausgeblendet; vorbelegt sind nur Werte, die bei
+  /// allen Songs gleich sind.
+  final List<Song>? batchSongs;
+
+  const TagEditorScreen({super.key, required this.song, this.batchSongs});
 
   @override
   State<TagEditorScreen> createState() => _TagEditorScreenState();
@@ -55,16 +61,27 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
   void initState() {
     super.initState();
     final s = widget.song;
+    final batch = widget.batchSongs;
+    // Im Sammelmodus nur Werte vorbelegen, die bei allen Songs gleich sind.
+    String common(String? Function(Song) f) {
+      if (batch == null || batch.isEmpty) return f(s) ?? '';
+      final first = f(batch.first) ?? '';
+      for (final x in batch) {
+        if ((f(x) ?? '') != first) return '';
+      }
+      return first;
+    }
+
     _title = TextEditingController(text: s.title);
-    _album = TextEditingController(text: s.album ?? '');
-    _artist = TextEditingController(text: s.artist ?? '');
+    _album = TextEditingController(text: common((x) => x.album));
+    _artist = TextEditingController(text: common((x) => x.artist));
     _albumArtist = TextEditingController();
     _composer = TextEditingController();
-    _genre = TextEditingController(text: s.genre ?? '');
+    _genre = TextEditingController(text: common((x) => x.genre));
     _lyricist = TextEditingController();
     _track = TextEditingController(text: (s.track ?? 0).toString());
     _discNumber = TextEditingController();
-    _year = TextEditingController(text: s.year?.toString() ?? '');
+    _year = TextEditingController(text: common((x) => x.year?.toString()));
     _comment = TextEditingController();
     _initial = _currentValues();
   }
@@ -167,6 +184,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
 
   Future<void> _save() async {
     if (_saving) return;
+    if (widget.batchSongs != null) return _saveBatch(widget.batchSongs!);
     final song = widget.song;
 
     if (song.isLocal) {
@@ -240,6 +258,63 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
     }
   }
 
+  /// v131: Speichert die geänderten Felder für alle Songs der Liste.
+  Future<void> _saveBatch(List<Song> songs) async {
+    final changed = _changedTags();
+    if (changed.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Keine Änderungen vorgenommen.')),
+      );
+      return;
+    }
+    final subsonic = Provider.of<SubsonicService>(context, listen: false);
+    if (subsonic.config?.hasTagEditor != true) {
+      final configured = await _askForTagEditorSettings();
+      if (!configured || !mounted) return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final library = Provider.of<LibraryProvider>(context, listen: false);
+
+    setState(() => _saving = true);
+    var ok = 0;
+    var failed = 0;
+    final done = <String>[];
+    for (final song in songs) {
+      if (song.isLocal) {
+        failed++;
+        continue;
+      }
+      try {
+        String? path = song.path;
+        try {
+          final fresh = await subsonic.fetchSongPath(song.id);
+          if (fresh != null && fresh.isNotEmpty) path = fresh;
+        } catch (_) {}
+        if (path == null || path.isEmpty) {
+          failed++;
+          continue;
+        }
+        await subsonic.editTags(relativePath: path, tags: changed);
+        await library.registerSongEdit(_buildEditedSong(song, changed));
+        done.add(song.id);
+        ok++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(
+      content: Text(failed == 0
+          ? 'Tags für $ok Titel gespeichert.'
+          : 'Tags für $ok Titel gespeichert, $failed fehlgeschlagen.'),
+    ));
+    navigator.pop();
+    if (done.isNotEmpty) {
+      unawaited(_syncBatchWithServer(subsonic, library, done));
+    }
+  }
+
   Widget _field(String label, TextEditingController controller,
       {String? helper}) {
     return Padding(
@@ -268,7 +343,9 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
       backgroundColor:
           isDark ? AppTheme.darkBackground : AppTheme.lightBackground,
       appBar: AppBar(
-        title: const Text('Tag-Editor'),
+        title: Text(widget.batchSongs != null
+            ? 'Tag-Editor (${widget.batchSongs!.length} Titel)'
+            : 'Tag-Editor'),
         actions: [
           if (_saving)
             const Padding(
@@ -350,7 +427,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          _field('Titel', _title),
+          if (widget.batchSongs == null) _field('Titel', _title),
           _field('Album', _album),
           _field('Interpret', _artist),
           _field('Album-Künstler', _albumArtist),
@@ -358,7 +435,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
           _field('Genre', _genre),
           _field('Songtexter', _lyricist,
               helper: 'Wird vom Tag-Dienst noch nicht gespeichert'),
-          _field('Titel-Nummer', _track),
+          if (widget.batchSongs == null) _field('Titel-Nummer', _track),
           _field('CD-Nummer', _discNumber),
           _field('Jahr', _year),
           _field('Kommentar', _comment,
@@ -386,6 +463,23 @@ Future<void> _syncEditedSongWithServer(
     final fresh = await subsonic.fetchSong(songId);
     if (fresh != null) {
       await library.registerSongEdit(fresh);
+    }
+  } catch (_) {}
+}
+
+/// v131: Wie [_syncEditedSongWithServer], aber für mehrere Songs mit nur
+/// einem Scan.
+Future<void> _syncBatchWithServer(
+  SubsonicService subsonic,
+  LibraryProvider library,
+  List<String> songIds,
+) async {
+  try {
+    final finished = await subsonic.startScanAndWait();
+    if (!finished) return;
+    for (final id in songIds) {
+      final fresh = await subsonic.fetchSong(id);
+      if (fresh != null) await library.registerSongEdit(fresh);
     }
   } catch (_) {}
 }

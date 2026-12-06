@@ -378,16 +378,11 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
                       ),
                       _MenuTile(
                         icon: Icons.queue_music_rounded,
-                        title: 'Zur aktuellen Warteschlange hinzufügen',
+                        title: 'Zur Warteschlange hinzufügen',
                         onTap: () {
                           Navigator.pop(sheetContext);
                           player.addAllToQueue(_filteredSongs);
                         },
-                      ),
-                      _MenuTile(
-                        icon: Icons.playlist_add_rounded,
-                        title: 'Zu Warteschlange hinzufügen',
-                        enabled: false,
                       ),
                       _MenuTile(
                         icon: Icons.library_add_rounded,
@@ -400,7 +395,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
                           endIndent: 16,
                           color: dividerColor),
                       _MenuTile(
-                        icon: Icons.edit_note_rounded,
+                        icon: Icons.edit, // v135: Stift
                         title: 'Tags bearbeiten',
                         enabled: false,
                       ),

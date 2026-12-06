@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 
@@ -51,8 +53,54 @@ class PlayerUiSettingsService {
       ValueNotifier(false);
   final ValueNotifier<bool> showListSearchBarNotifier = ValueNotifier(true);
 
+  // ---- v127: zuletzt geöffneter Tab --------------------------------------
+  // 0 = Alle Titel, 1 = Player, 2 = Bibliothek. Gemerkt wird er zusammen mit
+  // dem Startzeitpunkt des Geräts: Nach einem Neustart des Geräts (oder wenn
+  // nichts gespeichert ist, z. B. nach dem Löschen der App-Daten) öffnet die
+  // App die Bibliothek.
+  static const String _keyLastTab = 'last_open_tab';
+  static const String _keyLastTabBoot = 'last_open_tab_boot';
+  static const int defaultStartTab = 2;
+  int startTab = defaultStartTab;
+
+  /// Startzeitpunkt des Geräts in ms (aus /proc/uptime), sonst null.
+  static int? _bootTimeMs() {
+    try {
+      final up = File('/proc/uptime').readAsStringSync().split(' ').first;
+      final secs = double.parse(up);
+      return DateTime.now().millisecondsSinceEpoch - (secs * 1000).round();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _loadStartTab() {
+    final tab = _prefs?.getInt(_keyLastTab);
+    if (tab == null || tab < 0 || tab > 2) {
+      startTab = defaultStartTab;
+      return;
+    }
+    final savedBoot = _prefs?.getInt(_keyLastTabBoot);
+    final boot = _bootTimeMs();
+    if (savedBoot != null && boot != null &&
+        (savedBoot - boot).abs() > 60000) {
+      // Gerät wurde seitdem neu gestartet.
+      startTab = defaultStartTab;
+      return;
+    }
+    startTab = tab;
+  }
+
+  void saveLastTab(int tab) {
+    if (tab < 0 || tab > 2) return;
+    _prefs?.setInt(_keyLastTab, tab);
+    final boot = _bootTimeMs();
+    if (boot != null) _prefs?.setInt(_keyLastTabBoot, boot);
+  }
+
   Future<void> initialize() async {
     _prefs ??= await SharedPreferences.getInstance();
+    _loadStartTab();
     showVolumeSliderNotifier.value = getShowVolumeSlider();
     showStarRatingsNotifier.value = getShowStarRatings();
     showMiniPlayerHeartNotifier.value = getShowMiniPlayerHeart();

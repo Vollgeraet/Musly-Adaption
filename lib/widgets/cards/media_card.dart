@@ -59,7 +59,7 @@ class _MediaCardState extends State<MediaCard> {
                     duration: const Duration(milliseconds: 200),
                     decoration: BoxDecoration(
                       borderRadius:
-                          BorderRadius.circular(widget.isRound ? 999 : 4),
+                          BorderRadius.circular(widget.isRound ? 999 : 0),
                       boxShadow: _isHovered
                           ? [
                               BoxShadow(
@@ -74,11 +74,11 @@ class _MediaCardState extends State<MediaCard> {
                       children: [
                         ClipRRect(
                           borderRadius:
-                              BorderRadius.circular(widget.isRound ? 999 : 4),
+                              BorderRadius.circular(widget.isRound ? 999 : 0),
                           child: AlbumArtwork(
                             coverArt: widget.coverArt,
                             size: widget.size - 24,
-                            borderRadius: widget.isRound ? 999 : 4,
+                            borderRadius: widget.isRound ? 999 : 0,
                           ),
                         ),
                         if (_isHovered && widget.onPlayPressed != null)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../common/song_more_icon.dart';
 import 'package:provider/provider.dart';
 import '../../providers/player_provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -137,11 +138,8 @@ class QueueView extends StatelessWidget {
                         ),
                       ),
                     IconButton(
-                      icon: const Icon(
-                        Icons.more_vert_rounded,
-                        color: Colors.white70,
-                        size: 20,
-                      ),
+                      icon: const SongMoreIcon(
+                          size: 20, color: Colors.white70), // v135
                       splashRadius: 18,
                       padding: EdgeInsets.zero,
                       constraints:

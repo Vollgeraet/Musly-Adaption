@@ -172,7 +172,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                       ),
                       ListMenuTile(
                         icon: Icons.queue_music_rounded,
-                        title: 'Zur aktuellen Warteschlange hinzufügen',
+                        title: 'Zur Warteschlange hinzufügen',
                         onTap: () {
                           Navigator.pop(sheetContext);
                           player.addAllToQueue(songs);

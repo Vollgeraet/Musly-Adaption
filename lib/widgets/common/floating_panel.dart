@@ -27,6 +27,9 @@ Future<T?> showFloatingPanel<T>(
   bool useRootNavigator = true,
   // v92: optional kurz einblenden statt sofort aufpoppen.
   Duration fadeIn = Duration.zero,
+  // v135: optional eigene Ränder oben/unten (Bruchteil der Höhe).
+  double? topMargin,
+  double? bottomMargin,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -59,16 +62,17 @@ Future<T?> showFloatingPanel<T>(
     pageBuilder: (dialogContext, anim1, anim2) {
       final size = MediaQuery.sizeOf(dialogContext);
       final sideMargin = size.width * kFloatingPanelSideMargin;
-      final topMargin = size.height * kFloatingPanelTopMargin;
-      final bottomMargin = size.height * kFloatingPanelBottomMargin;
+      final topM = size.height * (topMargin ?? kFloatingPanelTopMargin);
+      final bottomM =
+          size.height * (bottomMargin ?? kFloatingPanelBottomMargin);
       return Align(
         alignment: alignment,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-              sideMargin, topMargin, sideMargin, bottomMargin),
+              sideMargin, topM, sideMargin, bottomM),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: size.height - topMargin - bottomMargin,
+              maxHeight: size.height - topM - bottomM,
               maxWidth: size.width - 2 * sideMargin,
             ),
             child: ClipRRect(

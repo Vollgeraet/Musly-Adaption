@@ -17,6 +17,9 @@ class AppTheme {
   // v111: allgemeiner Hintergrund = Farbe der Suchleiste (darkSurface).
   static const Color darkBackground = Color(0xFF1A1A1A); // v112: eine Spur heller
   static const Color darkSurface = Color(0xFF1A1A1A); // v112: = Hintergrund
+  // v125: Farben aus dem Musicolet-Screenshot.
+  static const Color musicoletRed = Color(0xFFB3160D); // v130: intensiver (vorher A8261D)
+  static const Color navBarDark = Color(0xFF212121); // Bereich unter der Suchleiste
   static const Color darkCard = Color(0xFF181818);
   static const Color darkElevated = Color(0xFF282828);
   static const Color darkDivider = Color(0xFF404040);

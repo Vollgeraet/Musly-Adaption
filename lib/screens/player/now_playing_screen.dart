@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:musly/theme/app_theme.dart';
+import 'package:musly/widgets/common/song_more_icon.dart';
 import 'package:musly/widgets/common/blurred_gradient_background.dart';
 import 'package:musly/widgets/now_playing/album_art_view.dart';
 import 'package:musly/widgets/now_playing/marquee_text.dart';
@@ -520,8 +521,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             )
                           : IconButton(
                               key: const ValueKey('more'),
-                              icon: const Icon(Icons.more_horiz_rounded,
-                                  color: Colors.white, size: 28),
+                              icon: const SongMoreIcon(size: 28), // v135
                               onPressed: () {
                                 showModalBottomSheet(
                                   context: context,

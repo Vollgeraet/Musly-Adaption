@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
@@ -15,6 +18,8 @@ import 'package:musly/widgets/common/song_list_header.dart';
 import 'package:musly/widgets/common/floating_panel.dart';
 import 'package:musly/utils/song_sorting.dart';
 import 'package:musly/utils/song_menu_actions.dart';
+import 'package:musly/screens/media/tag_editor_screen.dart';
+import 'package:musly/widgets/modals/playlist_picker_dialog.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/utils/screen_helper.dart';
 
@@ -133,145 +138,415 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     setState(() => _searchQuery = value.trim().toLowerCase());
   }
 
+  // ---------------------------------------------------------------------
+  // v131: Einstellungen einer Wiedergabeliste als Popup (ca. 80 % hoch).
+  // ---------------------------------------------------------------------
+
+  // v134: Symbole im Einstellungs-Popup weiß statt rot.
+  // v135: genau die Farbe des Menütexts (ListTile-Titel = onSurface).
+  Color get _menuIconColor => Theme.of(context).colorScheme.onSurface;
+
+  Color _menuColor(bool isDark) =>
+      isDark ? const Color(0xFF333333) : Colors.white;
+
+  /// Durchgehende 1,5 px Linie – gleiches Grau wie die Linie über der
+  /// Suchleiste.
+  // v136: 2 px dick, links/rechts 5 px Platz.
+  Widget _menuThickDivider(bool isDark) => Container(
+        height: 2.0,
+        margin: const EdgeInsets.fromLTRB(5, 6, 5, 6),
+        color: isDark ? Colors.white24 : Colors.black26,
+      );
+
+  /// Dünne 0,4 px Linie, beginnt dort, wo die Symbole der Optionen beginnen.
+  // v136: 1,2 px dick (3×), rechts so viel Platz wie links.
+  Widget _menuThinDivider(bool isDark) => Container(
+        height: 1.2,
+        margin: const EdgeInsets.fromLTRB(
+            _PlMenuRow.sidePadding, 6, _PlMenuRow.sidePadding, 6),
+        color: isDark ? Colors.white24 : Colors.black26,
+      );
+
   void _showPlaylistMoreMenu(BuildContext context, List<Song> displaySongs) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final dividerColor = isDark ? AppTheme.darkDivider : AppTheme.lightDivider;
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
-    final canReorder = (_playlist?.songs?.length ?? 0) > 1;
+    final songs = displaySongs;
+    final hasSongs = songs.isNotEmpty;
+    final isOffline = Provider.of<AuthProvider>(context, listen: false).state ==
+        AuthState.offlineMode;
+
+    // v136: oben und unten je 10 px weniger als 90 %.
+    final screenH = MediaQuery.sizeOf(context).height;
+    final edge = 0.05 + 10 / screenH;
+    final name = _playlist?.name ?? widget.playlistName ?? '';
+    showFloatingPanel(
+      context,
+      alignment: Alignment.center,
+      topMargin: edge,
+      bottomMargin: edge,
+      builder: (sheetContext) {
+        final h = MediaQuery.sizeOf(sheetContext).height;
+        void close() => Navigator.pop(sheetContext);
+        return Container(
+          height: h * (1 - 2 * edge),
+          color: _menuColor(isDark),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // v136: Name der Wiedergabeliste; Abstand zur ersten
+                // Option = Zeilenabstand der Optionen.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(_PlMenuRow.sidePadding,
+                      _PlMenuRow.vPad, _PlMenuRow.sidePadding, _PlMenuRow.vPad),
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _PlMenuRow.textStyle.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w500,
+                      color: _menuIconColor,
+                    ),
+                  ),
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.file_download_outlined,
+                  title: 'Exportieren als M3U-Datei',
+                  enabled: hasSongs,
+                  onTap: () {
+                    close();
+                    _exportM3u(context, songs);
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.drive_file_rename_outline_rounded,
+                  title: 'Wiedergabeliste umbenennen',
+                  onTap: () {
+                    close();
+                    _renamePlaylist(context);
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Wiedergabeliste löschen',
+                  onTap: () {
+                    close();
+                    _deletePlaylist(context);
+                  },
+                ),
+                // v137: Download der Wiedergabeliste (vorher Wolke oben).
+                if (!isOffline)
+                  _PlMenuRow(
+                    iconColor: _menuIconColor,
+                    icon: _allDownloaded
+                        ? Icons.cloud_done_outlined
+                        : _isQueued
+                            ? Icons.cloud_off_outlined
+                            : Icons.cloud_download_outlined,
+                    title: _allDownloaded
+                        ? 'Downloads entfernen'
+                        : _isQueued
+                            ? 'Download abbrechen'
+                            : 'Wiedergabeliste herunterladen',
+                    enabled: hasSongs,
+                    onTap: () {
+                      close();
+                      if (_allDownloaded) {
+                        _removeDownloads();
+                      } else if (_isQueued) {
+                        _cancelDownload();
+                      } else {
+                        _downloadPlaylist();
+                      }
+                    },
+                  ),
+                _menuThickDivider(isDark),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.shuffle_on_rounded,
+                  title: 'Erweitertes Mischen',
+                  enabled: hasSongs,
+                  onTap: () {
+                    // Einstellungen schließen, dann das Misch-Fenster. Zurück
+                    // führt so direkt zur Wiedergabeliste.
+                    close();
+                    _showAdvancedShuffle(context, songs);
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.play_arrow_rounded,
+                  title: 'Abspielen',
+                  enabled: hasSongs,
+                  onTap: () {
+                    close();
+                    _playAll(shuffle: false);
+                  },
+                ),
+                _menuThinDivider(isDark),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.skip_next_sharp, // v136: wie „Nächster“ im Player
+                  title: 'Nach dem aktuellen Titel spielen',
+                  enabled: hasSongs,
+                  onTap: () async {
+                    close();
+                    for (final s in songs.reversed) {
+                      await playerProvider.addToQueueNext(s);
+                    }
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.queue_music_rounded,
+                  title: 'Zur Warteschlange hinzufügen',
+                  enabled: hasSongs,
+                  onTap: () {
+                    close();
+                    playerProvider.addAllToQueue(songs);
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.playlist_add_rounded, // v136: Listen + Plus
+                  title: 'Zu Wiedergabelisten hinzufügen',
+                  enabled: hasSongs,
+                  onTap: () {
+                    close();
+                    // v132: gleiche Ansicht wie im Player (hinzufügen /
+                    // entfernen), aber für alle Titel dieser Liste.
+                    PlaylistPickerDialog.showMany(
+                      context,
+                      songs,
+                      title: '${_playlist?.name ?? widget.playlistName ?? ''}'
+                          ' (${songs.length} Titel)',
+                      excludePlaylistId: widget.playlistId,
+                    );
+                  },
+                ),
+                _menuThinDivider(isDark),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.edit, // v135: Stift
+                  title: 'Tags bearbeiten',
+                  enabled: hasSongs,
+                  onTap: () {
+                    close();
+                    _editTagsOfAll(context, songs);
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.speed_rounded,
+                  title: 'Wiedergabegeschwindigkeit und Tonhöhe',
+                  onTap: () {
+                    close();
+                    SongMenuActions.showSpeedPitchDialog(
+                        context, playerProvider);
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.share_rounded,
+                  title: 'Teilen',
+                  enabled: false,
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  iconWidget: _SelectMultipleIcon(color: _menuIconColor),
+                  title: 'Wählen Sie mehrere aus',
+                  enabled: hasSongs,
+                  onTap: () {
+                    close();
+                    _toggleSelectMode();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Erweitertes Mischen: Gruppen (Alben, Interpreten, …) in zufälliger
+  /// Reihenfolge, innerhalb einer Gruppe in Listenreihenfolge.
+  void _showAdvancedShuffle(BuildContext context, List<Song> songs) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    String folderOf(Song s) {
+      final p = s.path ?? '';
+      final i = p.lastIndexOf('/');
+      return i > 0 ? p.substring(0, i) : '';
+    }
 
     showFloatingPanel(
       context,
-      builder: (sheetContext) => Container(
-        decoration: BoxDecoration(
-          color: isDark ? AppTheme.darkElevated : Colors.white,
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: SafeArea(
-          top: false,
+      alignment: Alignment.center,
+      builder: (panelContext) {
+        // v135: nur Text, keine Symbole.
+        Widget option(IconData icon, String title,
+            String? Function(Song)? key) {
+          final enabled = key != null;
+          return _PlMenuRow(
+            iconColor: _menuIconColor,
+            title: title,
+            enabled: enabled,
+            onTap: !enabled
+                ? null
+                : () {
+                    Navigator.pop(panelContext);
+                    _playGroupedShuffle(songs, key);
+                  },
+          );
+        }
+
+        return Container(
+          color: _menuColor(isDark),
+          padding: const EdgeInsets.symmetric(vertical: 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 8),
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ListMenuTile(
-                        icon: Icons.refresh_rounded,
-                        title: 'Neu laden',
-                        onTap: () {
-                          Navigator.pop(sheetContext);
-                          _loadPlaylist();
-                        },
-                      ),
-                      ListMenuTile(
-                        icon: Icons.add_to_home_screen_rounded,
-                        title: 'Verknüpfung auf Homescreen',
-                        enabled: false,
-                      ),
-                      ListMenuTile(
-                        icon: Icons.shuffle_on_rounded,
-                        title: 'Erweitertes Mischen',
-                        enabled: false,
-                      ),
-                      ListMenuTile(
-                        icon: Icons.play_arrow_rounded,
-                        title: 'Abspielen',
-                        onTap: () {
-                          Navigator.pop(sheetContext);
-                          _playAll(shuffle: false);
-                        },
-                      ),
-                      Divider(
-                          height: 17,
-                          indent: 16,
-                          endIndent: 16,
-                          color: dividerColor),
-                      ListMenuTile(
-                        icon: Icons.playlist_play_rounded,
-                        title: 'Nach dem aktuellen Titel spielen',
-                        onTap: () async {
-                          Navigator.pop(sheetContext);
-                          for (final s in displaySongs.reversed) {
-                            await playerProvider.addToQueueNext(s);
-                          }
-                        },
-                      ),
-                      ListMenuTile(
-                        icon: Icons.queue_music_rounded,
-                        title: 'Zur aktuellen Warteschlange hinzufügen',
-                        onTap: () {
-                          Navigator.pop(sheetContext);
-                          playerProvider.addAllToQueue(displaySongs);
-                        },
-                      ),
-                      ListMenuTile(
-                        icon: Icons.playlist_add_rounded,
-                        title: 'Zu Warteschlange hinzufügen',
-                        enabled: false,
-                      ),
-                      ListMenuTile(
-                        icon: Icons.library_add_rounded,
-                        title: 'Zu Wiedergabelisten hinzufügen',
-                        enabled: false,
-                      ),
-                      Divider(
-                          height: 17,
-                          indent: 16,
-                          endIndent: 16,
-                          color: dividerColor),
-                      ListMenuTile(
-                        icon: Icons.edit_note_rounded,
-                        title: 'Tags bearbeiten',
-                        enabled: false,
-                      ),
-                      ListMenuTile(
-                        icon: Icons.speed_rounded,
-                        title: 'Wiedergabegeschwindigkeit und Tonhöhe',
-                        onTap: () {
-                          Navigator.pop(sheetContext);
-                          SongMenuActions.showSpeedPitchDialog(
-                              context, playerProvider);
-                        },
-                      ),
-                      ListMenuTile(
-                        icon: Icons.share_rounded,
-                        title: 'Teilen',
-                        enabled: false,
-                      ),
-                      Divider(
-                          height: 17,
-                          indent: 16,
-                          endIndent: 16,
-                          color: dividerColor),
-                      ListMenuTile(
-                        icon: CupertinoIcons.arrow_up_arrow_down,
-                        title: 'Titel manuell anordnen',
-                        enabled: canReorder,
-                        onTap: canReorder
-                            ? () {
-                                Navigator.pop(sheetContext);
-                                _toggleReorderMode();
-                              }
-                            : null,
-                      ),
-                      ListMenuTile(
-                        icon: CupertinoIcons.checkmark_circle,
-                        title: 'Wählen Sie mehrere aus',
-                        onTap: () {
-                          Navigator.pop(sheetContext);
-                          _toggleSelectMode();
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                  ),
-                ),
-              ),
+              option(Icons.album_outlined, 'Alben mischen', (s) => s.album),
+              option(Icons.person_outline_rounded, 'Künstler mischen',
+                  (s) => s.artist),
+              // Album-Künstler und Komponist liefert der Server Musly
+              // derzeit nicht – daher ausgegraut.
+              option(Icons.people_outline_rounded, 'Alben-Künstler mischen',
+                  null),
+              option(Icons.piano_outlined, 'Komponisten mischen', null),
+              option(Icons.category_outlined, 'Genres mischen',
+                  (s) => s.genre),
+              option(Icons.folder_outlined, 'Ordner mischen', folderOf),
             ],
           ),
-        ),
+        );
+      },
+    );
+  }
+
+  void _playGroupedShuffle(List<Song> songs, String? Function(Song) key) {
+    if (songs.isEmpty) return;
+    final groups = <String, List<Song>>{};
+    for (final s in songs) {
+      groups.putIfAbsent((key(s) ?? '').toLowerCase(), () => []).add(s);
+    }
+    final order = groups.keys.toList()..shuffle();
+    final result = [for (final k in order) ...groups[k]!];
+    Provider.of<PlayerProvider>(context, listen: false)
+        .playSong(result.first, playlist: result, startIndex: 0);
+  }
+
+  Future<void> _exportM3u(BuildContext context, List<Song> songs) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = _playlist?.name ?? widget.playlistName ?? 'Wiedergabeliste';
+    final dir = await FilePicker.getDirectoryPath(
+        dialogTitle: 'Speicherort für die M3U-Datei');
+    if (dir == null) return;
+    final safe = name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    final buf = StringBuffer('#EXTM3U\n');
+    for (final s in songs) {
+      final who = (s.artist ?? '').isNotEmpty ? '${s.artist} - ' : '';
+      buf.writeln('#EXTINF:${s.duration ?? -1},$who${s.title}');
+      buf.writeln((s.path ?? '').isNotEmpty ? s.path : s.title);
+    }
+    try {
+      final file = File('$dir${Platform.pathSeparator}$safe.m3u');
+      await file.writeAsString(buf.toString());
+      messenger.showSnackBar(
+          SnackBar(content: Text('Gespeichert: ${file.path}')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(
+          content: Text('Export fehlgeschlagen: '
+              '${e.toString().replaceFirst('Exception: ', '')}')));
+    }
+  }
+
+  Future<void> _renamePlaylist(BuildContext context) async {
+    final current = _playlist?.name ?? widget.playlistName ?? '';
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => _RenamePlaylistDialog(initial: current),
+    );
+    if (newName == null || newName.trim().isEmpty || newName == current) {
+      return;
+    }
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final subsonic = Provider.of<SubsonicService>(context, listen: false);
+    final library = Provider.of<LibraryProvider>(context, listen: false);
+    try {
+      await subsonic.updatePlaylist(
+          playlistId: widget.playlistId, name: newName.trim());
+      await library.loadPlaylists();
+      await _loadPlaylist();
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Umbenennen fehlgeschlagen: $e')));
+    }
+  }
+
+  Future<void> _deletePlaylist(BuildContext context) async {
+    final name = _playlist?.name ?? widget.playlistName ?? '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Wiedergabeliste löschen'),
+        content: Text('„$name“ wirklich löschen? Die Songs selbst bleiben '
+            'erhalten.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('ABBRECHEN')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('LÖSCHEN')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final library = Provider.of<LibraryProvider>(context, listen: false);
+    try {
+      await library.deletePlaylist(widget.playlistId);
+      navigator.pop();
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Löschen fehlgeschlagen: $e')));
+    }
+  }
+
+  /// Tags aller Songs bearbeiten – vorher warnen.
+  Future<void> _editTagsOfAll(BuildContext context, List<Song> songs) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tags aller Titel bearbeiten'),
+        content: Text(
+            'Die folgenden Änderungen wirken sich auf alle ${songs.length} '
+            'Titel dieser Wiedergabeliste aus. Felder, die du nicht '
+            'änderst, bleiben bei jedem Titel unverändert.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('ABBRECHEN')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('FORTFAHREN')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            TagEditorScreen(song: songs.first, batchSongs: List.of(songs)),
       ),
     );
   }
@@ -790,29 +1065,14 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       onMore: () =>
                           _showPlaylistMoreMenu(context, displaySongs),
                       extraActions: [
-                        AnimatedBuilder(
-                          animation: FavoritePlaylistsService(),
-                          builder: (context, child) {
-                            final isFavorite = FavoritePlaylistsService()
-                                .isFavorite(widget.playlistId);
-                            return IconButton(
-                              tooltip: isFavorite
-                                  ? AppLocalizations.of(context)!
-                                      .removeFromFavorites
-                                  : AppLocalizations.of(context)!
-                                      .addToFavorites,
-                              icon: Icon(
-                                isFavorite
-                                    ? CupertinoIcons.heart_fill
-                                    : CupertinoIcons.heart,
-                                color: isFavorite ? Colors.red : null,
-                                size: 20,
-                              ),
-                              onPressed: _toggleFavorite,
-                            );
-                          },
+                        // v130: Herz (Favoriten-Playlist) entfernt.
+                        // v137: Download ins Einstellungs-Popup verschoben.
+                        // v138: "Bearbeiten" (Titel anordnen) neben Zufall.
+                        _EditPlaylistButton(
+                          onTap: baseSongs.length > 1
+                              ? _toggleReorderMode
+                              : null,
                         ),
-                        if (!isOffline) _buildDownloadButton(context),
                       ],
                       replacementActionBar: _isSelecting
                           ? Row(
@@ -1010,6 +1270,226 @@ class _PlayButton extends StatelessWidget {
                     ),
                     maxLines: 1,
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// v131: Namenseingabe zum Umbenennen/Anlegen einer Wiedergabeliste. Eigenes
+/// StatefulWidget, damit der Controller erst nach dem Schließen entsorgt wird.
+class _RenamePlaylistDialog extends StatefulWidget {
+  final String initial;
+  final bool create;
+  const _RenamePlaylistDialog({required this.initial, this.create = false});
+
+  @override
+  State<_RenamePlaylistDialog> createState() => _RenamePlaylistDialogState();
+}
+
+class _RenamePlaylistDialogState extends State<_RenamePlaylistDialog> {
+  late final TextEditingController _ctrl =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.create
+          ? 'Neue Wiedergabeliste'
+          : 'Wiedergabeliste umbenennen'),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        decoration: const InputDecoration(hintText: 'Name'),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('ABBRECHEN')),
+        TextButton(
+            onPressed: () => Navigator.pop(context, _ctrl.text),
+            child: Text(widget.create ? 'ERSTELLEN' : 'UMBENENNEN')),
+      ],
+    );
+  }
+}
+
+/// v136: Zeile im Einstellungs-Popup einer Wiedergabeliste – Maße und Schrift
+/// wie in Musicolet (Text 16, normal, System-Schrift, 12 oben/unten,
+/// Symbol 24, 20 Abstand zum Text).
+class _PlMenuRow extends StatelessWidget {
+  static const double sidePadding = 16;
+  static const double vPad = 12;
+  static const TextStyle textStyle = TextStyle(
+    fontFamily: 'MiSans',
+    fontFamilyFallback: ['MiSans VF', 'mipro', 'miui', 'sans-serif'],
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    letterSpacing: 0,
+  );
+
+  final IconData? icon;
+  final Widget? iconWidget;
+  final String title;
+  final VoidCallback? onTap;
+  final bool enabled;
+  final Color? iconColor;
+
+  const _PlMenuRow({
+    this.icon,
+    this.iconWidget,
+    required this.title,
+    this.onTap,
+    this.enabled = true,
+    this.iconColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = enabled
+        ? (iconColor ?? theme.colorScheme.onSurface)
+        : theme.disabledColor;
+    final hasIcon = icon != null || iconWidget != null;
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.4,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              sidePadding, vPad, sidePadding, vPad),
+          child: Row(
+            children: [
+              if (hasIcon) ...[
+                SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: IconTheme(
+                    data: IconThemeData(color: color, size: 24),
+                    child: iconWidget ?? Icon(icon, color: color, size: 24),
+                  ),
+                ),
+                const SizedBox(width: 20),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  style: textStyle.copyWith(color: color),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// v136: "Wählen Sie mehrere aus": Quadrat in der Mitte, rundherum je drei
+/// quadratische Punkte pro Seite und ein runder Punkt in jeder Ecke.
+class _SelectMultipleIcon extends StatelessWidget {
+  final Color color;
+  const _SelectMultipleIcon({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = IconTheme.of(context).color ?? color;
+    return CustomPaint(
+      size: const Size(24, 24),
+      painter: _SelectMultiplePainter(c),
+    );
+  }
+}
+
+class _SelectMultiplePainter extends CustomPainter {
+  final Color color;
+  _SelectMultiplePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 24;
+    final paint = Paint()..color = color;
+    // Runde Eckpunkte.
+    for (final p in const [
+      Offset(4, 4),
+      Offset(20, 4),
+      Offset(4, 20),
+      Offset(20, 20),
+    ]) {
+      canvas.drawCircle(p * s, 1.3 * s, paint);
+    }
+    // Je drei quadratische Punkte pro Seite.
+    const d = 2.4;
+    for (final v in const [8.0, 12.0, 16.0]) {
+      for (final c in [
+        Offset(v, 4),
+        Offset(v, 20),
+        Offset(4, v),
+        Offset(20, v),
+      ]) {
+        canvas.drawRect(
+            Rect.fromCenter(center: c * s, width: d * s, height: d * s),
+            paint);
+      }
+    }
+    // Quadrat in der Mitte.
+    canvas.drawRect(Rect.fromLTRB(8.5 * s, 8.5 * s, 15.5 * s, 15.5 * s), paint);
+  }
+
+  @override
+  bool shouldRepaint(_SelectMultiplePainter old) => old.color != color;
+}
+
+/// v138: Knopf "Bearbeiten" im Listenkopf (Symbol + Text in einer Zeile).
+class _EditPlaylistButton extends StatelessWidget {
+  final VoidCallback? onTap;
+  const _EditPlaylistButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final iconColor = isDark ? Colors.white : Colors.black87;
+    final textColor =
+        isDark ? const Color(0xFFBFBFBF) : const Color(0xFF555555);
+    return Opacity(
+      opacity: onTap == null ? 0.4 : 1.0,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.edit_note, size: 24, color: iconColor),
+              const SizedBox(width: 6),
+              Text(
+                'Bearbeiten',
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  fontFamily: 'MiSans',
+                  fontFamilyFallback: const [
+                    'MiSans VF',
+                    'mipro',
+                    'miui',
+                    'sans-serif'
+                  ],
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: 0,
+                  color: textColor,
                 ),
               ),
             ],

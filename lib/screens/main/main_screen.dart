@@ -13,6 +13,7 @@ import 'package:musly/services/theme_service.dart';
 import 'package:musly/services/update_service.dart';
 import 'package:musly/services/usage_time_service.dart';
 import 'package:musly/theme/app_theme.dart';
+import 'package:musly/services/player_ui_settings_service.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/widgets/widgets.dart';
 import 'package:musly/widgets/common/swipeable_tab_stack.dart';
@@ -67,16 +68,19 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  int _currentIndex = 0;
+  // v127: Start mit dem zuletzt geöffneten Tab (sonst Bibliothek).
+  int _currentIndex = PlayerUiSettingsService().startTab;
 
   /// Spiegelt [_currentIndex] für die wischbare Tab-Ansicht (Mobil).
-  final ValueNotifier<int> _tabNotifier = ValueNotifier<int>(0);
+  late final ValueNotifier<int> _tabNotifier =
+      ValueNotifier<int>(_currentIndex);
 
   void _goToTab(int index) {
     if (_currentIndex != index) {
       setState(() => _currentIndex = index);
     }
     _tabNotifier.value = index;
+    PlayerUiSettingsService().saveLastTab(index);
   }
   int _searchTapCount = 0;
   DateTime _lastSearchTap = DateTime.fromMillisecondsSinceEpoch(0);
@@ -661,8 +665,8 @@ class _MainScreenState extends State<MainScreen> {
         label: 'Player',
       ),
       (
-        icon: CupertinoIcons.collections,
-        activeIcon: CupertinoIcons.collections_solid,
+        icon: Icons.library_music_outlined, // v137
+        activeIcon: Icons.library_music_rounded,
         label: l10n.library,
       ),
       (
@@ -895,12 +899,14 @@ class _MainScreenState extends State<MainScreen> {
   Widget _buildBottomNav(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final navTheme = theme.bottomNavigationBarTheme;
-    final selectedColor = navTheme.selectedItemColor ?? theme.colorScheme.primary;
-    final unselectedColor = navTheme.unselectedItemColor ?? Colors.grey;
-    final lineColor =
-        isDark ? const Color(0xFF6E6E73) : const Color(0xFFB0B0B5);
-    final indicatorColor = isDark ? Colors.white : Colors.black87;
+    // v123: aktiv = Weiß wie die Schrift „Deine Bibliothek“, inaktiv grau.
+    final selectedColor = isDark ? Colors.white : Colors.black87;
+    final unselectedColor =
+        isDark ? const Color(0xFF6E6E73) : const Color(0xFF9E9E9E);
+    // v123: Markierung immer rot (Akzent), nur beim Player-Tab weiß.
+    final indicatorColor = _currentIndex == 1
+        ? (isDark ? Colors.white : Colors.black87)
+        : AppTheme.musicoletRed; // v125: Rot aus dem Screenshot
     const lineHeight = 1.5;
 
     // Breiten in Achteln der Leiste: 2 + 2 + 2 + (1 + 1).
@@ -928,7 +934,7 @@ class _MainScreenState extends State<MainScreen> {
       );
     }
 
-    final navColor = isDark ? const Color(0xFF1C1C1E) : Colors.white;
+    final navColor = isDark ? AppTheme.navBarDark : Colors.white; // v125
 
     // Die Systemleiste (Zurück-Knopf usw.) bekommt dieselbe Farbe und keinen
     // automatisch aufgehellten Streifen (Kontrast-Erzwingung aus).
@@ -952,21 +958,15 @@ class _MainScreenState extends State<MainScreen> {
                     CupertinoIcons.music_note_list),
                 cell(1, CupertinoIcons.play_circle,
                     CupertinoIcons.play_circle_fill),
-                cell(2, CupertinoIcons.collections,
-                    CupertinoIcons.collections_solid),
+                // v137: Bibliotheks-Symbol wie im Screenshot.
+                cell(2, Icons.library_music_outlined,
+                    Icons.library_music_rounded),
                 cell(3, CupertinoIcons.search, CupertinoIcons.search),
                 cell(4, Icons.more_vert_rounded, Icons.more_vert_rounded),
               ],
             ),
-            // Grauer Strich direkt über der Leiste ...
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: lineHeight,
-              child: ColoredBox(color: lineColor),
-            ),
-            // ... darauf die Markierung, so breit wie das Feld des Tabs.
+            // v123: grauer Trennstrich entfernt – nur noch die Markierung,
+            // so breit wie das Feld des Tabs.
             Positioned(
               top: 0,
               left: 0,
@@ -985,7 +985,10 @@ class _MainScreenState extends State<MainScreen> {
                         width: unit * indicatorUnits[tab],
                         top: 0,
                         height: lineHeight,
-                        child: ColoredBox(color: indicatorColor),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          color: indicatorColor,
+                        ),
                       ),
                     ],
                   );

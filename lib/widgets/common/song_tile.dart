@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../models/song.dart';
 import '../../providers/player_provider.dart';
 import '../../utils/formatters.dart';
+import '../../theme/app_theme.dart';
 import 'album_artwork.dart';
+import 'song_more_icon.dart';
 import 'animated_equalizer.dart';
 import '../modals/song_options_modal.dart';
 
@@ -61,8 +63,9 @@ class SongTile extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: isPlaying ? FontWeight.bold : FontWeight.w500,
+              // v131: gleiches Rot wie Tab-Markierung/Überschriften.
               color: isPlaying
-                  ? theme.colorScheme.primary
+                  ? AppTheme.musicoletRed
                   : (isDark ? Colors.white : Colors.black87),
             ),
           ),
@@ -114,7 +117,7 @@ class SongTile extends StatelessWidget {
         height: 44,
         child: Center(
           child: AnimatedEqualizer(
-            color: Theme.of(context).colorScheme.primary,
+            color: AppTheme.musicoletRed, // v131
             isPlaying: true,
           ),
         ),
@@ -175,9 +178,7 @@ class SongTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           IconButton(
-            icon: const Icon(Icons.more_horiz),
-            iconSize: 20,
-            color: Theme.of(context).textTheme.bodySmall?.color,
+            icon: const SongMoreIcon(size: 24), // v135
             onPressed: () => _showOptions(context),
           ),
         ],
@@ -185,9 +186,7 @@ class SongTile extends StatelessWidget {
     }
 
     return IconButton(
-      icon: const Icon(Icons.more_horiz),
-      iconSize: 20,
-      color: Theme.of(context).textTheme.bodySmall?.color,
+      icon: const SongMoreIcon(size: 24), // v135
       onPressed: () => _showOptions(context),
     );
   }

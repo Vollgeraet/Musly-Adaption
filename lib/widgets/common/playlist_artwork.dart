@@ -25,6 +25,9 @@ class PlaylistArtwork extends StatelessWidget {
     this.shadow,
   });
 
+  /// v128: keine gerundeten Ecken – nur echte Kreise bleiben rund.
+  double get _r => borderRadius >= size / 2 ? borderRadius : 0;
+
   @override
   Widget build(BuildContext context) {
     final validSize = size.isFinite && !size.isNaN && size > 0 ? size : 150.0;
@@ -41,7 +44,7 @@ class PlaylistArtwork extends StatelessWidget {
             return AlbumArtwork(
               coverArt: cachedMosaicPath,
               size: validSize,
-              borderRadius: borderRadius,
+              borderRadius: _r,
               shadow: shadow,
             );
           }
@@ -99,7 +102,7 @@ class PlaylistArtwork extends StatelessWidget {
           return AlbumArtwork(
             coverArt: distinctCovers.first,
             size: validSize,
-            borderRadius: borderRadius,
+            borderRadius: _r,
             shadow: shadow,
           );
         }
@@ -109,7 +112,7 @@ class PlaylistArtwork extends StatelessWidget {
           return AlbumArtwork(
             coverArt: explicitArt,
             size: validSize,
-            borderRadius: borderRadius,
+            borderRadius: _r,
             shadow: shadow,
           );
         }
@@ -119,7 +122,7 @@ class PlaylistArtwork extends StatelessWidget {
           height: validSize,
           decoration: BoxDecoration(
             color: AppTheme.brandRed.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(borderRadius),
+            borderRadius: BorderRadius.circular(_r),
             boxShadow: shadow != null ? [shadow!] : null,
           ),
           child: Center(
@@ -147,11 +150,11 @@ class PlaylistArtwork extends StatelessWidget {
       width: totalSize,
       height: totalSize,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: BorderRadius.circular(_r),
         boxShadow: shadow != null ? [shadow!] : null,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
+        borderRadius: BorderRadius.circular(_r),
         child: AspectRatio(
           aspectRatio: 1.0,
           child: Column(

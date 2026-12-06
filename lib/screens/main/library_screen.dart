@@ -85,6 +85,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
   _SortOption _currentSort = _SortOption.recents;
 
+  /// v121: Schrift der Einträge wie im Musicolet-Screenshot – die
+  /// System-Schrift des Handys (bei Xiaomi/HyperOS „MiSans“) statt der von
+  /// Flutter mitgelieferten Roboto. Fehlt eine Schrift, wird die nächste
+  /// versucht; zuletzt die normale System-Schrift.
+  static const TextStyle _entryTitleStyle = TextStyle(
+    fontFamily: 'MiSans',
+    fontFamilyFallback: ['MiSans VF', 'mipro', 'miui', 'sans-serif'],
+    fontWeight: FontWeight.w400,
+    fontSize: 18, // v122: eine Stufe größer
+    // v123: Buchstabenabstand wie bei Android-Textfeldern (0). Vorher kam
+    // über das Material-3-Theme 0.5 dazu – daher die zu breite Laufweite.
+    letterSpacing: 0,
+  );
+
   bool get _isDesktop =>
       Platform.isMacOS || Platform.isWindows || Platform.isLinux;
 
@@ -361,7 +375,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           _LibraryItem(
             type: _LibraryItemType.playlist,
             title: p.name,
-            subtitle: 'Playlist • ${p.songCount ?? 0} songs',
+            subtitle: '${p.songCount ?? 0} songs',
             data: p,
             onTap: () => NavigationHelper.pushInstant(
               context,
@@ -413,14 +427,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           onTap: () => _navigate(context, const RadioScreen()),
         ),
       );
-      items.add(
-        _LibraryItem(
-          type: _LibraryItemType.likedAlbums,
-          title: l10n?.likedAlbums ?? 'Liked Albums',
-          subtitle: l10n?.albums ?? 'Albums',
-          onTap: () => _navigate(context, const LikedAlbumsScreen()),
-        ),
-      );
+      // v118: "Liked Albums" entfernt.
     }
 
     if (_selectedFilter == 'Downloaded') {
@@ -492,7 +499,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       items.add(_LibraryItem(
         type: _LibraryItemType.playlist,
         title: p.name,
-        subtitle: 'Playlist • ${p.songCount ?? 0} songs',
+        subtitle: '${p.songCount ?? 0} songs',
         data: p,
         onTap: () => NavigationHelper.pushInstant(
           context,
@@ -555,13 +562,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ),
                 actions: [
-                  IconButton(
-                    icon: Icon(CupertinoIcons.search,
-                        color: isDark ? Colors.white : Colors.black87,
-                        size: 22),
-                    tooltip: AppLocalizations.of(context)!.searchInLibrary,
-                    onPressed: () => _showLibrarySearch(context),
-                  ),
+                  // v120: Such-Button entfernt (Suche über die Leiste unten).
                   IconButton(
                     icon: Icon(CupertinoIcons.plus,
                         color: isDark ? Colors.white : Colors.black87,
@@ -579,72 +580,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                   if (_isDesktop) const SizedBox(width: 12),
                 ],
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(48),
-                  child: Container(
-                    height: 48,
-                    padding:
-                        EdgeInsets.symmetric(horizontal: hPad, vertical: 6),
-                    alignment: Alignment.centerLeft,
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Row(
-                        children: [
-                          if (_selectedFilter != null) ...[
-                            GestureDetector(
-                              onTap: () =>
-                                  setState(() => _selectedFilter = null),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                margin: const EdgeInsets.only(right: 8),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF282828)
-                                      : Colors.grey[300],
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Icon(CupertinoIcons.clear,
-                                    size: 14,
-                                    color:
-                                        isDark ? Colors.white : Colors.black),
-                              ),
-                            ),
-                          ],
-                          _buildFilterChip(
-                              'Playlists',
-                              AppLocalizations.of(context)?.playlists ??
-                                  'Playlists',
-                              isDark),
-                          const SizedBox(width: 8),
-                          _buildFilterChip(
-                              'Albums',
-                              AppLocalizations.of(context)?.albums ?? 'Albums',
-                              isDark),
-                          const SizedBox(width: 8),
-                          _buildFilterChip(
-                              'Artists',
-                              AppLocalizations.of(context)?.artists ??
-                                  'Artists',
-                              isDark),
-                          const SizedBox(width: 8),
-                          _buildFilterChip(
-                              'Downloaded',
-                              AppLocalizations.of(context)?.downloadedSongs ??
-                                  'Downloaded',
-                              isDark),
-                          if (!isYoutube) ...[
-                            const SizedBox(width: 8),
-                            _buildFilterChip(
-                                'Songs',
-                                AppLocalizations.of(context)?.songs ?? 'Songs',
-                                isDark),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+                // v118: Filter-Leiste (Playlists, Alben, …) entfernt –
+                // gleich hoher Leerraum, damit der Abstand gleich bleibt.
+                bottom: const PreferredSize(
+                  preferredSize: Size.fromHeight(48),
+                  child: SizedBox(height: 48),
                 ),
               ),
               SliverToBoxAdapter(
@@ -678,18 +618,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           ),
                         ),
                       ),
-                      IconButton(
-                        icon: Icon(
-                          _isGridView
-                              ? CupertinoIcons.list_bullet
-                              : CupertinoIcons.square_grid_2x2,
-                          size: 18,
-                        ),
-                        tooltip:
-                            _isGridView ? 'Switch to List' : 'Switch to Grid',
-                        onPressed: () =>
-                            setState(() => _isGridView = !_isGridView),
-                      ),
+                      // v117: Liste/Raster-Umschalter entfernt.
                     ],
                   ),
                 ),
@@ -970,30 +899,38 @@ class _LibraryScreenState extends State<LibraryScreen> {
               fontSize: 13,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.3,
-              color: isDark ? Colors.white54 : Colors.black45,
+              color: AppTheme.musicoletRed, // v125: Rot aus dem Screenshot
             ),
           ),
         );
 
       case _LibraryItemType.radioStations:
+        // v118: Symbolgröße/Abstand wie die übrigen Einträge.
         return ListTile(
-          contentPadding: const EdgeInsets.symmetric(vertical: 4),
-          leading: Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              color: const Color(0xFF34C759).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(
-              CupertinoIcons.antenna_radiowaves_left_right,
-              color: Color(0xFF34C759),
-              size: 24,
+          contentPadding: EdgeInsets.zero,
+          visualDensity: const VisualDensity(vertical: -4),
+          horizontalTitleGap: 18.2,
+          minLeadingWidth: 0,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 0.2),
+            child: Container(
+              width: 31.6,
+              height: 31.6,
+              decoration: BoxDecoration(
+                color: const Color(0xFF34C759).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.zero,
+              ),
+              child: const Icon(
+                CupertinoIcons.antenna_radiowaves_left_right,
+                color: Color(0xFF34C759),
+                size: 18.2,
+              ),
             ),
           ),
           title: Text(
             item.title,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+            style: _entryTitleStyle.copyWith(
+              color: isDark ? Colors.white : Colors.black87),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1012,7 +949,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             height: 54,
             decoration: BoxDecoration(
               color: const Color(0xFFFF9500).withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.zero,
             ),
             child: const Icon(
               CupertinoIcons.star_fill,
@@ -1035,19 +972,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
       case _LibraryItemType.playlist:
         final playlist = item.data as Playlist;
+        // v116: Symbol auf 26 geschrumpft (Größe/Position wie v113).
         return ListTile(
-          contentPadding: const EdgeInsets.symmetric(vertical: 4),
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: SizedBox(
-              width: 54,
-              height: 54,
-              child: PlaylistArtwork(playlist: playlist, size: 54),
+          // v117: Zeilenhöhe 56 wie in v113.
+          contentPadding: EdgeInsets.zero,
+          visualDensity: const VisualDensity(vertical: -4),
+          horizontalTitleGap: 18.2,
+          minLeadingWidth: 0,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 0.2),
+            child: ClipRRect(
+              borderRadius: BorderRadius.zero,
+              child: SizedBox(
+                width: 31.6,
+                height: 31.6,
+                child: PlaylistArtwork(
+                    playlist: playlist, size: 31.6, borderRadius: 4),
+              ),
             ),
           ),
           title: Text(
             playlist.name,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+            style: _entryTitleStyle.copyWith(
+              color: isDark ? Colors.white : Colors.black87),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1249,7 +1196,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           customArtwork: Container(
             decoration: BoxDecoration(
               color: const Color(0xFF34C759).withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.zero,
             ),
             child: const Center(
               child: Icon(CupertinoIcons.antenna_radiowaves_left_right,
@@ -1266,7 +1213,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           customArtwork: Container(
             decoration: BoxDecoration(
               color: const Color(0xFFFF9500).withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.zero,
             ),
             child: const Center(
               child: Icon(CupertinoIcons.star_fill,
@@ -1282,7 +1229,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           title: playlist.name,
           subtitle: item.subtitle,
           customArtwork: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.zero,
             child: PlaylistArtwork(playlist: playlist, size: 240),
           ),
           onTap: item.onTap,
@@ -1328,36 +1275,39 @@ class _LibraryScreenState extends State<LibraryScreen> {
     required IconData icon,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // v116: Symbol auf 26 geschrumpft (Größe/Position wie v113), ohne Pin,
+    // Unterzeile grau wie bei den Wiedergabelisten.
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(vertical: 2.8),
-      leading: Container(
-        width: 54,
-        height: 54,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(colors: gradientColors),
-          borderRadius: BorderRadius.circular(6),
+      // v117: Zeilenhöhe 56 wie in v113.
+      contentPadding: EdgeInsets.zero,
+      visualDensity: const VisualDensity(vertical: -4),
+      horizontalTitleGap: 18.2,
+      minLeadingWidth: 0,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 0.2),
+        child: Container(
+          width: 31.6,
+          height: 31.6,
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: gradientColors),
+            borderRadius: BorderRadius.zero,
+          ),
+          child: Icon(icon, color: Colors.white, size: 18.2),
         ),
-        child: Icon(icon, color: Colors.white, size: 24),
       ),
       title: Text(title,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-      subtitle: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(CupertinoIcons.pin_fill,
-              size: 12, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              subtitle,
-              style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w500),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
+          style: _entryTitleStyle.copyWith(
+              color: isDark ? Colors.white : Colors.black87)),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(
+          fontSize: 13,
+          color: isDark
+              ? AppTheme.darkSecondaryText
+              : AppTheme.lightSecondaryText,
+        ),
+        overflow: TextOverflow.ellipsis,
       ),
       onTap: onTap,
     );

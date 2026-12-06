@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../utils/song_sorting.dart';
 import 'floating_panel.dart';
+import 'song_more_icon.dart';
 
 /// Gemeinsame Kopfzeile für alle Titellisten ("Alle Titel", Wiedergabe-
 /// listen, ...): Titel links + Einstellungen-Zahnrad (schaltet die
@@ -46,10 +47,14 @@ class SongListHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    // v129: Symbole im Listenkopf weiß statt in der Akzentfarbe.
+    final iconColor = isDark ? Colors.white : Colors.black87;
 
     return SafeArea(
       bottom: false,
-      child: Padding(
+      child: IconTheme.merge(
+        data: IconThemeData(color: iconColor),
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -66,7 +71,7 @@ class SongListHeader extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.settings_outlined),
+                  icon: Icon(Icons.settings_outlined, color: iconColor),
                   onPressed: () {
                     Navigator.of(context, rootNavigator: true).push(
                       MaterialPageRoute(
@@ -99,17 +104,18 @@ class SongListHeader extends StatelessWidget {
                   children: [
                     ...extraActions,
                     IconButton(
-                      icon: const Icon(Icons.shuffle_rounded),
+                      icon: Icon(Icons.shuffle_rounded, color: iconColor),
                       tooltip: 'Zufälligen Titel abspielen',
                       onPressed: onRandom,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.sort_rounded),
+                      icon: Icon(Icons.sort_rounded, color: iconColor),
                       tooltip: 'Sortieren',
                       onPressed: onSort,
                     ),
                     IconButton(
-                      icon: const Icon(Icons.more_vert_rounded),
+                      // v137: gleiches Quadrat-Symbol wie bei den Songs.
+                      icon: SongMoreIcon(size: 24, color: iconColor),
                       tooltip: 'Mehr',
                       onPressed: onMore,
                     ),
@@ -117,6 +123,7 @@ class SongListHeader extends StatelessWidget {
                 ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -522,12 +529,16 @@ class ListMenuTile extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
 
+  /// v134: optionale Symbolfarbe (sonst Akzentfarbe).
+  final Color? iconColor;
+
   const ListMenuTile({
     super.key,
     required this.icon,
     required this.title,
     this.onTap,
     this.enabled = true,
+    this.iconColor,
   });
 
   @override
@@ -538,7 +549,9 @@ class ListMenuTile extends StatelessWidget {
       child: ListTile(
         leading: Icon(
           icon,
-          color: enabled ? theme.colorScheme.primary : theme.disabledColor,
+          color: enabled
+              ? (iconColor ?? theme.colorScheme.primary)
+              : theme.disabledColor,
         ),
         title: Text(
           title,
