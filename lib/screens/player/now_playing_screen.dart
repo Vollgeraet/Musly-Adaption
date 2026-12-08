@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/widgets/common/song_more_icon.dart';
+import 'package:musly/widgets/common/musicolet_menu.dart';
 import 'package:musly/widgets/common/blurred_gradient_background.dart';
 import 'package:musly/widgets/now_playing/album_art_view.dart';
 import 'package:musly/widgets/now_playing/marquee_text.dart';
@@ -19,7 +20,7 @@ import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/services/offline_service.dart';
 import 'package:musly/services/lrc_ttml_parser.dart';
 import 'package:musly/widgets/now_playing/queue_view.dart';
-import 'package:musly/widgets/now_playing/now_playing_more_menu.dart';
+import 'package:musly/utils/song_menu_actions.dart';
 import 'dart:async';
 import 'package:musly/services/player_ui_settings_service.dart';
 import 'package:musly/l10n/app_localizations.dart';
@@ -522,16 +523,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           : IconButton(
                               key: const ValueKey('more'),
                               icon: const SongMoreIcon(size: 28), // v135
-                              onPressed: () {
-                                showModalBottomSheet(
-                                  context: context,
-                                  backgroundColor: Colors.transparent,
-                                  isScrollControlled: true,
-                                  useRootNavigator: true,
-                                  builder: (context) =>
-                                      const NowPlayingMoreMenu(),
-                                );
-                              },
+                              // v144: öffnet direkt „Wiedergabegeschwindigkeit
+                              // und Tonhöhe“ (altes Menü entfernt).
+                              onPressed: () =>
+                                  SongMenuActions.showSpeedPitchDialog(
+                                context,
+                                Provider.of<PlayerProvider>(context,
+                                    listen: false),
+                              ),
                             ),
                     ),
                   ],
@@ -946,13 +945,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                         ),
                         NowPlayingBottomActions(
                           song: currentSong,
-                          onShowLyrics: () {
-                            if (_currentPage != 1) {
-                              _pageController.animateToPage(1,
-                                  duration: const Duration(milliseconds: 300),
-                                  curve: Curves.easeInOut);
-                            }
-                          },
+                          onShowLyrics: _showCoverLyrics, // v139
                         ),
                         const SizedBox(height: 4),
                         Padding(
@@ -1123,6 +1116,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                   ),
                 ),
               ),
+              // v139: A-B-Wiederholung – Leiste zwischen Cover und Titel.
+              if (provider.abVisible) _AbRepeatBar(provider: provider),
               _buildLiveLyricPill(provider, accentColor, isSmall: isSmall),
               const SizedBox(height: 10),
               // v48: Abstand Albumzeile -> Aktionsreihe 10 px kleiner
@@ -1146,13 +1141,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 offset: const Offset(0, -0.5),
                 child: NowPlayingBottomActions(
                   song: currentSong,
-                  onShowLyrics: () {
-                    if (_currentPage != 1) {
-                      _pageController.animateToPage(1,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut);
-                    }
-                  },
+                  // v139: wie ein Tippen aufs Cover.
+                  onShowLyrics: _showCoverLyrics,
                 ),
               ),
               Padding(
@@ -1200,6 +1190,80 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+/// v139: Leiste der A-B-Wiederholung (über die ganze Breite, Grau der
+/// Navigationsleiste): Symbol (verwirft A/B), Felder A – B, X (schließt).
+class _AbRepeatBar extends StatelessWidget {
+  final PlayerProvider provider;
+  const _AbRepeatBar({required this.provider});
+
+  static String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  Widget _field(String label, Duration? value, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 35,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF3D3D3D), width: 1),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            value == null ? label : _fmt(value),
+            style: const TextStyle(color: Color(0xFFBBBBBB), fontSize: 16),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const grey = Color(0xFF8A8A8A);
+    return Container(
+      height: 46,
+      color: AppTheme.navBarDark,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'A-B-Werte verwerfen',
+            onPressed: provider.clearAbRepeat,
+            icon: const AbRepeatIcon(size: 22, color: grey),
+          ),
+          const SizedBox(width: 2),
+          SizedBox(
+            width: 210,
+            child: Row(
+              children: [
+                _field('A', provider.abA, provider.setAbA),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text('-',
+                      style: TextStyle(color: grey, fontSize: 16)),
+                ),
+                _field('B', provider.abB, provider.setAbB),
+              ],
+            ),
+          ),
+          const Spacer(),
+          IconButton(
+            tooltip: 'A-B-Wiederholung schließen',
+            onPressed: provider.closeAbRepeat,
+            icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
+          ),
+        ],
+      ),
     );
   }
 }

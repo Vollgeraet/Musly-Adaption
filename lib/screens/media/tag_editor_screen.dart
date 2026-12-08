@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../widgets/common/floating_toast.dart';
 import 'package:provider/provider.dart';
 import '../../models/song.dart';
 import '../../providers/auth_provider.dart';
@@ -228,9 +229,10 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
       return;
     }
 
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final library = Provider.of<LibraryProvider>(context, listen: false);
+    // v140: Erfolgsmeldung wie beim Herunterladen (schwebende Meldung).
+    final overlay = FloatingToast.overlayOf(context);
 
     setState(() => _saving = true);
     try {
@@ -239,9 +241,9 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
       // 1) Sofort in allen Listen sichtbar machen.
       await library.registerSongEdit(_buildEditedSong(song, changed));
 
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Tags gespeichert.')),
-      );
+      if (overlay != null) {
+        FloatingToast.showOn(overlay, '"${song.title}": Tags gespeichert');
+      }
       navigator.pop();
 
       // 2) Im Hintergrund: Navidrome die Datei neu einlesen lassen und die
@@ -272,9 +274,9 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
       final configured = await _askForTagEditorSettings();
       if (!configured || !mounted) return;
     }
-    final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final library = Provider.of<LibraryProvider>(context, listen: false);
+    final overlay = FloatingToast.overlayOf(context); // v140
 
     setState(() => _saving = true);
     var ok = 0;
@@ -304,11 +306,13 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
       }
     }
     if (!mounted) return;
-    messenger.showSnackBar(SnackBar(
-      content: Text(failed == 0
-          ? 'Tags für $ok Titel gespeichert.'
-          : 'Tags für $ok Titel gespeichert, $failed fehlgeschlagen.'),
-    ));
+    if (overlay != null) {
+      FloatingToast.showOn(
+          overlay,
+          failed == 0
+              ? 'Tags für $ok Titel gespeichert'
+              : 'Tags für $ok Titel gespeichert, $failed fehlgeschlagen');
+    }
     navigator.pop();
     if (done.isNotEmpty) {
       unawaited(_syncBatchWithServer(subsonic, library, done));

@@ -998,6 +998,73 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   List<Song> get queue => _queue;
   int get currentIndex => _currentIndex;
+
+  // ---- v139: A-B-Wiederholung ---------------------------------------------
+  bool _abVisible = false;
+  Duration? _abA;
+  Duration? _abB;
+  String? _abSongId;
+  bool _abJumping = false;
+
+  bool get abVisible => _abVisible;
+  Duration? get abA => _abA;
+  Duration? get abB => _abB;
+
+  /// Leiste einblenden (Werte bleiben leer, bis A/B gesetzt werden).
+  void showAbRepeat() {
+    _abVisible = true;
+    notifyListeners();
+  }
+
+  /// Nur über das X: Leiste weg, Werte verworfen.
+  void closeAbRepeat() {
+    _abVisible = false;
+    _abA = null;
+    _abB = null;
+    notifyListeners();
+  }
+
+  /// A-B-Symbol: Werte verwerfen, Leiste bleibt.
+  void clearAbRepeat() {
+    _abA = null;
+    _abB = null;
+    notifyListeners();
+  }
+
+  /// A = aktuelle Stelle. Liegt ein vorhandenes B nicht mehr dahinter,
+  /// wird B verworfen.
+  void setAbA() {
+    _abA = _position;
+    _abSongId = _currentSong?.id;
+    if (_abB != null && _abB! <= _abA!) _abB = null;
+    notifyListeners();
+  }
+
+  /// B = aktuelle Stelle – nur wenn A gesetzt ist und B deutlich nach A liegt
+  /// (gleiche Stelle wie A wird nicht übernommen).
+  void setAbB() {
+    final a = _abA;
+    if (a == null) return;
+    if (_position - a < const Duration(milliseconds: 500)) return;
+    _abB = _position;
+    notifyListeners();
+  }
+
+  void _checkAbRepeat(Duration position) {
+    if (_abA == null && _abB == null) return;
+    if (_abSongId != _currentSong?.id) {
+      // Anderer Song: Werte gelten nicht mehr.
+      _abA = null;
+      _abB = null;
+      notifyListeners();
+      return;
+    }
+    final a = _abA, b = _abB;
+    if (a != null && b != null && position >= b && !_abJumping) {
+      _abJumping = true;
+      seek(a).whenComplete(() => _abJumping = false);
+    }
+  }
   bool get isPlaying => _isPlaying;
   bool get isLoading => _isLoading;
 
@@ -1572,6 +1639,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
         _position = position;
         _positionController.add(position);
+        _checkAbRepeat(position); // v139
         _checkAndPreloadNextSong(position);
         _checkCrossfade(position);
 
@@ -2584,6 +2652,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> seek(Duration position) async {
+    // v139: Wird vor A gespult, wird A zurückgesetzt.
+    if (!_abJumping && _abA != null && position < _abA!) {
+      _abA = null;
+    }
     _position = position;
     notifyListeners();
 

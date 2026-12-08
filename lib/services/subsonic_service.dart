@@ -582,6 +582,181 @@ class SubsonicService {
     }
   }
 
+  // ---- v139: Dateioperationen über den Tag-Editor-Dienst ------------------
+
+  /// Gemeinsamer Aufruf des Tag-Editor-Dienstes für die neuen Endpunkte
+  /// (/folders, /move, /delete). Fehlertexte wie bei [editTags].
+  Future<dynamic> _tagEditorCall(String endpoint,
+      {Map<String, dynamic>? body}) async {
+    final config = _config;
+    if (config == null) throw Exception('Server not configured');
+    final baseUrl = config.normalizedTagEditorUrl;
+    final apiKey = config.tagEditorApiKey?.trim();
+    if (baseUrl == null || apiKey == null || apiKey.isEmpty) {
+      throw Exception('Der Tag-Editor ist für diesen Server nicht '
+          'eingerichtet (URL und API-Key fehlen).');
+    }
+    final options = Options(
+      headers: {'X-Tag-Editor-Key': apiKey},
+      contentType: Headers.jsonContentType,
+      responseType: ResponseType.json,
+    );
+    try {
+      final res = body == null
+          ? await _dio.get('$baseUrl/$endpoint', options: options)
+          : await _dio.post('$baseUrl/$endpoint',
+              data: body, options: options);
+      return res.data;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      final data = e.response?.data;
+      final detail = (data is Map && data['error'] != null)
+          ? data['error'].toString()
+          : null;
+      if (status == 401) {
+        throw Exception('Der API-Key des Tag-Editors ist falsch.');
+      }
+      if (status == 404) {
+        throw Exception('Der Tag-Editor-Dienst kennt „/$endpoint“ noch '
+            'nicht – bitte die neue api_server.py einspielen und den '
+            'Container neu bauen.');
+      }
+      if (status != null) {
+        throw Exception('Tag-Editor: ${detail ?? 'HTTP $status'}');
+      }
+      throw Exception('Tag-Editor nicht erreichbar '
+          '(${(e.error ?? e.message ?? '').toString()}).');
+    }
+  }
+
+  /// Alle Ordner unterhalb des Musik-Ordners (relativ, sortiert).
+  Future<List<String>> tagEditorFolders() async {
+    final data = await _tagEditorCall('folders');
+    if (data is Map && data['folders'] is List) {
+      return (data['folders'] as List).map((e) => e.toString()).toList();
+    }
+    return const [];
+  }
+
+  /// v142: Inhalt eines Ordners (Unterordner und Dateien). [dir] darf auch
+  /// ein absoluter Server-Pfad sein; zurück kommt der relative Pfad.
+  Future<({String dir, List<String> folders, List<String> files})>
+      tagEditorList(String dir) async {
+    final config = _config;
+    if (config == null) throw Exception('Server not configured');
+    final data = await _tagEditorCall(
+        'list?dir=${Uri.encodeQueryComponent(dir)}');
+    if (data is! Map) {
+      return (dir: '', folders: const <String>[], files: const <String>[]);
+    }
+    List<String> strs(dynamic v) =>
+        v is List ? v.map((e) => e.toString()).toList() : <String>[];
+    return (
+      dir: (data['dir'] ?? '').toString(),
+      folders: strs(data['folders']),
+      files: strs(data['files']),
+    );
+  }
+
+  /// Verschiebt eine Datei in [targetDir] (relativ zum Musik-Ordner).
+  /// Liefert den neuen relativen Pfad.
+  Future<String?> moveSongFile({
+    required String relativePath,
+    required String targetDir,
+  }) async {
+    final data = await _tagEditorCall('move',
+        body: {'path': relativePath, 'target': targetDir});
+    return (data is Map) ? data['path']?.toString() : null;
+  }
+
+  // ---- v145: Audio-Cutter -------------------------------------------------
+
+  /// Wellenform: Dauer (s) und normierte Spitzenwerte 0..1.
+  Future<({double duration, List<double> peaks})> cutterWaveform(
+      String relativePath,
+      {int points = 600}) async {
+    final data = await _tagEditorCall(
+        'waveform?points=$points&path=${Uri.encodeQueryComponent(relativePath)}');
+    if (data is! Map) return (duration: 0.0, peaks: const <double>[]);
+    final peaks = (data['peaks'] is List)
+        ? (data['peaks'] as List).map((e) => (e as num).toDouble()).toList()
+        : <double>[];
+    return (
+      duration: (data['duration'] as num?)?.toDouble() ?? 0.0,
+      peaks: peaks,
+    );
+  }
+
+  /// Schneidet [start]..[end] (Sekunden) im Format [format]
+  /// ("m4a128", "m4a320", "flac") vor. Liefert u. a. id, duration, size,
+  /// replace_deletes, replace_changes_ext.
+  Future<Map<String, dynamic>> cutterPrepare({
+    required String relativePath,
+    required double start,
+    required double end,
+    required String format,
+  }) async {
+    final data = await _tagEditorCall('cut/prepare', body: {
+      'path': relativePath,
+      'start': start,
+      'end': end,
+      'format': format,
+    });
+    return data is Map ? Map<String, dynamic>.from(data) : {};
+  }
+
+  /// Lädt die vorbereitete Datei für die Vorschau herunter.
+  Future<void> cutterDownload(String id, String savePath) async {
+    final config = _config;
+    final baseUrl = config?.normalizedTagEditorUrl;
+    final apiKey = config?.tagEditorApiKey?.trim();
+    if (baseUrl == null || apiKey == null || apiKey.isEmpty) {
+      throw Exception('Der Tag-Editor ist nicht eingerichtet.');
+    }
+    await _dio.download('$baseUrl/cut/file/$id', savePath,
+        options: Options(headers: {'X-Tag-Editor-Key': apiKey}));
+  }
+
+  /// Übernimmt den Schnitt: [mode] "new" (neue Datei) oder "replace".
+  /// Liefert den neuen relativen Pfad.
+  Future<String?> cutterCommit({
+    required String id,
+    required String relativePath,
+    required String mode,
+  }) async {
+    final data = await _tagEditorCall('cut/commit',
+        body: {'id': id, 'path': relativePath, 'mode': mode});
+    return data is Map ? data['path']?.toString() : null;
+  }
+
+  Future<void> cutterDiscard(String id) async {
+    try {
+      await _tagEditorCall('cut/discard', body: {'id': id});
+    } catch (_) {}
+  }
+
+  /// Ersetzt die Titel einer Wiedergabeliste vollständig (Reihenfolge
+  /// bleibt wie übergeben) – Subsonic "createPlaylist" mit playlistId.
+  Future<void> replacePlaylistSongs(
+      String playlistId, List<String> songIds) async {
+    String url = _buildUrl('createPlaylist', {'playlistId': playlistId});
+    for (final id in songIds) {
+      url += '&songId=${Uri.encodeComponent(id)}';
+    }
+    final response = await _dio.get(url);
+    final data = response.data;
+    final decoded = data is String ? json.decode(data) : data;
+    final r = decoded['subsonic-response'];
+    if (r == null || r['status'] != 'ok') {
+      throw Exception(r?['error']?['message'] ?? 'Wiedergabeliste: Fehler');
+    }
+  }
+
+  /// Löscht eine Datei dauerhaft vom Server.
+  Future<void> deleteSongFile({required String relativePath}) async {
+    await _tagEditorCall('delete', body: {'path': relativePath});
+  }
+
   /// Liefert die jeweils "andere" konfigurierte Server-Adresse (LAN↔WAN),
   /// falls vorhanden - Grundlage für den automatischen Retry-Fallback in
   /// [_request], wenn die aktuell aktive Adresse fehlschlägt (z. B. DNS-
