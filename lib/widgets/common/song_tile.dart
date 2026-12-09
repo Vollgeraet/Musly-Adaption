@@ -7,6 +7,7 @@ import '../../utils/formatters.dart';
 import '../../theme/app_theme.dart';
 import 'album_artwork.dart';
 import 'song_more_icon.dart';
+import 'song_selection.dart' show kSelectedRowColor, SongSelectionController;
 import 'animated_equalizer.dart';
 import '../modals/song_options_modal.dart';
 
@@ -27,6 +28,10 @@ class SongTile extends StatelessWidget {
   final VoidCallback? onLongPress;
   final Widget? trailing;
 
+  /// v159: Mehrfachauswahl – null = keine Auswahl aktiv, sonst ob dieser
+  /// Titel ausgewählt ist (Zeile rot hinterlegt, Haken auf dem Cover).
+  final bool? selected;
+
   const SongTile({
     super.key,
     required this.song,
@@ -41,6 +46,7 @@ class SongTile extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.trailing,
+    this.selected,
   });
 
   @override
@@ -48,15 +54,23 @@ class SongTile extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    return Consumer<PlayerProvider>(
+    final sel = SongSelectionController.instance;
+    return AnimatedBuilder(
+      animation: sel,
+      builder: (context, _) => Consumer<PlayerProvider>(
       builder: (context, playerProvider, child) {
         final isPlaying = playerProvider.currentSong?.id == song.id;
-
+        // v160: globale Mehrfachauswahl (gedrückt halten).
+        final selMode = selected != null || sel.active;
+        final isSel = selected ?? sel.isSelected(song.id);
         final tile = ListTile(
+          tileColor: isSel ? kSelectedRowColor : null,
           dense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          leading: _buildLeading(context, isPlaying),
+          leading: isSel
+              ? _buildSelectedLeading()
+              : _buildLeading(context, isPlaying),
           title: Text(
             song.title,
             maxLines: 1,
@@ -71,11 +85,12 @@ class SongTile extends StatelessWidget {
           ),
           subtitle: _buildSubtitle(context),
           trailing: trailing ?? _buildTrailing(context),
-          onTap: onTap ?? () => _playSong(context),
-          onLongPress: onLongPress ?? () => _showOptions(context),
+          onTap: onTap ??
+              (sel.active ? () => sel.toggle(song) : () => _playSong(context)),
+          onLongPress: onLongPress ?? () => sel.startOrToggle(song),
         );
 
-        if (!enableSwipeToQueue) return tile;
+        if (!enableSwipeToQueue || selMode) return tile;
 
         return SwipeableSongTile(
           onSwipeToQueue: () {
@@ -107,6 +122,26 @@ class SongTile extends StatelessWidget {
           child: tile,
         );
       },
+      ),
+    );
+  }
+
+  /// v159: Cover abgedunkelt mit weißem Haken.
+  Widget _buildSelectedLeading() {
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (showArtwork)
+            AlbumArtwork(coverArt: song.coverArt, size: 44, borderRadius: 0),
+          const ColoredBox(color: Colors.black54),
+          const Center(
+            child: Icon(Icons.check_box_rounded, color: Colors.white, size: 28),
+          ),
+        ],
+      ),
     );
   }
 

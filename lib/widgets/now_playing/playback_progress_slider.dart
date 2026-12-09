@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/player_ui_settings_service.dart';
 
 class PlaybackProgressSlider extends StatefulWidget {
   final Duration position;
@@ -55,12 +56,17 @@ class _PlaybackProgressSliderState extends State<PlaybackProgressSlider> {
       fontSize: 12,
       fontWeight: FontWeight.w500,
     );
-    final positionLabel =
-        _formatDuration(Duration(milliseconds: currentDuration.toInt()));
+    // v146: optional verbleibende statt gespielter Zeit.
+    final remaining = PlayerUiSettingsService().npRemainingTime.value;
+    final positionLabel = remaining
+        ? '-${_formatDuration(Duration(milliseconds: (maxDuration - currentDuration).clamp(0.0, double.infinity).toInt()))}'
+        : _formatDuration(Duration(milliseconds: currentDuration.toInt()));
     final totalLabel = _formatDuration(widget.duration);
     // Beide Zeitfelder gleich breit (nach der Gesamtzeit bemessen), damit die
     // Leiste beim Hochzählen nicht hin- und herspringt.
     final labelWidth = totalLabel.length * 7.2 + 2;
+    // Mit "-" ist die linke Zeit ein Zeichen länger; die Leiste bleibt
+    // trotzdem an ihrem Platz (siehe leftGap), nur der Text ragt etwas mehr.
     // Abstand zwischen Zeitfeld und Leiste: Standard 10, oder so, dass die
     // Leiste [barStartInset]/[barEndInset] vom jeweiligen Rand entfernt
     // beginnt/endet.

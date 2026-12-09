@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 class PlayerUiSettingsService {
   static const String _keyShowVolumeSlider = 'player_show_volume_slider';
@@ -52,6 +53,106 @@ class PlayerUiSettingsService {
   final ValueNotifier<bool> showLiveLyricUnderArtworkNotifier =
       ValueNotifier(false);
   final ValueNotifier<bool> showListSearchBarNotifier = ValueNotifier(true);
+
+  // ---- v146: Einstellungen "Aktuelle Wiedergabe" ----------------------------
+  /// Verbleibende statt gespielter Zeit links der Fortschrittsleiste.
+  final ValueNotifier<bool> npRemainingTime = ValueNotifier(false);
+  /// Hochwischen = nächster, Runterwischen = vorheriger Titel (auf dem Cover).
+  final ValueNotifier<bool> npSwipeSkip = ValueNotifier(false);
+  /// Unscharfer Hintergrund: 0 = grau, 1..3 = Cover unterschiedlich stark
+  /// weichgezeichnet.
+  final ValueNotifier<int> npBlurLevel = ValueNotifier(3);
+  final ValueNotifier<bool> npKeepOnPlayer = ValueNotifier(false);
+  final ValueNotifier<bool> npKeepOnLyrics = ValueNotifier(false);
+  /// Tippen aufs Cover: none | lyrics | cover | playpause
+  final ValueNotifier<String> npCoverTap = ValueNotifier('lyrics');
+  final ValueNotifier<bool> npShowArtist = ValueNotifier(true);
+  final ValueNotifier<bool> npShowAlbum = ValueNotifier(true);
+  final ValueNotifier<bool> npInfoIcons = ValueNotifier(false);
+  final ValueNotifier<bool> npCenterInfo = ValueNotifier(true);
+  final ValueNotifier<bool> npMarquee = ValueNotifier(true);
+  /// Tasten für schnellen Vor-/Rücklauf: off | long | always
+  final ValueNotifier<String> npFastSeek = ValueNotifier('long');
+
+  // Laufzeit-Zustand (nicht gespeichert) für "Display nicht abschalten".
+  final ValueNotifier<bool> nowPlayingVisible = ValueNotifier(false);
+  final ValueNotifier<bool> lyricsVisible = ValueNotifier(false);
+
+  late final Map<ValueNotifier, (String, Object)> _npKeys = {
+    npRemainingTime: ('np_remaining_time', false),
+    npSwipeSkip: ('np_swipe_skip', false),
+    npBlurLevel: ('np_blur_level', 3),
+    npKeepOnPlayer: ('np_keep_on_player', false),
+    npKeepOnLyrics: ('np_keep_on_lyrics', false),
+    npCoverTap: ('np_cover_tap', 'lyrics'),
+    npShowArtist: ('np_show_artist', true),
+    npShowAlbum: ('np_show_album', true),
+    npInfoIcons: ('np_info_icons', false),
+    npCenterInfo: ('np_center_info', true),
+    npMarquee: ('np_marquee', true),
+    npFastSeek: ('np_fast_seek', 'long'),
+  };
+  bool _npLoaded = false;
+  bool _wakeOn = false;
+
+  void _loadNp() {
+    final p = _prefs;
+    if (p == null) return;
+    for (final e in _npKeys.entries) {
+      final key = e.value.$1;
+      final def = e.value.$2;
+      if (def is bool) {
+        (e.key as ValueNotifier<bool>).value = p.getBool(key) ?? def;
+      } else if (def is int) {
+        (e.key as ValueNotifier<int>).value = p.getInt(key) ?? def;
+      } else if (def is String) {
+        (e.key as ValueNotifier<String>).value = p.getString(key) ?? def;
+      }
+    }
+    if (!_npLoaded) {
+      _npLoaded = true;
+      for (final n in [
+        npKeepOnPlayer,
+        npKeepOnLyrics,
+        nowPlayingVisible,
+        lyricsVisible,
+      ]) {
+        n.addListener(_updateWakelock);
+      }
+    }
+  }
+
+  /// Speichert einen Wert der "Aktuelle Wiedergabe"-Einstellungen.
+  Future<void> setNp<T>(ValueNotifier<T> n, T value) async {
+    _prefs ??= await SharedPreferences.getInstance();
+    final key = _npKeys[n]?.$1;
+    if (key != null) {
+      if (value is bool) {
+        await _prefs!.setBool(key, value);
+      } else if (value is int) {
+        await _prefs!.setInt(key, value);
+      } else if (value is String) {
+        await _prefs!.setString(key, value);
+      }
+    }
+    n.value = value;
+  }
+
+  /// Auf Standard zurücksetzen.
+  Future<void> resetNp<T>(ValueNotifier<T> n) async {
+    final def = _npKeys[n]?.$2;
+    if (def is T) await setNp<T>(n, def as T);
+  }
+
+  void _updateWakelock() {
+    final want = (npKeepOnPlayer.value && nowPlayingVisible.value) ||
+        (npKeepOnLyrics.value && lyricsVisible.value && nowPlayingVisible.value);
+    if (want == _wakeOn) return;
+    _wakeOn = want;
+    try {
+      want ? WakelockPlus.enable() : WakelockPlus.disable();
+    } catch (_) {}
+  }
 
   // ---- v127: zuletzt geöffneter Tab --------------------------------------
   // 0 = Alle Titel, 1 = Player, 2 = Bibliothek. Gemerkt wird er zusammen mit
@@ -116,6 +217,7 @@ class PlayerUiSettingsService {
     lyricsGlowEffectNotifier.value = getLyricsGlowEffect();
     showLiveLyricUnderArtworkNotifier.value = getShowLiveLyricUnderArtwork();
     showListSearchBarNotifier.value = getShowListSearchBar();
+    _loadNp(); // v146
   }
 
   Future<void> setShowListSearchBar(bool show) async {

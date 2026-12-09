@@ -5,6 +5,7 @@ import '../../providers/library_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../screens/media/tag_editor_screen.dart';
 import '../../screens/player/audio_cutter_screen.dart';
+import '../../screens/player/now_playing_settings_screen.dart';
 import '../../services/subsonic_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/song_menu_actions.dart';
@@ -48,7 +49,7 @@ class NowPlayingMoreOverlay extends StatelessWidget {
     void close() => Navigator.pop(context);
 
     return Container(
-      color: isDark ? const Color(0xFF333333) : Colors.white,
+      color: isDark ? const Color(0xFF323232) : Colors.white, // v158: wie Song-Menü
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
@@ -145,15 +146,13 @@ class NowPlayingMoreOverlay extends StatelessWidget {
               },
             ),
             const MusicoletThinDivider(), // v143
-            const MusicoletMenuRow(
+            MusicoletMenuRow(
               icon: Icons.tune_rounded,
               title: 'Anzeigen/verstecken/anpassen',
-              enabled: false,
-            ),
-            const MusicoletMenuRow(
-              icon: Icons.more_horiz_rounded,
-              title: '"Schnellzugriff"-Kürzel',
-              enabled: false,
+              onTap: () {
+                close();
+                NowPlayingSettingsScreen.open(context); // v146
+              },
             ),
           ],
         ),
@@ -187,58 +186,103 @@ class ServerFileActions {
   static void _snack(ScaffoldMessengerState m, String text) =>
       m.showSnackBar(SnackBar(content: Text(text)));
 
-  static Future<void> moveToFolder(BuildContext context, Song song) async {
+  static Future<void> moveToFolder(BuildContext context, Song song) =>
+      transferToFolder(context, [song]);
+
+  static Future<void> deletePermanently(BuildContext context, Song song) =>
+      deleteManyPermanently(context, [song]);
+
+  /// v159: Einen oder mehrere Titel in einen Ordner verschieben bzw.
+  /// kopieren ([copy]). Ein Ordner-Browser für alle.
+  static Future<void> transferToFolder(BuildContext context, List<Song> songs,
+      {bool copy = false}) async {
     final messenger = ScaffoldMessenger.of(context);
     final subsonic = Provider.of<SubsonicService>(context, listen: false);
     final library = Provider.of<LibraryProvider>(context, listen: false);
-    // v141: Root-Navigator VOR dem await holen (Menü ist dann schon zu).
+    // Root-Navigator VOR dem await holen (das Menü ist dann schon zu).
     final rootNav = Navigator.of(context, rootNavigator: true);
-    String? path;
-    try {
-      path = await _path(subsonic, song);
-    } catch (_) {}
-    if (path == null) {
+    final paths = <MapEntry<Song, String>>[];
+    for (final s in songs) {
+      if (s.isLocal) continue;
+      try {
+        final p = await _path(subsonic, s);
+        if (p != null) paths.add(MapEntry(s, p));
+      } catch (_) {}
+    }
+    if (paths.isEmpty) {
       _snack(messenger, 'Pfad des Titels unbekannt.');
       return;
     }
     if (!rootNav.mounted) return;
-    final slash = path.lastIndexOf('/');
-    final startDir = slash > 0 ? path.substring(0, slash) : '';
-    final fileName = slash >= 0 ? path.substring(slash + 1) : path;
-    // v142: Der Browser lädt jeden Ordner direkt vom Server (Ordner und
-    // Dateien) und liefert den gewählten Zielordner (relativ).
+    final first = paths.first.value;
+    final slash = first.lastIndexOf('/');
+    final startDir = slash > 0 ? first.substring(0, slash) : '';
+    final fileName = paths.length == 1
+        ? (slash >= 0 ? first.substring(slash + 1) : first)
+        : '';
     final result = await showDialog<_MoveTarget>(
       context: rootNav.context,
       builder: (_) => _FolderBrowserDialog(
         subsonic: subsonic,
         startDir: startDir,
         fileName: fileName,
+        title: copy ? 'In Ordner kopieren' : 'In Ordner verschieben',
+        allowSongDir: copy || paths.length > 1,
       ),
     );
-    if (result == null || result.dir == result.songDir) return;
+    if (result == null) return;
+    if (!copy && paths.length == 1 && result.dir == result.songDir) return;
     final target = result.dir;
-    try {
-      await subsonic.moveSongFile(relativePath: path, targetDir: target);
-      _snack(messenger,
-          '„${song.title}“ nach „${target.isEmpty ? 'Musik' : target}“ verschoben.');
-      _rescan(subsonic, library);
-    } catch (e) {
-      _snack(messenger, e.toString().replaceFirst('Exception: ', ''));
+    var ok = 0;
+    var failed = 0;
+    String? lastError;
+    for (final e in paths) {
+      try {
+        if (copy) {
+          await subsonic.copySongFile(relativePath: e.value, targetDir: target);
+        } else {
+          await subsonic.moveSongFile(relativePath: e.value, targetDir: target);
+        }
+        ok++;
+      } catch (err) {
+        failed++;
+        lastError = err.toString().replaceFirst('Exception: ', '');
+      }
     }
+    final where = target.isEmpty ? 'Musik' : target;
+    final verb = copy ? 'kopiert' : 'verschoben';
+    if (failed == 0) {
+      _snack(
+          messenger,
+          paths.length == 1
+              ? '„${paths.first.key.title}“ nach „$where“ $verb.'
+              : '$ok Titel nach „$where“ $verb.');
+    } else {
+      _snack(messenger,
+          '$ok Titel $verb, $failed fehlgeschlagen${lastError != null ? ': $lastError' : ''}');
+    }
+    if (ok > 0) _rescan(subsonic, library);
   }
 
-  static Future<void> deletePermanently(BuildContext context, Song song) async {
+  /// v159: Einen oder mehrere Titel dauerhaft löschen (eine Rückfrage).
+  static Future<void> deleteManyPermanently(
+      BuildContext context, List<Song> songs) async {
     final messenger = ScaffoldMessenger.of(context);
     final subsonic = Provider.of<SubsonicService>(context, listen: false);
     final library = Provider.of<LibraryProvider>(context, listen: false);
     final player = Provider.of<PlayerProvider>(context, listen: false);
-    final rootNav = Navigator.of(context, rootNavigator: true); // v141
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    final server = songs.where((s) => !s.isLocal).toList();
+    if (server.isEmpty) return;
     final ok = await showDialog<bool>(
       context: rootNav.context,
       builder: (ctx) => AlertDialog(
         title: const Text('Dauerhaft löschen'),
-        content: Text('„${song.title}“ wird vom Server gelöscht. Das lässt '
-            'sich nicht rückgängig machen.'),
+        content: Text(server.length == 1
+            ? '„${server.first.title}“ wird vom Server gelöscht. Das lässt '
+                'sich nicht rückgängig machen.'
+            : '${server.length} Titel werden vom Server gelöscht. Das lässt '
+                'sich nicht rückgängig machen.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -250,28 +294,44 @@ class ServerFileActions {
       ),
     );
     if (ok != true) return;
-    final path = await _path(subsonic, song);
-    if (path == null) {
-      _snack(messenger, 'Pfad des Titels unbekannt.');
-      return;
-    }
-    try {
-      await subsonic.deleteSongFile(relativePath: path);
-    } catch (e) {
-      _snack(messenger, e.toString().replaceFirst('Exception: ', ''));
-      return;
-    }
-    // Aus der Warteschlange nehmen (läuft er gerade, vorher weiter).
-    if (player.currentSong?.id == song.id && player.queue.length > 1) {
-      await player.skipNext();
-    }
-    for (var i = player.queue.length - 1; i >= 0; i--) {
-      if (player.queue[i].id == song.id && i != player.currentIndex) {
-        player.removeFromQueue(i);
+    var done = 0;
+    var failed = 0;
+    String? lastError;
+    for (final song in server) {
+      final path = await _path(subsonic, song);
+      if (path == null) {
+        failed++;
+        continue;
+      }
+      try {
+        await subsonic.deleteSongFile(relativePath: path);
+      } catch (e) {
+        failed++;
+        lastError = e.toString().replaceFirst('Exception: ', '');
+        continue;
+      }
+      done++;
+      // Aus der Warteschlange nehmen (läuft er gerade, vorher weiter).
+      if (player.currentSong?.id == song.id && player.queue.length > 1) {
+        await player.skipNext();
+      }
+      for (var i = player.queue.length - 1; i >= 0; i--) {
+        if (player.queue[i].id == song.id && i != player.currentIndex) {
+          player.removeFromQueue(i);
+        }
       }
     }
-    _snack(messenger, '„${song.title}“ gelöscht.');
-    _rescan(subsonic, library);
+    if (failed == 0) {
+      _snack(
+          messenger,
+          server.length == 1
+              ? '„${server.first.title}“ gelöscht.'
+              : '$done Titel gelöscht.');
+    } else {
+      _snack(messenger,
+          '$done Titel gelöscht, $failed fehlgeschlagen${lastError != null ? ': $lastError' : ''}');
+    }
+    if (done > 0) _rescan(subsonic, library);
   }
 }
 
@@ -290,10 +350,15 @@ class _FolderBrowserDialog extends StatefulWidget {
   final SubsonicService subsonic;
   final String startDir;
   final String fileName;
+  final String title;
+  /// Auch der Ordner der Datei darf gewählt werden (Kopieren/mehrere).
+  final bool allowSongDir;
   const _FolderBrowserDialog({
     required this.subsonic,
     required this.startDir,
     required this.fileName,
+    this.title = 'In Ordner verschieben',
+    this.allowSongDir = false,
   });
 
   @override
@@ -389,6 +454,7 @@ class _FolderBrowserDialogState extends State<_FolderBrowserDialog> {
     final theme = Theme.of(context);
     final h = MediaQuery.sizeOf(context).height;
     final isSongDir = _songDir != null && _dir == _songDir;
+    final blockHere = isSongDir && !widget.allowSongDir;
     Widget body;
     if (_loading) {
       body = const Center(child: CircularProgressIndicator());
@@ -449,7 +515,7 @@ class _FolderBrowserDialogState extends State<_FolderBrowserDialog> {
       },
       child: AlertDialog(
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-        title: const Text('In Ordner verschieben'),
+        title: Text(widget.title),
         contentPadding: const EdgeInsets.only(top: 4),
         content: SizedBox(
           width: double.maxFinite,
@@ -486,7 +552,7 @@ class _FolderBrowserDialogState extends State<_FolderBrowserDialog> {
                   onPressed: () => Navigator.pop(context),
                   child: const Text('ABBRECHEN')),
               TextButton(
-                onPressed: (_loading || _error != null || isSongDir)
+                onPressed: (_loading || _error != null || blockHere)
                     ? null
                     : () => Navigator.pop(
                         context, _MoveTarget(_dir, _songDir ?? '')),

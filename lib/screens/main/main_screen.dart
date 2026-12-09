@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'global_search_screen.dart';
+import '../../widgets/common/song_selection.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -69,7 +70,11 @@ class MainScreen extends StatefulWidget {
 
 class _MainScreenState extends State<MainScreen> {
   // v127: Start mit dem zuletzt geöffneten Tab (sonst Bibliothek).
-  int _currentIndex = PlayerUiSettingsService().startTab;
+  int _currentIndex = () {
+    final t = PlayerUiSettingsService().startTab;
+    PlayerUiSettingsService().nowPlayingVisible.value = t == 1; // v146
+    return t;
+  }();
 
   /// Spiegelt [_currentIndex] für die wischbare Tab-Ansicht (Mobil).
   late final ValueNotifier<int> _tabNotifier =
@@ -81,6 +86,8 @@ class _MainScreenState extends State<MainScreen> {
     }
     _tabNotifier.value = index;
     PlayerUiSettingsService().saveLastTab(index);
+    // v146: für "Display nicht abschalten"
+    PlayerUiSettingsService().nowPlayingVisible.value = index == 1;
   }
   int _searchTapCount = 0;
   DateTime _lastSearchTap = DateTime.fromMillisecondsSinceEpoch(0);
@@ -591,7 +598,9 @@ class _MainScreenState extends State<MainScreen> {
                     },
                   ),
                 Expanded(
-                  child: Navigator(
+                  child: Stack(
+                    children: [
+                      Navigator(
                     key: NavigationHelper.mobileNavigatorKey,
                     onGenerateRoute: (settings) {
                       return MaterialPageRoute(
@@ -603,6 +612,26 @@ class _MainScreenState extends State<MainScreen> {
                         ),
                       );
                     },
+                  ),
+                      // v160: Auswahl-Leiste schwebt über allen Listen und
+                      // bleibt beim Verlassen einer Wiedergabeliste stehen
+                      // (nicht im Player-Tab).
+                      Positioned(
+                        left: 13,
+                        right: 13,
+                        bottom: 18, // v166
+                        child: AnimatedBuilder(
+                          animation: SongSelectionController.instance,
+                          builder: (context, _) {
+                            if (!SongSelectionController.instance.active ||
+                                _currentIndex == 1) {
+                              return const SizedBox.shrink();
+                            }
+                            return const SongSelectionBar();
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 // v108: Nur dieser kleine Teil hängt an der Tastaturhöhe –

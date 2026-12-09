@@ -2,7 +2,7 @@ import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/widgets/common/song_more_icon.dart';
 import 'package:musly/widgets/common/musicolet_menu.dart';
-import 'package:musly/widgets/common/blurred_gradient_background.dart';
+import 'package:musly/widgets/now_playing/cover_blur_background.dart';
 import 'package:musly/widgets/now_playing/album_art_view.dart';
 import 'package:musly/widgets/now_playing/marquee_text.dart';
 import 'package:musly/widgets/now_playing/playback_controls.dart';
@@ -86,6 +86,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
   @override
   void initState() {
     super.initState();
+    _npSettings.addListener(_onNpSettingsChanged); // v146
     _pageController = PageController(initialPage: 0);
     _fetchedLyrics = widget.lyrics;
     _currentImageProvider = widget.image;
@@ -219,14 +220,123 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   @override
   void dispose() {
+    _npSettings.removeListener(_onNpSettingsChanged);
+    PlayerUiSettingsService().lyricsVisible.value = false;
     _pageController.dispose();
     _volumePopupTimer?.cancel();
     super.dispose();
   }
 
-  void _showCoverLyrics() => setState(() => _lyricsInCover = true);
+  // v146: Einstellungen "Aktuelle Wiedergabe" – bei Änderung neu zeichnen.
+  late final Listenable _npSettings = () {
+    final s = PlayerUiSettingsService();
+    final l = Listenable.merge([
+      s.npRemainingTime,
+      s.npSwipeSkip,
+      s.npBlurLevel,
+      s.npCoverTap,
+      s.npShowArtist,
+      s.npShowAlbum,
+      s.npInfoIcons,
+      s.npCenterInfo,
+      s.npMarquee,
+      s.npFastSeek,
+    ]);
+    return l;
+  }();
 
-  void _hideCoverLyrics() => setState(() => _lyricsInCover = false);
+  void _onNpSettingsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _showCoverLyrics() {
+    PlayerUiSettingsService().lyricsVisible.value = true;
+    setState(() => _lyricsInCover = true);
+  }
+
+  void _hideCoverLyrics() {
+    PlayerUiSettingsService().lyricsVisible.value = false;
+    setState(() => _lyricsInCover = false);
+  }
+
+  /// v146: Schnellspul-Tasten sichtbar? (Einstellung; "lang" = Hörbuch/
+  /// Podcast-Genre oder mindestens 20 Minuten)
+  bool _fastSeekVisible(PlayerProvider p) {
+    final mode = PlayerUiSettingsService().npFastSeek.value;
+    if (mode == 'always') return true;
+    if (mode == 'off') return false;
+    final song = p.currentSong;
+    final genre = (song?.genre ?? '').toLowerCase();
+    if (genre.contains('podcast') ||
+        genre.contains('audiobook') ||
+        genre.contains('hörbuch') ||
+        genre.contains('hoerbuch')) {
+      return true;
+    }
+    final secs = p.duration.inSeconds > 0
+        ? p.duration.inSeconds
+        : (song?.duration ?? 0);
+    return secs >= 20 * 60;
+  }
+
+  double _fastShift(PlayerProvider p) =>
+      _fastSeekVisible(p) ? fastSeekExtraWidth / 4 : 0.0;
+
+  void _seekBy(PlayerProvider p, Duration delta) {
+    var target = p.position + delta;
+    if (target < Duration.zero) target = Duration.zero;
+    if (p.duration > Duration.zero && target > p.duration) target = p.duration;
+    p.seek(target);
+  }
+
+  /// v146: Tippen aufs Cover laut Einstellung.
+  void _onCoverTap() {
+    switch (PlayerUiSettingsService().npCoverTap.value) {
+      case 'none':
+        return;
+      case 'cover':
+        _showFullCover();
+        return;
+      case 'playpause':
+        Provider.of<PlayerProvider>(context, listen: false).togglePlayPause();
+        return;
+      default:
+        _showCoverLyrics();
+    }
+  }
+
+  /// v146: Hoch-/Runterwischen auf dem Cover = nächster/vorheriger Titel.
+  void _onCoverSwipe(DragEndDetails d) {
+    if (!PlayerUiSettingsService().npSwipeSkip.value) return;
+    final v = d.primaryVelocity ?? 0;
+    final provider = Provider.of<PlayerProvider>(context, listen: false);
+    if (v < -300) {
+      provider.skipNext();
+    } else if (v > 300) {
+      provider.skipPrevious();
+    }
+  }
+
+  void _showFullCover() {
+    final image = _currentImageProvider ?? widget.image;
+    if (image == null) return;
+    Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
+      opaque: false,
+      barrierColor: Colors.black,
+      transitionDuration: const Duration(milliseconds: 150),
+      pageBuilder: (ctx, _, __) => GestureDetector(
+        onTap: () => Navigator.pop(ctx),
+        child: Center(
+          child: InteractiveViewer(
+            maxScale: 4,
+            child: Image(image: image, fit: BoxFit.contain),
+          ),
+        ),
+      ),
+      transitionsBuilder: (_, a, __, child) =>
+          FadeTransition(opacity: a, child: child),
+    ));
+  }
 
   /// Songtext (oder Hinweis/Ladeanzeige) für den Cover-Bereich.
   Widget _buildLyricsContent(BuildContext context) {
@@ -406,8 +516,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             children: [
               Positioned.fill(
                 child: RepaintBoundary(
-                  child: BlurredGradientBackground(
-                    colors: _bgColors,
+                  // v146: Cover als (einstellbar) unscharfer Hintergrund.
+                  child: CoverBlurBackground(
+                    image: _currentImageProvider ?? widget.image,
+                    level: PlayerUiSettingsService().npBlurLevel.value,
                     child: PageView(
                       controller: _pageController,
                       // Auf der Hauptseite sind Wischgesten für den Tab-Wechsel
@@ -705,48 +817,74 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         onTap: currentSong == null
             ? null
             : () => SongInfoModal.show(context, currentSong),
-        child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MarqueeText(
-            text: title,
-            centered: true,
-            style: TextStyle(
-              fontSize: isLandscape ? 13 : (isSmall ? 14 : 17),
-              fontWeight: FontWeight.w500,
-              color: Colors.white,
-            ),
-          ),
-          SizedBox(height: isLandscape ? 2 : (isSmall ? 2 : 4)),
-          Text(
-            artist,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: isLandscape ? 11 : (isSmall ? 12 : 14),
-              fontWeight: FontWeight.w400,
-              color: Colors.white.withValues(alpha: 0.75),
-            ),
-          ),
-          if ((currentSong?.album ?? '').isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                currentSong!.album!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: isLandscape ? 11 : (isSmall ? 12 : 14),
-                  fontWeight: FontWeight.w400,
-                  color: Colors.white.withValues(alpha: 0.75),
+        child: Builder(builder: (context) {
+          // v146: Anzeige laut "Aktuelle Wiedergabe"-Einstellungen.
+          final npUi = PlayerUiSettingsService();
+          final centered = npUi.npCenterInfo.value;
+          final align = centered ? TextAlign.center : TextAlign.left;
+          final subStyle = TextStyle(
+            fontSize: isLandscape ? 11 : (isSmall ? 12 : 14),
+            fontWeight: FontWeight.w400,
+            color: Colors.white.withValues(alpha: 0.75),
+          );
+          final titleStyle = TextStyle(
+            fontSize: isLandscape ? 13 : (isSmall ? 14 : 17),
+            fontWeight: FontWeight.w500,
+            color: Colors.white,
+          );
+          Widget subLine(IconData icon, String text) {
+            final label = Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: align,
+              style: subStyle,
+            );
+            if (!npUi.npInfoIcons.value) return label;
+            return Row(
+              mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
+              children: [
+                Icon(icon,
+                    size: (subStyle.fontSize ?? 14) + 1,
+                    color: subStyle.color),
+                const SizedBox(width: 5),
+                Flexible(child: label),
+              ],
+            );
+          }
+
+          final album = currentSong?.album ?? '';
+          return Column(
+            crossAxisAlignment: centered
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              npUi.npMarquee.value
+                  ? MarqueeText(
+                      text: title,
+                      centered: centered,
+                      style: titleStyle,
+                    )
+                  : Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: align,
+                      style: titleStyle,
+                    ),
+              if (npUi.npShowArtist.value) ...[
+                SizedBox(height: isLandscape ? 2 : (isSmall ? 2 : 4)),
+                subLine(Icons.person_outline_rounded, artist),
+              ],
+              if (npUi.npShowAlbum.value && album.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: subLine(Icons.album_outlined, album),
                 ),
-              ),
-            ),
-        ],
-      ),
+            ],
+          );
+        }),
       ),
     );
   }
@@ -898,7 +1036,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           aspectRatio: 1.0,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: _showCoverLyrics,
+                            onTap: _onCoverTap,
+                        onVerticalDragEnd: _onCoverSwipe,
                             child: AlbumArtView(
                               image: _currentImageProvider ?? widget.image,
                               tag: currentSong?.id ?? widget.heroTag,
@@ -981,6 +1120,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             onPrevious: () => provider.skipPrevious(),
                             onVolumeTap: _toggleVolumePopup,
                             onRepeatToggle: () => provider.toggleRepeat(),
+                            showFastSeek: _fastSeekVisible(provider),
+                            onSeekBy: (d) => _seekBy(provider, d),
                           ),
                         ),
                       ],
@@ -1106,7 +1247,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                       aspectRatio: 1.0,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: _showCoverLyrics,
+                        onTap: _onCoverTap,
+                        onVerticalDragEnd: _onCoverSwipe,
                         child: AlbumArtView(
                           image: _currentImageProvider ?? widget.image,
                           tag: currentSong?.id ?? widget.heroTag,
@@ -1157,8 +1299,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             position: snapshot.data ?? Duration.zero,
                             duration: provider.duration,
                             accentColor: Colors.white,
-                            barStartInset: barStartInset,
-                            barEndInset: barEndInset,
+                            // v146: Schnellspul-Tasten schieben Zurück/
+                            // Weiter nach innen -> Leiste mitziehen.
+                            barStartInset: barStartInset + _fastShift(provider),
+                            barEndInset: barEndInset + _fastShift(provider),
                             onChanged: (val) {
                               provider.seek(val);
                             },
@@ -1183,6 +1327,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                   onPrevious: () => provider.skipPrevious(),
                   onVolumeTap: _toggleVolumePopup,
                   onRepeatToggle: () => provider.toggleRepeat(),
+                  showFastSeek: _fastSeekVisible(provider),
+                  onSeekBy: (d) => _seekBy(provider, d),
                 ),
               ),
               SizedBox(height: bottomActionsSpacing),

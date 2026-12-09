@@ -1,9 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// Größe des Play-Knopfs (dp). Wird auch von der Player-Ansicht gebraucht, um
 /// die Fortschrittsleiste auf die Knöpfe abzustimmen.
 const double playButtonSize = 77.4; // 86 - 10 %
+
+/// v146: Breite der beiden Schnellspul-Tasten samt Abstand (links + rechts
+/// vom Play-Knopf). Die Player-Ansicht verschiebt damit die Leiste.
+const double fastSeekButtonBox = 32;
+const double fastSeekExtraWidth = 2 * (fastSeekButtonBox + 2);
 
 class PlaybackControls extends StatelessWidget {
   final bool isPlaying;
@@ -16,6 +23,12 @@ class PlaybackControls extends StatelessWidget {
   final VoidCallback onRepeatToggle;
   final Color accentColor;
 
+  /// v146: Tasten für schnellen Vor-/Rücklauf (±10 s) neben Play.
+  final bool showFastSeek;
+
+  /// v146: Spulen (Schnellspul-Tasten, langes Drücken auf Zurück/Weiter).
+  final void Function(Duration delta)? onSeekBy;
+
   const PlaybackControls({
     super.key,
     required this.isPlaying,
@@ -27,6 +40,8 @@ class PlaybackControls extends StatelessWidget {
     required this.isRepeatEnabled,
     required this.onRepeatToggle,
     this.accentColor = Colors.white,
+    this.showFastSeek = false,
+    this.onSeekBy,
   });
 
   @override
@@ -49,20 +64,47 @@ class PlaybackControls extends StatelessWidget {
           size: 48,
           iconSize: 40.5, // 45 - 10 % (Feld bleibt 48)
           onTap: onPrevious,
+          // v146: gedrückt halten = zurückspulen
+          onHoldTick: onSeekBy == null
+              ? null
+              : () => onSeekBy!(const Duration(seconds: -5)),
         ),
         // Symbol 69,1 dp = 1,2 x 57,6 (das waren 1,2 x 48): insgesamt ca. 44 %
         // größer als Zurück/Weiter.
-        _PlayPauseButton(
-          isPlaying: isPlaying,
-          onTap: onPlayPause,
-          size: playButtonSize,
-          iconSize: playButtonSize * 0.76,
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showFastSeek) ...[
+              _FastSeekButton(
+                icon: Icons.fast_rewind_rounded,
+                onTap: () => onSeekBy?.call(const Duration(seconds: -10)),
+              ),
+              const SizedBox(width: 2),
+            ],
+            _PlayPauseButton(
+              isPlaying: isPlaying,
+              onTap: onPlayPause,
+              size: playButtonSize,
+              iconSize: playButtonSize * 0.76,
+            ),
+            if (showFastSeek) ...[
+              const SizedBox(width: 2),
+              _FastSeekButton(
+                icon: Icons.fast_forward_rounded,
+                onTap: () => onSeekBy?.call(const Duration(seconds: 10)),
+              ),
+            ],
+          ],
         ),
         _MainControlButton(
           icon: Icons.skip_next_sharp,
           size: 48,
           iconSize: 40.5, // 45 - 10 % (Feld bleibt 48)
           onTap: onNext,
+          // v146: gedrückt halten = vorspulen
+          onHoldTick: onSeekBy == null
+              ? null
+              : () => onSeekBy!(const Duration(seconds: 5)),
         ),
         // Equalizer: Funktion existiert noch nicht -> ausgegraut. (Der
         // Wiederholen-Schalter sitzt in der Aktionsreihe über der Leiste.)
@@ -140,12 +182,14 @@ class _MainControlButton extends StatefulWidget {
   final double size;
   final double? iconSize;
   final VoidCallback onTap;
+  final VoidCallback? onHoldTick;
 
   const _MainControlButton({
     required this.icon,
     required this.onTap,
     this.size = 48,
     this.iconSize,
+    this.onHoldTick,
   });
 
   @override
@@ -154,10 +198,34 @@ class _MainControlButton extends StatefulWidget {
 
 class _MainControlButtonState extends State<_MainControlButton> {
   bool _isPressed = false;
+  Timer? _hold;
+
+  @override
+  void dispose() {
+    _hold?.cancel();
+    super.dispose();
+  }
+
+  void _stopHold() {
+    _hold?.cancel();
+    _hold = null;
+    if (mounted) setState(() => _isPressed = false);
+  }
 
   @override
   Widget build(BuildContext context) {
+    final hold = widget.onHoldTick;
     return GestureDetector(
+      onLongPressStart: hold == null
+          ? null
+          : (_) {
+              setState(() => _isPressed = true);
+              hold();
+              _hold = Timer.periodic(
+                  const Duration(milliseconds: 250), (_) => hold());
+            },
+      onLongPressEnd: hold == null ? null : (_) => _stopHold(),
+      onLongPressCancel: hold == null ? null : _stopHold,
       onTapDown: (_) {
         setState(() => _isPressed = true);
         HapticFeedback.lightImpact();
@@ -263,6 +331,29 @@ class _SecondaryControlButton extends StatelessWidget {
               HapticFeedback.lightImpact();
               onTap();
             },
+    );
+  }
+}
+
+/// v146: kleine Taste für schnellen Vor-/Rücklauf (±10 s).
+class _FastSeekButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _FastSeekButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      child: SizedBox(
+        width: fastSeekButtonBox,
+        height: fastSeekButtonBox + 16,
+        child: Center(child: Icon(icon, size: 26, color: Colors.white70)),
+      ),
     );
   }
 }

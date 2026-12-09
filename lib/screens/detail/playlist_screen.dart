@@ -20,6 +20,7 @@ import 'package:musly/utils/song_sorting.dart';
 import 'package:musly/utils/song_menu_actions.dart';
 import 'package:musly/screens/media/tag_editor_screen.dart';
 import 'package:musly/widgets/modals/playlist_picker_dialog.dart';
+import 'package:musly/widgets/common/song_selection.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/utils/screen_helper.dart';
 
@@ -56,10 +57,15 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     _loadPlaylist();
     OfflineService().downloadedPlaylistIds.addListener(_updateDownloadState);
     OfflineService().queuedPlaylistIds.addListener(_updateDownloadState);
+    // v160: diese Liste bietet "Erweiterte Auswahl" an.
+    SongSelectionController.instance.registerHost(_selectionHost);
+    SongSelectionController.instance.addListener(_onSelectionChanged);
   }
 
   @override
   void dispose() {
+    SongSelectionController.instance.removeListener(_onSelectionChanged);
+    SongSelectionController.instance.unregisterHost(_selectionHost);
     OfflineService().downloadedPlaylistIds.removeListener(_updateDownloadState);
     OfflineService().queuedPlaylistIds.removeListener(_updateDownloadState);
     _searchController.dispose();
@@ -364,7 +370,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   enabled: hasSongs,
                   onTap: () {
                     close();
-                    _toggleSelectMode();
+                    SongSelectionController.instance.activate(); // v160
                   },
                 ),
               ],
@@ -655,6 +661,72 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         );
       }
       _loadPlaylist();
+    }
+  }
+
+  // ---- v160: Mehrfachauswahl (global, siehe SongSelectionController) -----
+  List<Song> _shownSongs = const [];
+  late final SelectionHost _selectionHost = SelectionHost(
+    songs: () => _shownSongs,
+    removeFromList: _removeIds,
+    advancedShuffle: (list) => _showAdvancedShuffle(context, list),
+  );
+
+  void _onSelectionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// "Aus dieser Wiedergabeliste entfernen" für die ausgewählten Titel.
+  Future<void> _removeIds(Set<String> ids) async {
+    final songsNow = _playlist?.songs ?? const <Song>[];
+    final indices = <int>[
+      for (var i = 0; i < songsNow.length; i++)
+        if (ids.contains(songsNow[i].id)) i
+    ]..sort((a, b) => b.compareTo(a));
+    if (indices.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.removeSongsTitle),
+        content: Text(
+            l10n.removePlaylistSongsConfirm(indices.length, _playlist!.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.remove, style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final subsonicService =
+        Provider.of<SubsonicService>(context, listen: false);
+    final updated = List<Song>.from(songsNow);
+    for (final i in indices) {
+      updated.removeAt(i);
+    }
+    try {
+      await subsonicService.updatePlaylist(
+        playlistId: widget.playlistId,
+        songIndexesToRemove: indices,
+      );
+      if (!mounted) return;
+      setState(() => _playlist = _playlist!.copyWith(songs: updated));
+      SongSelectionController.instance.end();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(l10n.removedSongsFromPlaylist(indices.length)),
+        duration: const Duration(seconds: 2),
+      ));
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -1031,6 +1103,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 (s.artist?.toLowerCase().contains(_searchQuery) ?? false))
             .toList();
     final displaySongs = sortSongs(searchedSongs, _currentSort, recProfiles);
+    _shownSongs = displaySongs; // v160: für "Erweiterte Auswahl"
     final totalDuration = Duration(
       seconds: baseSongs.fold<int>(0, (sum, s) => sum + (s.duration ?? 0)),
     );
@@ -1074,42 +1147,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                               : null,
                         ),
                       ],
-                      replacementActionBar: _isSelecting
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                IconButton(
-                                  tooltip: _selectedIndices.length ==
-                                          baseSongs.length
-                                      ? 'Deselect all'
-                                      : 'Select all',
-                                  icon: Icon(
-                                    _selectedIndices.length ==
-                                            baseSongs.length
-                                        ? CupertinoIcons.checkmark_square
-                                        : CupertinoIcons.square,
-                                  ),
-                                  onPressed: _toggleSelectAll,
-                                ),
-                                IconButton(
-                                  tooltip: AppLocalizations.of(context)!
-                                      .removeSelected,
-                                  icon: const Icon(CupertinoIcons.trash),
-                                  color: _selectedIndices.isNotEmpty
-                                      ? Colors.red
-                                      : null,
-                                  onPressed: _selectedIndices.isNotEmpty
-                                      ? _removeSelected
-                                      : null,
-                                ),
-                                TextButton(
-                                  onPressed: _toggleSelectMode,
-                                  child: Text(
-                                      AppLocalizations.of(context)!.done),
-                                ),
-                              ],
-                            )
-                          : null,
+                      // v159: Auswahl-Aktionen in der schwebenden Leiste.
                     ),
                   ),
                   if (baseSongs.isEmpty)
@@ -1126,50 +1164,6 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                         ),
                       ),
                     )
-                  else if (_isSelecting)
-                    SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final song = baseSongs[index];
-                          final isSelected =
-                              _selectedIndices.contains(index);
-                          return CheckboxListTile(
-                            key: ValueKey('sel_${song.id}_$index'),
-                            value: isSelected,
-                            onChanged: (_) => _toggleSelection(index),
-                            activeColor:
-                                Theme.of(context).colorScheme.primary,
-                            controlAffinity:
-                                ListTileControlAffinity.leading,
-                            contentPadding:
-                                const EdgeInsets.only(left: 4, right: 16),
-                            title: Text(
-                              song.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              song.artist ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            secondary: IconButton(
-                              icon:
-                                  const Icon(CupertinoIcons.trash, size: 20),
-                              color: Colors.red,
-                              tooltip: AppLocalizations.of(context)!
-                                  .removeFromPlaylist,
-                              onPressed: () async {
-                                setState(
-                                    () => _selectedIndices.remove(index));
-                                await _removeSongFromPlaylist(index);
-                              },
-                            ),
-                          );
-                        },
-                        childCount: baseSongs.length,
-                      ),
-                    )
                   else
                     SliverFixedExtentList(
                       itemExtent: 68.0,
@@ -1182,6 +1176,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                             index: index,
                             showArtist: true,
                           );
+                          // v160: während der Auswahl kein Wischen.
+                          if (SongSelectionController.instance.active) {
+                            return tile;
+                          }
                           return Dismissible(
                             key: ValueKey('${song.id}_$index'),
                             direction: DismissDirection.endToStart,
@@ -1212,7 +1210,6 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               ),
             ),
           ),
-          if (!_isSelecting)
             SongListSearchBar(
               controller: _searchController,
               onChanged: _onSearchChanged,

@@ -608,6 +608,18 @@ class RecommendationService extends ChangeNotifier {
     _maxGenreRating = null;
   }
 
+  /// v159: Wiedergabeverlauf (Anzahl, zuletzt gespielt, Überspringen) für
+  /// die angegebenen Titel löschen – nur lokal in Musly.
+  void clearHistoryFor(Iterable<String> songIds) {
+    final ids = songIds.toSet();
+    _profiles.removeWhere((k, _) => ids.contains(k));
+    _recentlyPlayed.removeWhere(ids.contains);
+    _skipCounts.removeWhere((k, _) => ids.contains(k));
+    _rebuildRecentIndex();
+    _scheduleSave();
+    notifyListeners();
+  }
+
   void _rebuildRecentIndex() {
     _recentIndex.clear();
     for (int i = 0; i < _recentlyPlayed.length; i++) {

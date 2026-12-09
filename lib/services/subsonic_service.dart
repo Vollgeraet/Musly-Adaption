@@ -752,6 +752,16 @@ class SubsonicService {
     }
   }
 
+  /// v159: Kopiert eine Datei in [targetDir] (relativ zum Musik-Ordner).
+  Future<String?> copySongFile({
+    required String relativePath,
+    required String targetDir,
+  }) async {
+    final data = await _tagEditorCall('copy',
+        body: {'path': relativePath, 'target': targetDir});
+    return (data is Map) ? data['path']?.toString() : null;
+  }
+
   /// Löscht eine Datei dauerhaft vom Server.
   Future<void> deleteSongFile({required String relativePath}) async {
     await _tagEditorCall('delete', body: {'path': relativePath});

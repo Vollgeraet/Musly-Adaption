@@ -9,6 +9,8 @@ import '../../services/subsonic_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/song_menu_actions.dart';
 import '../../screens/media/tag_editor_screen.dart';
+import '../../screens/player/audio_cutter_screen.dart';
+import '../now_playing/now_playing_more_overlay.dart' show ServerFileActions;
 import '../common/floating_panel.dart';
 import 'song_info_modal.dart';
 import 'song_preview_panel.dart';
@@ -45,7 +47,9 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
     final isDark = theme.brightness == Brightness.dark;
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
     final dividerColor = isDark ? AppTheme.darkDivider : AppTheme.lightDivider;
-    final canDelete = SongMenuActions.canDeletePermanently(widget.song);
+    // v151: lokale Songs wie bisher, Server-Songs über den Tag-Editor-Dienst.
+    final canDelete = SongMenuActions.canDeletePermanently(widget.song) ||
+        !widget.song.isLocal;
     final canDownload = SongMenuActions.canDownload(widget.song);
     final downloaded = SongMenuActions.isDownloaded(widget.song);
 
@@ -53,7 +57,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
     // Ink-Effekte auf dem nächsten Material-Vorfahren; eine farbige
     // DecoratedBox dazwischen verdeckt sie (und löst eine Assertion aus).
     return Material(
-      color: isDark ? AppTheme.darkElevated : Colors.white,
+      color: isDark ? const Color(0xFF323232) : Colors.white, // v157: heller (vorher 282828)
       borderRadius: BorderRadius.circular(6),
       clipBehavior: Clip.antiAlias,
       child: SafeArea(
@@ -70,8 +74,9 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                   Expanded(
                     child: Text(
                       widget.song.title,
+                      // v151: weniger fett
                       style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                          ?.copyWith(fontWeight: FontWeight.w500),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -86,7 +91,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            // v151: lange Trennlinie unter dem Titel entfernt.
             Flexible(
               child: SingleChildScrollView(
                 child: Column(
@@ -147,20 +152,29 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                         );
                       },
                     ),
-                    const _OptionTile(
+                    // v151: wie im Player-Menü (über den Tag-Editor-Dienst).
+                    _OptionTile(
                       icon: Icons.drive_file_move_rounded,
                       title: 'In Ordner verschieben',
-                      enabled: false,
+                      enabled: !widget.song.isLocal,
+                      onTap: widget.song.isLocal
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              ServerFileActions.moveToFolder(
+                                  context, widget.song);
+                            },
                     ),
-                    const _OptionTile(
+                    _OptionTile(
                       icon: Icons.content_cut_rounded,
                       title: 'Audio-Cutter',
-                      enabled: false,
-                    ),
-                    const _OptionTile(
-                      icon: Icons.notifications_active_outlined,
-                      title: 'Als Klingelton verwenden',
-                      enabled: false,
+                      enabled: !widget.song.isLocal,
+                      onTap: widget.song.isLocal
+                          ? null
+                          : () {
+                              Navigator.pop(context);
+                              AudioCutterScreen.open(context, widget.song);
+                            },
                     ),
                     _OptionTile(
                       icon: Icons.speed_rounded,
@@ -193,12 +207,16 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                       icon: Icons.delete_forever_rounded,
                       title: 'Dauerhaft löschen',
                       enabled: canDelete,
-                      iconColor: canDelete ? Colors.redAccent : null,
                       onTap: canDelete
                           ? () {
                               Navigator.pop(context);
-                              SongMenuActions.deleteLocalSongPermanently(
-                                  context, widget.song);
+                              if (widget.song.isLocal) {
+                                SongMenuActions.deleteLocalSongPermanently(
+                                    context, widget.song);
+                              } else {
+                                ServerFileActions.deletePermanently(
+                                    context, widget.song);
+                              }
                             }
                           : null,
                     ),
@@ -268,14 +286,28 @@ class _OptionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final disabledColor = theme.disabledColor;
+    // v154: Text und Symbole im Weiß des Titels oben (titleMedium).
+    final textWhite =
+        theme.textTheme.titleMedium?.color ?? theme.colorScheme.onSurface;
     return Opacity(
       opacity: enabled ? 1.0 : 0.4,
       child: ListTile(
+        minTileHeight: 49, // v155: Zeile 2 px niedriger (Standard 56)
         leading: Icon(
           icon,
-          color: enabled ? (iconColor ?? theme.colorScheme.primary) : disabledColor,
+          // v156: Symbole wieder im ursprünglichen Weiß (onSurface).
+          color: enabled
+              ? (iconColor ?? theme.colorScheme.onSurface)
+              : disabledColor,
         ),
-        title: Text(title, style: TextStyle(color: enabled ? null : disabledColor)),
+        title: Text(title,
+            style: TextStyle(
+                fontWeight: FontWeight.w400,
+                fontFamily: 'MiSans',
+                fontFamilyFallback: const ['MiSans VF', 'mipro', 'miui', 'sans-serif'],
+                fontSize: 16,
+                letterSpacing: 0,
+                color: enabled ? textWhite : disabledColor)),
         onTap: enabled ? onTap : null,
       ),
     );
