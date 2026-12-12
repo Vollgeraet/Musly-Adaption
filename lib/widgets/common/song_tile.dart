@@ -14,6 +14,8 @@ import '../modals/song_options_modal.dart';
 import 'swipeable_song_tile.dart';
 import 'package:flutter/cupertino.dart';
 
+const _miSansFallback = ['MiSans VF', 'mipro', 'miui', 'sans-serif'];
+
 class SongTile extends StatelessWidget {
   final Song song;
   final List<Song>? playlist;
@@ -39,7 +41,7 @@ class SongTile extends StatelessWidget {
     this.index,
     this.showArtwork = true,
     this.showArtist = true,
-    this.showAlbum = false,
+    this.showAlbum = true, // v173: Titel, Interpret, Album
     this.showDuration = false,
     this.showTrackNumber = false,
     this.enableSwipeToQueue = true,
@@ -68,6 +70,8 @@ class SongTile extends StatelessWidget {
           dense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          // v175: 5 px zwischen Cover und Text.
+          horizontalTitleGap: showArtwork ? 5 : null,
           leading: isSel
               ? _buildSelectedLeading()
               : _buildLeading(context, isPlaying),
@@ -75,8 +79,12 @@ class SongTile extends StatelessWidget {
             song.title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            // v177: Hausschrift, eine Stufe dünner (w500 → w400, fett → w600).
             style: theme.textTheme.bodyMedium?.copyWith(
-              fontWeight: isPlaying ? FontWeight.bold : FontWeight.w500,
+              fontFamily: 'MiSans',
+              fontFamilyFallback: _miSansFallback,
+              letterSpacing: 0,
+              fontWeight: isPlaying ? FontWeight.w600 : FontWeight.w400,
               // v131: gleiches Rot wie Tab-Markierung/Überschriften.
               color: isPlaying
                   ? AppTheme.musicoletRed
@@ -84,6 +92,9 @@ class SongTile extends StatelessWidget {
             ),
           ),
           subtitle: _buildSubtitle(context),
+          // v173: Interpret und Album in eigenen Zeilen.
+          isThreeLine: _hasArtist && _hasAlbum,
+          titleAlignment: ListTileTitleAlignment.center,
           trailing: trailing ?? _buildTrailing(context),
           onTap: onTap ??
               (sel.active ? () => sel.toggle(song) : () => _playSong(context)),
@@ -183,22 +194,38 @@ class SongTile extends StatelessWidget {
     return null;
   }
 
+  bool get _hasArtist =>
+      showArtist && song.artist != null && song.artist!.isNotEmpty;
+  bool get _hasAlbum =>
+      showAlbum && song.album != null && song.album!.isNotEmpty;
+
+  /// v173: Interpret und darunter das Album (je eine Zeile).
   Widget? _buildSubtitle(BuildContext context) {
-    final parts = <String>[];
-    if (showArtist && song.artist != null && song.artist!.isNotEmpty) {
-      parts.add(song.artist!);
+    // v177: Hausschrift, eine Stufe dünner (w400 → w300).
+    const style = TextStyle(
+      fontFamily: 'MiSans',
+      fontFamilyFallback: _miSansFallback,
+      fontWeight: FontWeight.w300,
+      letterSpacing: 0,
+      fontSize: 12,
+      color: Colors.grey,
+    );
+    final lines = <String>[
+      if (_hasArtist) song.artist!,
+      if (_hasAlbum) song.album!,
+    ];
+    if (lines.isEmpty) return null;
+    if (lines.length == 1) {
+      return Text(lines.first,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     }
-    if (showAlbum && song.album != null && song.album!.isNotEmpty) {
-      parts.add(song.album!);
-    }
-
-    if (parts.isEmpty) return null;
-
-    return Text(
-      parts.join(' • '),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 12, color: Colors.grey),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final l in lines)
+          Text(l, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+      ],
     );
   }
 

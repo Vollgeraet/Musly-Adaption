@@ -580,6 +580,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
                         showArtwork: false,
                         showTrackNumber: true,
                         showArtist: false,
+                        showAlbum: false, // v173: im Album überflüssig
                       );
                     }, childCount: displaySongs.length),
                   );
