@@ -486,8 +486,11 @@ Future<void> showAdvancedSelectionMenu(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // v172: Fenster oben 1 px höher als v171.
-                  const SizedBox(height: 22.5),
+                  // 1.23.8: Das Fenster hängt unten an der Leiste. Dieser
+                  // Abstand bewegt nur die Oberkante des Fensters; die
+                  // Position der Optionen bestimmt der Abstand unten.
+                  // (Nutzerwert 25 aus 1.23.7, −2 wegen unten +2.)
+                  const SizedBox(height: 17),
                   item(SelectionIconKind.all, 'Auswahl aller Titel dieser Liste',
                       onSelectAll),
                   item(SelectionIconKind.none,
@@ -500,7 +503,8 @@ Future<void> showAdvancedSelectionMenu(
                       padTop: 1.75),
                   item(SelectionIconKind.invert, 'Auswahl invertieren',
                       onInvert),
-                  const SizedBox(height: 4),
+                  // 1.23.8: Optionen 2 px höher (Oberkante bleibt).
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
