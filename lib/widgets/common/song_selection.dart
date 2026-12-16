@@ -454,7 +454,9 @@ Future<void> showAdvancedSelectionMenu(
             padding: EdgeInsets.fromLTRB(24, padTop, 16, padBottom), // v176: Inhalt bleibt stehen
             child: Row(
               children: [
-                SelectionIcon(kind: kind, size: 22),
+                // v186: Grau wie bei Musicolet.
+                SelectionIcon(
+                    kind: kind, size: 24, color: const Color(0xFFC4C4C4)),
                 const SizedBox(width: 28),
                 Expanded(
                   child: Text(text, style: _selFont.copyWith(fontSize: 16)),
@@ -537,22 +539,60 @@ class _SelectionIconPainter extends CustomPainter {
   final Color color;
   _SelectionIconPainter(this.kind, this.color);
 
-  /// Gepunkteter Rahmen 3..21 (runde Ecken, je drei Quadrat-Punkte pro Seite).
-  void _dottedFrame(Canvas c, double s, Paint p, {double lo = 4, double hi = 20}) {
-    for (final pt in [
-      Offset(lo, lo),
-      Offset(hi, lo),
-      Offset(lo, hi),
-      Offset(hi, hi),
+  // v186: Geometrie wie Material "select_all" (24er-Raster): gestrichelter
+  // Rahmen 3..21 mit runden Eckstücken, Punkte 2×2 bei 7/11/15, inneres
+  // Quadrat 7..17 (Loch 9..15) mit eckigen Ecken – wie bei Musicolet.
+  static const _dots = [7.0, 11.0, 15.0];
+
+  void _corner(Canvas c, double s, Paint p, double x, double y) {
+    // x/y = linke obere Ecke des 2×2-Eckstücks; Rundung nach außen.
+    final r = Radius.circular(2 * s);
+    final rect = Rect.fromLTWH(x * s, y * s, 2 * s, 2 * s);
+    c.drawRRect(
+      RRect.fromRectAndCorners(
+        rect,
+        topLeft: x < 12 && y < 12 ? r : Radius.zero,
+        topRight: x > 12 && y < 12 ? r : Radius.zero,
+        bottomLeft: x < 12 && y > 12 ? r : Radius.zero,
+        bottomRight: x > 12 && y > 12 ? r : Radius.zero,
+      ),
+      p,
+    );
+  }
+
+  void _dot(Canvas c, double s, Paint p, double x, double y) =>
+      c.drawRect(Rect.fromLTWH(x * s, y * s, 2 * s, 2 * s), p);
+
+  void _innerFrame(Canvas c, double s, Paint p) {
+    c.drawPath(
+      Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(Rect.fromLTRB(7 * s, 7 * s, 17 * s, 17 * s))
+        ..addRect(Rect.fromLTRB(9 * s, 9 * s, 15 * s, 15 * s)),
+      p,
+    );
+  }
+
+  /// Gestrichelter Rahmen; [skip] lässt einzelne Stücke weg.
+  void _dashedFrame(Canvas c, double s, Paint p,
+      {bool Function(double x, double y)? skip}) {
+    bool keep(double x, double y) => skip == null || !skip(x, y);
+    for (final pt in const [
+      [3.0, 3.0],
+      [19.0, 3.0],
+      [3.0, 19.0],
+      [19.0, 19.0],
     ]) {
-      c.drawCircle(pt * s, 1.2 * s, p);
+      if (keep(pt[0], pt[1])) _corner(c, s, p, pt[0], pt[1]);
     }
-    final mid = (lo + hi) / 2;
-    final q = (hi - lo) / 4;
-    for (final v in [mid - q, mid, mid + q]) {
-      for (final o in [Offset(v, lo), Offset(v, hi), Offset(lo, v), Offset(hi, v)]) {
-        c.drawRect(
-            Rect.fromCenter(center: o * s, width: 2.2 * s, height: 2.2 * s), p);
+    for (final v in _dots) {
+      for (final pt in [
+        [v, 3.0],
+        [v, 19.0],
+        [3.0, v],
+        [19.0, v],
+      ]) {
+        if (keep(pt[0], pt[1])) _dot(c, s, p, pt[0], pt[1]);
       }
     }
   }
@@ -560,36 +600,88 @@ class _SelectionIconPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.width / 24;
-    final fill = Paint()..color = color;
-    final stroke = Paint()
+    final fill = Paint()
       ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8 * s;
+      ..isAntiAlias = true;
     switch (kind) {
       case SelectionIconKind.advanced:
       case SelectionIconKind.all:
-        _dottedFrame(canvas, s, fill);
-        canvas.drawRect(
-            Rect.fromLTRB(8.6 * s, 8.6 * s, 15.4 * s, 15.4 * s), stroke);
+        _dashedFrame(canvas, s, fill);
+        _innerFrame(canvas, s, fill);
         break;
       case SelectionIconKind.none:
-        _dottedFrame(canvas, s, fill);
-        canvas.drawLine(Offset(3 * s, 3 * s), Offset(21 * s, 21 * s), stroke);
+        // v187: wie Musicolet – alle Punkte bleiben, nur die Ecken oben
+        // links und unten rechts fehlen; Schrägstrich leicht unter der
+        // Diagonalen, gerade abgeschnitten.
+        _dashedFrame(canvas, s, fill,
+            skip: (x, y) => (x == 3 && y == 3) || (x == 19 && y == 19));
+        canvas.drawLine(
+          Offset(2.1 * s, 3.5 * s),
+          Offset(20.5 * s, 21.9 * s),
+          Paint()
+            ..color = color
+            ..strokeWidth = 2 * s
+            ..strokeCap = StrokeCap.butt,
+        );
         break;
       case SelectionIconKind.range:
-        canvas.drawRect(Rect.fromLTRB(4 * s, 4 * s, 20 * s, 20 * s), stroke);
-        canvas.drawRect(
-            Rect.fromLTRB(8.5 * s, 8.5 * s, 15.5 * s, 15.5 * s), stroke);
+        // Oben und unten durchgehend, seitlich je ein Punkt in der Mitte.
+        final r = Radius.circular(2 * s);
+        canvas.drawRRect(
+            RRect.fromRectAndCorners(
+                Rect.fromLTRB(3 * s, 3 * s, 21 * s, 5 * s),
+                topLeft: r,
+                topRight: r),
+            fill);
+        canvas.drawRRect(
+            RRect.fromRectAndCorners(
+                Rect.fromLTRB(3 * s, 19 * s, 21 * s, 21 * s),
+                bottomLeft: r,
+                bottomRight: r),
+            fill);
+        for (final x in const [3.0, 19.0]) {
+          canvas.drawRect(Rect.fromLTRB(x * s, 5 * s, (x + 2) * s, 9 * s), fill);
+          canvas.drawRect(
+              Rect.fromLTRB(x * s, 15 * s, (x + 2) * s, 19 * s), fill);
+          _dot(canvas, s, fill, x, 11);
+        }
+        _innerFrame(canvas, s, fill);
         break;
       case SelectionIconKind.invert:
-        canvas.drawRect(Rect.fromLTRB(4 * s, 4 * s, 20 * s, 20 * s), stroke);
+        // v187: wie Musicolet – außen oben/links gestrichelt, rechts/unten
+        // durchgehend; innen oben links gefüllt (Dreieck mit vollen
+        // Kanten), unten rechts gestrichelt.
+        _dashedFrame(canvas, s, fill,
+            skip: (x, y) => x == 19 || y == 19);
+        final r = Radius.circular(2 * s);
+        canvas.drawRRect(
+            RRect.fromRectAndCorners(
+                Rect.fromLTRB(19 * s, 3 * s, 21 * s, 21 * s),
+                topRight: r,
+                bottomRight: r),
+            fill);
+        canvas.drawRRect(
+            RRect.fromRectAndCorners(
+                Rect.fromLTRB(3 * s, 19 * s, 21 * s, 21 * s),
+                bottomLeft: r,
+                bottomRight: r),
+            fill);
         canvas.drawPath(
             Path()
-              ..moveTo(20 * s, 4 * s)
-              ..lineTo(20 * s, 20 * s)
-              ..lineTo(4 * s, 20 * s)
+              ..moveTo(7 * s, 7 * s)
+              ..lineTo(17 * s, 7 * s)
+              ..lineTo(17 * s, 9 * s)
+              ..lineTo(14.5 * s, 9 * s)
+              ..lineTo(9 * s, 14.5 * s)
+              ..lineTo(9 * s, 17 * s)
+              ..lineTo(7 * s, 17 * s)
               ..close(),
             fill);
+        _dot(canvas, s, fill, 15, 11);
+        _dot(canvas, s, fill, 11, 15);
+        // 1.23.5: Ecke unten rechts = Quadrat mit runder Außenecke (wie
+        // Musicolet), kein Dreieck.
+        _corner(canvas, s, fill, 15, 15);
         break;
     }
   }
