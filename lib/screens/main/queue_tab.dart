@@ -883,14 +883,16 @@ class _QueueRow extends StatelessWidget {
                       color: isCurrent ? red : Colors.white, size: 24),
                 ),
               ),
+              // 1.23.14: Cover 59 statt 66 -> ca. 10 px zwischen den Covern
+              // (Zeilenhöhe bleibt 69).
               SizedBox(
-                width: 66,
-                height: 66,
+                width: 59,
+                height: 59,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     AlbumArtwork(
-                        coverArt: song.coverArt, size: 66, borderRadius: 0),
+                        coverArt: song.coverArt, size: 59, borderRadius: 0),
                     if (selected)
                       Container(
                         color: Colors.black54,
