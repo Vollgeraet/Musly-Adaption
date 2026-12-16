@@ -60,6 +60,10 @@ class NowPlayingScreen extends StatefulWidget {
 }
 
 class _NowPlayingScreenState extends State<NowPlayingScreen> {
+  /// v179: Fortschrittsleiste (bzw. Lautstärke an ihrer Stelle) – dort
+  /// startet kein Hoch-/Runterziehen für vorherigen/nächsten Titel.
+  final GlobalKey _seekBarKey = GlobalKey();
+
   late PageController _pageController;
   int _currentPage = 0;
 
@@ -305,18 +309,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     }
   }
 
-  /// v146: Hoch-/Runterwischen auf dem Cover = nächster/vorheriger Titel.
-  void _onCoverSwipe(DragEndDetails d) {
-    if (!PlayerUiSettingsService().npSwipeSkip.value) return;
-    final v = d.primaryVelocity ?? 0;
-    final provider = Provider.of<PlayerProvider>(context, listen: false);
-    if (v < -300) {
-      provider.skipNext();
-    } else if (v > 300) {
-      provider.skipPrevious();
-    }
-  }
-
   void _showFullCover() {
     final image = _currentImageProvider ?? widget.image;
     if (image == null) return;
@@ -511,7 +503,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         // v87: Tastatur (z. B. im Songtext-Editor) schiebt den Player nicht
         // zusammen – sonst kurz "RenderFlex overflowed".
         resizeToAvoidBottomInset: false,
-        body: GestureDetector(
+        // v179: Hoch-/Runterziehen überall (außer Fortschrittsleiste) =
+        // nächster/vorheriger Titel; der Bildschirm gibt dabei nach.
+        body: _SwipeSkipArea(
+          enabled: _currentPage == 0 &&
+              PlayerUiSettingsService().npSwipeSkip.value,
+          excludeKey: _seekBarKey,
+          onNext: () =>
+              Provider.of<PlayerProvider>(context, listen: false).skipNext(),
+          onPrevious: () => Provider.of<PlayerProvider>(context, listen: false)
+              .skipPrevious(),
           child: Stack(
             children: [
               Positioned.fill(
@@ -1037,7 +1038,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: _onCoverTap,
-                        onVerticalDragEnd: _onCoverSwipe,
                             child: AlbumArtView(
                               image: _currentImageProvider ?? widget.image,
                               tag: currentSong?.id ?? widget.heroTag,
@@ -1090,19 +1090,21 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: _showVolumePopup
-                              ? const VolumeQuickPopup()
+                              ? KeyedSubtree(
+                              key: _seekBarKey,
+                              child: const VolumeQuickPopup())
                               : StreamBuilder<Duration>(
                                   stream: provider.positionStream,
                                   initialData: provider.position,
                                   builder: (context, snapshot) {
-                                    return PlaybackProgressSlider(
+                                    return KeyedSubtree(key: _seekBarKey, child: PlaybackProgressSlider(
                                       position: snapshot.data ?? Duration.zero,
                                       duration: provider.duration,
                                       accentColor: Colors.white,
                                       onChanged: (val) {
                                         provider.seek(val);
                                       },
-                                    );
+                                    ));
                                   },
                                 ),
                         ),
@@ -1248,7 +1250,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: _onCoverTap,
-                        onVerticalDragEnd: _onCoverSwipe,
                         child: AlbumArtView(
                           image: _currentImageProvider ?? widget.image,
                           tag: currentSong?.id ?? widget.heroTag,
@@ -1290,12 +1291,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 17.0),
                 child: _showVolumePopup
-                    ? const VolumeQuickPopup()
+                    ? KeyedSubtree(
+                              key: _seekBarKey,
+                              child: const VolumeQuickPopup())
                     : StreamBuilder<Duration>(
                         stream: provider.positionStream,
                         initialData: provider.position,
                         builder: (context, snapshot) {
-                          return PlaybackProgressSlider(
+                          return KeyedSubtree(key: _seekBarKey, child: PlaybackProgressSlider(
                             position: snapshot.data ?? Duration.zero,
                             duration: provider.duration,
                             accentColor: Colors.white,
@@ -1306,7 +1309,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             onChanged: (val) {
                               provider.seek(val);
                             },
-                          );
+                          ));
                         },
                       ),
               ),
@@ -1409,6 +1412,163 @@ class _AbRepeatBar extends StatelessWidget {
             icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// v179: Ziehen nach unten = vorheriger, nach oben = nächster Titel. Der
+/// Inhalt folgt dem Finger; im frei werdenden Streifen steht mittig
+/// "Vorheriger Titel" bzw. "Nächster Titel".
+class _SwipeSkipArea extends StatefulWidget {
+  final bool enabled;
+  final GlobalKey excludeKey;
+  final VoidCallback onNext;
+  final VoidCallback onPrevious;
+  final Widget child;
+
+  const _SwipeSkipArea({
+    required this.enabled,
+    required this.excludeKey,
+    required this.onNext,
+    required this.onPrevious,
+    required this.child,
+  });
+
+  @override
+  State<_SwipeSkipArea> createState() => _SwipeSkipAreaState();
+}
+
+class _SwipeSkipAreaState extends State<_SwipeSkipArea>
+    with SingleTickerProviderStateMixin {
+  static const double _threshold = 70; // v180: bezogen auf 1:2-Weg
+
+  late final AnimationController _back = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  )..addListener(() {
+      setState(() {
+        _offset = _backFrom * (1 - Curves.easeOut.transform(_back.value));
+      });
+    });
+
+  double _offset = 0;
+  double _backFrom = 0;
+  bool _tracking = false;
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  bool _startsOnExcluded(Offset global) {
+    final box =
+        widget.excludeKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return false;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    return rect.inflate(6).contains(global);
+  }
+
+  void _onStart(DragStartDetails d) {
+    if (_startsOnExcluded(d.globalPosition)) {
+      _tracking = false;
+      return;
+    }
+    _back.stop();
+    _tracking = true;
+  }
+
+  void _onUpdate(DragUpdateDetails d) {
+    if (!_tracking) return;
+    final max = MediaQuery.sizeOf(context).height * 0.4;
+    // v180: "schwer" – der Bildschirm bewegt sich nur halb so weit wie
+    // der Finger (1:2).
+    setState(() => _offset = (_offset + d.delta.dy * 0.5).clamp(-max, max));
+  }
+
+  void _onEnd(DragEndDetails d) {
+    if (!_tracking) return;
+    _tracking = false;
+    final v = d.primaryVelocity ?? 0;
+    if (_offset >= _threshold || (v > 900 && _offset > 24)) {
+      widget.onPrevious();
+    } else if (_offset <= -_threshold || (v < -900 && _offset < -24)) {
+      widget.onNext();
+    }
+    _springBack();
+  }
+
+  void _springBack() {
+    _tracking = false;
+    if (_offset == 0) return;
+    _backFrom = _offset;
+    _back.forward(from: 0);
+  }
+
+  Widget _label(String text) {
+    final t = (_offset.abs() / _threshold).clamp(0.0, 1.0);
+    return Center(
+      child: Opacity(
+        opacity: t,
+        child: Text(
+          text,
+          maxLines: 1,
+          style: const TextStyle(
+            fontFamily: 'MiSans',
+            fontFamilyFallback: ['MiSans VF', 'mipro', 'miui', 'sans-serif'],
+            fontSize: 15,
+            fontWeight: FontWeight.w400,
+            letterSpacing: 0,
+            color: Colors.white70,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = widget.enabled;
+    return GestureDetector(
+      onVerticalDragStart: on ? _onStart : null,
+      onVerticalDragUpdate: on ? _onUpdate : null,
+      onVerticalDragEnd: on ? _onEnd : null,
+      onVerticalDragCancel: on ? _springBack : null,
+      child: SizedBox.expand(
+        // v180: frei werdende Fläche im normalen Hintergrundgrau.
+        child: ColoredBox(
+          color: AppTheme.darkBackground,
+          child: Stack(
+          children: [
+            if (_offset > 0)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: _offset,
+                child: _label('Vorheriger Titel'),
+              ),
+            if (_offset < 0)
+              Positioned(
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: -_offset,
+                child: _label('Nächster Titel'),
+              ),
+            Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(0, _offset),
+                // v180: nur zeigen, was vorher im Bildschirm war (der
+                // unscharfe Hintergrund ragt sonst über den Rand hinaus).
+                child: ClipRect(child: widget.child),
+              ),
+            ),
+          ],
+          ),
+        ),
       ),
     );
   }

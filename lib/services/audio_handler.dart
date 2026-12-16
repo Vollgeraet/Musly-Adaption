@@ -59,6 +59,13 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
 
   StreamSubscription<PlaybackEvent>? _localStateSub;
 
+  /// v178: Benachrichtigung wurde weggewischt. Bis zur nächsten Wiedergabe
+  /// werden keine Status-/Titel-Updates mehr gesendet, sonst postet
+  /// audio_service die Benachrichtigung sofort wieder.
+  bool _notificationDismissed = false;
+  MediaItem? _pendingMediaItem;
+  StreamSubscription<bool>? _playingSub;
+
   MuslyAudioHandler() {
     // listen()+add() rather than pipe(): pipe() is addStream() on the rxdart
     // Subject, which makes every other playbackState.add() in this class throw
@@ -68,8 +75,14 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     // stayed pinned to the idle local player and pause did nothing. The gate
     // stops that idle player from overwriting remote state.
     _localStateSub = _player.playbackEventStream.listen((event) {
-      if (_remotePlayback) return;
+      if (_remotePlayback || _notificationDismissed) return;
       playbackState.add(_buildPlaybackState(event));
+    });
+
+    // v178: Sobald wieder abgespielt wird (egal von wo aus), kommt die
+    // Benachrichtigung zurück.
+    _playingSub = _player.playingStream.listen((playing) {
+      if (playing && _notificationDismissed) _restoreAfterDismiss();
     });
 
     if (!kIsWeb && Platform.isAndroid) {
@@ -86,11 +99,91 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     _localStateSub = null;
   }
 
+  /// v178: Weggewischte Benachrichtigung – pausieren, Sitzung auf "idle"
+  /// setzen (audio_service entfernt dann Benachrichtigung und Dienst) und
+  /// bis zur nächsten Wiedergabe nichts mehr senden. Die Warteschlange und
+  /// die Position bleiben erhalten.
   @override
-  Future<void> play() => onPlay?.call() ?? _player.play();
+  Future<void> onNotificationDeleted() async {
+    if (_remotePlayback) return;
+    _notificationDismissed = true;
+    if (_player.playing) {
+      await (onPause?.call() ?? _player.pause());
+    }
+    playbackState.add(
+      playbackState.value.copyWith(
+        processingState: AudioProcessingState.idle,
+        playing: false,
+      ),
+    );
+  }
+
+  void _restoreAfterDismiss() {
+    _notificationDismissed = false;
+    final item = _pendingMediaItem;
+    _pendingMediaItem = null;
+    if (item != null) mediaItem.add(item);
+    if (!_remotePlayback) {
+      playbackState.add(_buildPlaybackState(_player.playbackEvent));
+    }
+  }
+
+  // ── v181: Mehrfachdruck an Kopfhörern ──────────────────────────────────
+  // Viele Kopfhörer schicken bei 2×/3× Drücken einfach zwei bzw. drei
+  // Play/Pause-Befehle hintereinander und überlassen das Erkennen dem Handy.
+  // Bisher wurde jeder davon ausgeführt (Pause → sofort wieder Play), daher
+  // nur ein kurzes Stocken. Jetzt: der erste Druck wirkt sofort, weitere
+  // Drücke innerhalb des Zeitfensters werden gezählt:
+  //   1× = Play/Pause, 2× = nächster Titel, 3× = vorheriger Titel/Anfang.
+  static const Duration _multiPressWindow = Duration(milliseconds: 500);
+  int _pressCount = 0;
+  Timer? _pressTimer;
+  bool _wasPlayingBeforePress = false;
+
+  Future<void> _doPlay() {
+    if (_notificationDismissed) _restoreAfterDismiss();
+    return onPlay?.call() ?? _player.play();
+  }
+
+  Future<void> _doPause() => onPause?.call() ?? _player.pause();
+
+  Future<void> _doToggle() =>
+      onTogglePlayPause?.call() ??
+      (_player.playing ? _player.pause() : _player.play());
+
+  Future<void> _onMediaPress(Future<void> Function() firstAction) async {
+    _pressCount++;
+    _pressTimer?.cancel();
+    _pressTimer = Timer(_multiPressWindow, _finishMultiPress);
+    if (_pressCount == 1) {
+      _wasPlayingBeforePress = _player.playing;
+      await firstAction();
+    }
+    // Weitere Drücke im Zeitfenster werden nur gezählt.
+  }
+
+  Future<void> _finishMultiPress() async {
+    final count = _pressCount;
+    _pressCount = 0;
+    _pressTimer = null;
+    if (count < 2) return;
+    if (count == 2) {
+      await skipToNext();
+    } else {
+      await skipToPrevious();
+    }
+    // Lief vorher Musik, nach dem Springen weiterspielen (der erste Druck
+    // hatte ja kurz pausiert).
+    if (_wasPlayingBeforePress && !_player.playing) {
+      await _doPlay();
+    }
+  }
 
   @override
-  Future<void> pause() => onPause?.call() ?? _player.pause();
+  Future<void> play() => _onMediaPress(_doPlay);
+
+  @override
+  Future<void> pause() => _onMediaPress(_doPause);
 
   @override
   Future<void> stop() async {
@@ -122,8 +215,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
       case MediaButton.previous:
         await skipToPrevious();
       case MediaButton.media:
-        await (onTogglePlayPause?.call() ??
-            (_player.playing ? _player.pause() : _player.play()));
+        await _onMediaPress(_doToggle); // v181
     }
   }
 
@@ -230,6 +322,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _pushLoadingState() {
+    if (_notificationDismissed) _restoreAfterDismiss();
     playbackState.add(
       playbackState.value.copyWith(
         processingState: AudioProcessingState.loading,
@@ -432,19 +525,25 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     Duration? duration,
   }) {
     final artUri = _tryParseUri(artworkUrl);
-    mediaItem.add(
-      MediaItem(
-        id: id,
-        title: title,
-        artist: artist,
-        album: album,
-        artUri: artUri,
-        duration: duration,
-      ),
+    final item = MediaItem(
+      id: id,
+      title: title,
+      artist: artist,
+      album: album,
+      artUri: artUri,
+      duration: duration,
     );
+    // v178: Nach dem Wegwischen erst bei der nächsten Wiedergabe senden.
+    if (_notificationDismissed) {
+      _pendingMediaItem = item;
+      return;
+    }
+    mediaItem.add(item);
   }
 
   void clearNowPlaying() {
+    _pendingMediaItem = null;
+    if (_notificationDismissed) return; // v178
     mediaItem.add(const MediaItem(id: '', title: ''));
   }
 
@@ -452,6 +551,8 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     required bool playing,
     required Duration position,
   }) {
+    if (_notificationDismissed && !playing) return; // v178
+    if (_notificationDismissed) _restoreAfterDismiss();
     playbackState.add(
       playbackState.value.copyWith(
         controls: [
@@ -527,6 +628,8 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
       // Before _player.dispose(): AudioPlayer.dispose() does not cancel our
       // own subscription to its event stream.
       await cancelLocalStateMirror();
+      await _playingSub?.cancel();
+      _playingSub = null;
       for (final sub in _childrenSubjects.values) {
         await sub.close();
       }

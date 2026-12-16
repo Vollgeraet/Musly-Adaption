@@ -39,8 +39,24 @@ class NavigationHelper {
     return Platform.isWindows || Platform.isLinux || Platform.isMacOS;
   }
 
-  static GlobalKey<NavigatorState> get navigatorKey =>
-      isDesktop ? desktopNavigatorKey : mobileNavigatorKey;
+  /// v178: Eigener Navigator für den Bibliotheks-Tab (Mobil). Dort
+  /// geöffnete Wiedergabelisten bleiben im Tab liegen, auch wenn man in den
+  /// Player wechselt, und sind beim Zurückwischen wieder da.
+  static final GlobalKey<NavigatorState> libraryNavigatorKey =
+      GlobalKey<NavigatorState>();
+  static const int libraryTabIndex = 2;
+
+  /// Aktueller Tab der Navigationsleiste (Mobil), gesetzt vom MainScreen.
+  static int mobileTab = 0;
+
+  static GlobalKey<NavigatorState> get navigatorKey {
+    if (isDesktop) return desktopNavigatorKey;
+    if (mobileTab == libraryTabIndex &&
+        libraryNavigatorKey.currentState != null) {
+      return libraryNavigatorKey;
+    }
+    return mobileNavigatorKey;
+  }
 
   static Widget? _currentTopWidget;
   static int _lastPushTimestamp = 0;
@@ -142,7 +158,10 @@ class NavigationHelper {
     // und verdeckt ihn komplett. Ohne diesen popUntil ändert sich zwar
     // intern der Tab-Index, sichtbar wird das aber erst, wenn man
     // manuell zurücknavigiert - das war der gemeldete Bug.
-    final nav = navigatorKey.currentState;
+    // v178: nur den gemeinsamen Navigator leeren – der Bibliotheks-Tab
+    // behält seine offene Wiedergabeliste.
+    final nav =
+        (isDesktop ? desktopNavigatorKey : mobileNavigatorKey).currentState;
     if (nav != null) {
       nav.popUntil((route) => route.isFirst);
     }

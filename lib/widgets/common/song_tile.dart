@@ -70,8 +70,8 @@ class SongTile extends StatelessWidget {
           dense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          // v175: 5 px zwischen Cover und Text.
-          horizontalTitleGap: showArtwork ? 5 : null,
+          // v178: 10 px zwischen Cover und Text.
+          horizontalTitleGap: showArtwork ? 10 : null,
           leading: isSel
               ? _buildSelectedLeading()
               : _buildLeading(context, isPlaying),

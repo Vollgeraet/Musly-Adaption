@@ -85,10 +85,39 @@ class _MainScreenState extends State<MainScreen> {
       setState(() => _currentIndex = index);
     }
     _tabNotifier.value = index;
+    _syncTabState(index);
     PlayerUiSettingsService().saveLastTab(index);
     // v146: für "Display nicht abschalten"
     PlayerUiSettingsService().nowPlayingVisible.value = index == 1;
   }
+  /// v178: Tab an Navigation und Mehrfachauswahl melden.
+  void _syncTabState(int index) {
+    if (_isDesktop) return;
+    NavigationHelper.mobileTab = index;
+    SongSelectionController.instance.hostSuspended =
+        index != NavigationHelper.libraryTabIndex;
+  }
+
+  /// v178: Bibliothek mit eigenem Navigator (Wiedergabelisten bleiben offen).
+  late final List<Widget> _mobileTabs = [
+    const AllSongsTab(),
+    const NowPlayingTab(),
+    Navigator(
+      key: NavigationHelper.libraryNavigatorKey,
+      onGenerateRoute: (_) =>
+          MaterialPageRoute(builder: (_) => const LibraryScreen()),
+    ),
+  ];
+
+  /// Erneutes Antippen des Bibliotheks-Tabs: zurück zur Übersicht.
+  void _popLibraryIfReselected(int index) {
+    if (index == NavigationHelper.libraryTabIndex &&
+        _currentIndex == NavigationHelper.libraryTabIndex) {
+      NavigationHelper.libraryNavigatorKey.currentState
+          ?.popUntil((route) => route.isFirst);
+    }
+  }
+
   int _searchTapCount = 0;
   DateTime _lastSearchTap = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -113,6 +142,7 @@ class _MainScreenState extends State<MainScreen> {
     super.initState();
 
     NavigationHelper.registerTabChangeCallback(_goToTab);
+    _syncTabState(_currentIndex);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
@@ -608,7 +638,7 @@ class _MainScreenState extends State<MainScreen> {
                           index: _tabNotifier,
                           onIndexChanged: _goToTab,
                           // v104: Suche ist kein Tab mehr (Vollbild).
-                          children: _screens.sublist(0, 3),
+                          children: _mobileTabs,
                         ),
                       );
                     },
@@ -664,6 +694,15 @@ class _MainScreenState extends State<MainScreen> {
     final navigatorState = NavigationHelper.mobileNavigatorKey.currentState;
     if (navigatorState != null && navigatorState.canPop()) {
       navigatorState.pop();
+      return;
+    }
+
+    // v178: offene Wiedergabeliste im Bibliotheks-Tab schließen.
+    final libraryNav = NavigationHelper.libraryNavigatorKey.currentState;
+    if (_currentIndex == NavigationHelper.libraryTabIndex &&
+        libraryNav != null &&
+        libraryNav.canPop()) {
+      libraryNav.pop();
       return;
     }
 
@@ -760,6 +799,7 @@ class _MainScreenState extends State<MainScreen> {
                     _searchTapCount = 0;
                   }
 
+                  _popLibraryIfReselected(idx);
                   _goToTab(idx);
                 },
                 child: Column(
@@ -919,6 +959,7 @@ class _MainScreenState extends State<MainScreen> {
       _searchTapCount = 0;
     }
 
+    _popLibraryIfReselected(index);
     _goToTab(index);
   }
 

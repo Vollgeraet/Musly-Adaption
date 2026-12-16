@@ -2093,10 +2093,25 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           }
         }
 
-        _queue = List.from(playlist);
-        _currentIndex =
+        // v178: Bei eingeschalteter Zufallswiedergabe die Liste gleich
+        // gemischt in die Warteschlange legen (angetippter Song zuerst).
+        // Vorher lag sie in Listenreihenfolge darin: Überspringen wählte
+        // zwar zufällig, aber am Songende spielte der Player einfach den
+        // nächsten Titel der Liste.
+        final tapped =
             startIndex ?? playlist.indexWhere((s) => s.id == song.id);
-        if (_currentIndex == -1) _currentIndex = 0;
+        if (!isSameQueue && _shuffleEnabled && playlist.length > 1) {
+          final rest = <Song>[
+            for (var i = 0; i < playlist.length; i++)
+              if (i != tapped) playlist[i],
+          ]..shuffle();
+          _queue = [song, ...rest];
+          _currentIndex = 0;
+        } else {
+          _queue = List.from(playlist);
+          _currentIndex = tapped;
+          if (_currentIndex == -1) _currentIndex = 0;
+        }
         _shuffleHistory.clear();
       } else if (_queue.isEmpty || !_queue.any((s) => s.id == song.id)) {
         _queue = [song];
