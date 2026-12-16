@@ -23,7 +23,9 @@ const _miSansFallback = ['MiSans VF', 'mipro', 'miui', 'sans-serif'];
 const Color _menuColor = Color(0xFF323232);
 
 TextStyle _font(double size,
-        {FontWeight weight = FontWeight.w400, Color color = Colors.white}) =>
+        {FontWeight weight = FontWeight.w400,
+        Color color = Colors.white,
+        double? height}) =>
     TextStyle(
       fontFamily: 'MiSans',
       fontFamilyFallback: _miSansFallback,
@@ -31,6 +33,7 @@ TextStyle _font(double size,
       fontWeight: weight,
       letterSpacing: 0,
       color: color,
+      height: height,
     );
 
 /// v182: Tab "Warteschlange" (ersetzt "Alle Titel" in der Leiste).
@@ -45,7 +48,9 @@ class QueueTab extends StatefulWidget {
 }
 
 class _QueueTabState extends State<QueueTab> {
-  static const double _rowH = 78;
+  // 1.23.11: nur 2 px zwischen den Songs (Zeile 60 = Cover 56 + Rand
+  // 1 px + je 1 px Abstand oben/unten).
+  static const double _rowH = 60;
 
   final ScrollController _scroll = ScrollController();
   final TextEditingController _search = TextEditingController();
@@ -854,7 +859,7 @@ class _QueueRow extends StatelessWidget {
         ? FormatUtils.formatSeconds(song.duration)
         : '';
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
         color: selected ? kSelectedRowColor : null,
         border: isCurrent ? Border.all(color: red, width: 1) : null,
@@ -879,13 +884,13 @@ class _QueueRow extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 58,
-                height: 58,
+                width: 56,
+                height: 56,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     AlbumArtwork(
-                        coverArt: song.coverArt, size: 58, borderRadius: 0),
+                        coverArt: song.coverArt, size: 56, borderRadius: 0),
                     if (selected)
                       Container(
                         color: Colors.black54,
@@ -904,12 +909,12 @@ class _QueueRow extends StatelessWidget {
                     Text(song.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: _font(17, color: text)),
+                        style: _font(17, color: text, height: 1.2)),
                     Text(song.artist ?? '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: _font(13.5,
-                            weight: FontWeight.w300, color: sub)),
+                            weight: FontWeight.w300, color: sub, height: 1.2)),
                     Row(
                       children: [
                         Expanded(
@@ -917,13 +922,17 @@ class _QueueRow extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: _font(13.5,
-                                  weight: FontWeight.w300, color: sub)),
+                                  weight: FontWeight.w300,
+                                  color: sub,
+                                  height: 1.2)),
                         ),
                         if (dur.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Text(dur,
                               style: _font(13.5,
-                                  weight: FontWeight.w300, color: sub)),
+                                  weight: FontWeight.w300,
+                                  color: sub,
+                                  height: 1.2)),
                         ],
                       ],
                     ),

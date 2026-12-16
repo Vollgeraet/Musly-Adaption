@@ -69,13 +69,8 @@ class SongTile extends StatelessWidget {
         final tile = ListTile(
           tileColor: isSel ? kSelectedRowColor : null,
           dense: true,
-          // 1.23.10: nur 2 px Abstand zwischen den Songzeilen (je 1 px oben
-          // und unten); keine Mindesthöhe und kein Mindest-Innenabstand
-          // mehr, die Zeile ist so hoch wie Cover bzw. Text.
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 1),
-          minVerticalPadding: 0,
-          minTileHeight: 0,
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           // v178: 10 px zwischen Cover und Text.
           horizontalTitleGap: showArtwork ? 10 : null,
           leading: isSel
