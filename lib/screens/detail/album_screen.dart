@@ -10,6 +10,7 @@ import 'package:musly/widgets/widgets.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/utils/screen_helper.dart';
 import 'package:musly/services/offline_service.dart';
+import '../../widgets/common/queue_source_name.dart';
 
 class AlbumScreen extends StatefulWidget {
   final String albumId;
@@ -107,7 +108,8 @@ class _AlbumScreenState extends State<AlbumScreen> {
       playlist.shuffle();
     }
 
-    playerProvider.playSong(playlist.first, playlist: playlist, startIndex: 0);
+    playerProvider.playSong(playlist.first,
+        playlist: playlist, startIndex: 0, queueName: _album?.name);
   }
 
   Future<void> _downloadAlbum() async {
@@ -312,7 +314,9 @@ class _AlbumScreenState extends State<AlbumScreen> {
     final isOffline = Provider.of<AuthProvider>(context, listen: false).state ==
         AuthState.offlineMode;
 
-    return Scaffold(
+    return QueueSourceName(
+      name: _album?.name ?? 'Album',
+      child: Scaffold(
       body: Stack(
         children: [
           CustomScrollView(
@@ -591,7 +595,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

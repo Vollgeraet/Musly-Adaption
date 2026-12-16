@@ -13,6 +13,7 @@ import '../../utils/song_sorting.dart';
 import '../../widgets/common/floating_panel.dart';
 import '../../widgets/common/song_list_header.dart';
 import '../../widgets/widgets.dart';
+import '../../widgets/common/queue_source_name.dart';
 
 enum SongCollectionType {
   allSongs,
@@ -186,6 +187,13 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
     _filteredSongs = result;
   }
 
+  /// v182: Name der Warteschlange, die beim Abspielen entsteht.
+  String _queueName(BuildContext context) =>
+      widget.type == SongCollectionType.allSongs &&
+              (widget.customTitle ?? '').isEmpty
+          ? 'Alle Titel'
+          : _getTitle(context);
+
   String _getTitle(BuildContext context) {
     if (widget.customTitle != null && widget.customTitle!.isNotEmpty) {
       return widget.customTitle!;
@@ -208,7 +216,8 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
     final player = Provider.of<PlayerProvider>(context, listen: false);
     final playlist = List<Song>.from(_filteredSongs);
     if (shuffle) playlist.shuffle();
-    player.playSong(playlist.first, playlist: playlist, startIndex: 0);
+    player.playSong(playlist.first,
+        playlist: playlist, startIndex: 0, queueName: _queueName(context));
   }
 
   /// Spielt EINEN zufälligen Titel aus der aktuellen (gefilterten) Liste,
@@ -219,7 +228,8 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
     final index =
         DateTime.now().millisecondsSinceEpoch % _filteredSongs.length;
     final random = _filteredSongs[index];
-    player.playSong(random, playlist: _filteredSongs, startIndex: index);
+    player.playSong(random,
+        playlist: _filteredSongs, startIndex: index, queueName: _queueName(context));
   }
 
   Duration _calculateTotalDuration() {
@@ -585,7 +595,12 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
 
     // "Alle Titel": zusätzlich eine ein-/ausblendbare Such-Zeile direkt
     // über der Navigationsleiste (siehe Einstellungen-Gear oben).
-    return Scaffold(
+    return QueueSourceName(
+      name: widget.type == SongCollectionType.allSongs &&
+              (widget.customTitle ?? '').isEmpty
+          ? 'Alle Titel'
+          : _getTitle(context),
+      child: Scaffold(
       // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
       // nicht bei jedem Frame neu gelayoutet werden.
       resizeToAvoidBottomInset: false,
@@ -601,7 +616,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildErrorState(ThemeData theme) {

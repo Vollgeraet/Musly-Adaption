@@ -136,6 +136,14 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   // Drücke innerhalb des Zeitfensters werden gezählt:
   //   1× = Play/Pause, 2× = nächster Titel, 3× = vorheriger Titel/Anfang.
   static const Duration _multiPressWindow = Duration(milliseconds: 500);
+
+  // v182: Ein einziger Tastendruck kommt bei manchen Geräten doppelt an
+  // (z. B. als Medientaste UND als Pause-Befehl der Mediensitzung). Das
+  // wurde als Doppeldruck gezählt (1× = nächster Titel). Ereignisse, die
+  // kürzer als das hier nacheinander kommen, gelten als derselbe Druck –
+  // kein Mensch drückt so schnell.
+  static const Duration _sameEventGap = Duration(milliseconds: 150);
+  DateTime _lastPressAt = DateTime.fromMillisecondsSinceEpoch(0);
   int _pressCount = 0;
   Timer? _pressTimer;
   bool _wasPlayingBeforePress = false;
@@ -152,6 +160,10 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
       (_player.playing ? _player.pause() : _player.play());
 
   Future<void> _onMediaPress(Future<void> Function() firstAction) async {
+    final now = DateTime.now();
+    final gap = now.difference(_lastPressAt);
+    _lastPressAt = now;
+    if (_pressCount > 0 && gap < _sameEventGap) return;
     _pressCount++;
     _pressTimer?.cancel();
     _pressTimer = Timer(_multiPressWindow, _finishMultiPress);

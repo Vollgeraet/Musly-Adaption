@@ -7,6 +7,7 @@ import 'package:musly/providers/providers.dart';
 import 'package:musly/widgets/widgets.dart';
 import 'album_screen.dart';
 import 'package:musly/services/offline_service.dart';
+import '../../widgets/common/queue_source_name.dart';
 
 class ArtistScreen extends StatefulWidget {
   final String artistId;
@@ -232,7 +233,8 @@ class _ArtistScreenState extends State<ArtistScreen> {
       songs.shuffle();
     }
 
-    playerProvider.playSong(songs.first, playlist: songs, startIndex: 0);
+    playerProvider.playSong(songs.first,
+        playlist: songs, startIndex: 0, queueName: _artist?.name);
   }
 
   @override
@@ -255,7 +257,9 @@ class _ArtistScreenState extends State<ArtistScreen> {
       );
     }
 
-    return Scaffold(
+    return QueueSourceName(
+      name: _artist?.name ?? 'Interpret',
+      child: Scaffold(
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
@@ -514,7 +518,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

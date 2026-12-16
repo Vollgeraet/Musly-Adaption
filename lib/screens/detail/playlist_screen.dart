@@ -23,6 +23,7 @@ import 'package:musly/widgets/modals/playlist_picker_dialog.dart';
 import 'package:musly/widgets/common/song_selection.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/utils/screen_helper.dart';
+import '../../widgets/common/queue_source_name.dart';
 
 class PlaylistScreen extends StatefulWidget {
   final String playlistId;
@@ -129,7 +130,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       songs.shuffle();
     }
 
-    playerProvider.playSong(songs.first, playlist: songs.cast(), startIndex: 0);
+    playerProvider.playSong(songs.first,
+        playlist: songs.cast(), startIndex: 0, queueName: _playlist?.name ?? widget.playlistName);
   }
 
   void _playRandomSong(List<Song> songs) {
@@ -137,7 +139,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
     final index = DateTime.now().millisecondsSinceEpoch % songs.length;
     final song = songs[index];
-    playerProvider.playSong(song, playlist: songs, startIndex: index);
+    playerProvider.playSong(song,
+        playlist: songs, startIndex: index, queueName: _playlist?.name ?? widget.playlistName);
   }
 
   void _onSearchChanged(String value) {
@@ -445,7 +448,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     final order = groups.keys.toList()..shuffle();
     final result = [for (final k in order) ...groups[k]!];
     Provider.of<PlayerProvider>(context, listen: false)
-        .playSong(result.first, playlist: result, startIndex: 0);
+        .playSong(result.first,
+            playlist: result, startIndex: 0, queueName: _playlist?.name ?? widget.playlistName);
   }
 
   Future<void> _exportM3u(BuildContext context, List<Song> songs) async {
@@ -1108,7 +1112,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       seconds: baseSongs.fold<int>(0, (sum, s) => sum + (s.duration ?? 0)),
     );
 
-    return Scaffold(
+    return QueueSourceName(
+      name: _playlist?.name ?? widget.playlistName ?? 'Wiedergabeliste',
+      child: Scaffold(
 
       // v109: Suche läuft im Popup – die Liste muss bei der Tastatur
 
@@ -1221,7 +1227,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
             ),
         ],
       ),
-    );
+    ));
   }
 }
 

@@ -16,17 +16,24 @@ import 'song_info_modal.dart';
 import 'song_preview_panel.dart';
 
 class SongOptionsModal extends StatefulWidget {
-  static Future<void> show(BuildContext context, Song song) {
+  /// v182: [onRemoveFromQueue] gesetzt = Menü im Warteschlangen-Tab
+  /// (zusätzlich "Von dieser Warteschlange entfernen" und "Hören Sie nach
+  /// diesem Lied auf").
+  static Future<void> show(BuildContext context, Song song,
+      {VoidCallback? onRemoveFromQueue}) {
     HapticFeedback.mediumImpact();
     return showFloatingPanel(
       context,
-      builder: (context) => SongOptionsModal(song: song),
+      builder: (context) =>
+          SongOptionsModal(song: song, onRemoveFromQueue: onRemoveFromQueue),
     );
   }
 
   final Song song;
+  final VoidCallback? onRemoveFromQueue;
 
-  const SongOptionsModal({super.key, required this.song});
+  const SongOptionsModal(
+      {super.key, required this.song, this.onRemoveFromQueue});
 
   @override
   State<SongOptionsModal> createState() => _SongOptionsModalState();
@@ -106,6 +113,15 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                         SongInfoModal.show(context, widget.song);
                       },
                     ),
+                    if (widget.onRemoveFromQueue != null)
+                      _OptionTile(
+                        icon: Icons.remove_circle_outline,
+                        title: 'Von dieser Warteschlange entfernen',
+                        onTap: () {
+                          Navigator.pop(context);
+                          widget.onRemoveFromQueue!();
+                        },
+                      ),
                     Divider(height: 17, indent: 16, endIndent: 16, color: dividerColor),
                     _OptionTile(
                       icon: Icons.playlist_play_rounded,
@@ -140,6 +156,21 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                         SongPreviewPanel.show(context, widget.song);
                       },
                     ),
+                    // v182: nur im Warteschlangen-Tab.
+                    if (widget.onRemoveFromQueue != null)
+                      _OptionTile(
+                        icon: Icons.keyboard_tab_rounded,
+                        title: playerProvider.stopAfterSongId == widget.song.id
+                            ? 'Nicht mehr nach diesem Lied aufhören'
+                            : 'Hören Sie nach diesem Lied auf',
+                        onTap: () {
+                          final on =
+                              playerProvider.stopAfterSongId == widget.song.id;
+                          playerProvider
+                              .setStopAfterSong(on ? null : widget.song.id);
+                          Navigator.pop(context);
+                        },
+                      ),
                     _OptionTile(
                       icon: Icons.edit, // v135: Stift
                       title: 'Tags bearbeiten',

@@ -28,6 +28,7 @@ import 'now_playing_tab.dart';
 import 'library_screen.dart';
 import 'search_screen.dart';
 import 'package:musly/screens/media/fantasy_screen.dart';
+import 'queue_tab.dart';
 
 class PlayPauseIntent extends Intent {
   const PlayPauseIntent();
@@ -94,13 +95,12 @@ class _MainScreenState extends State<MainScreen> {
   void _syncTabState(int index) {
     if (_isDesktop) return;
     NavigationHelper.mobileTab = index;
-    SongSelectionController.instance.hostSuspended =
-        index != NavigationHelper.libraryTabIndex;
+    SongSelectionController.instance.visibleTab = index; // v182
   }
 
   /// v178: Bibliothek mit eigenem Navigator (Wiedergabelisten bleiben offen).
   late final List<Widget> _mobileTabs = [
-    const AllSongsTab(),
+    const QueueTab(), // v182: Warteschlange statt "Alle Titel"
     const NowPlayingTab(),
     Navigator(
       key: NavigationHelper.libraryNavigatorKey,
@@ -723,9 +723,9 @@ class _MainScreenState extends State<MainScreen> {
 
     final items = [
       (
-        icon: CupertinoIcons.music_note_list,
-        activeIcon: CupertinoIcons.music_note_list,
-        label: 'Alle Songs',
+        icon: Icons.queue_music_rounded, // v182
+        activeIcon: Icons.queue_music_rounded,
+        label: 'Warteschlange',
       ),
       (
         icon: CupertinoIcons.play_circle,
@@ -1024,8 +1024,8 @@ class _MainScreenState extends State<MainScreen> {
           children: [
             Row(
               children: [
-                cell(0, CupertinoIcons.music_note_list,
-                    CupertinoIcons.music_note_list),
+                cell(0, Icons.queue_music_rounded, // v182
+                    Icons.queue_music_rounded),
                 cell(1, CupertinoIcons.play_circle,
                     CupertinoIcons.play_circle_fill),
                 // v137: Bibliotheks-Symbol wie im Screenshot.

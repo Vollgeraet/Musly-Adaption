@@ -8,6 +8,7 @@ import 'package:musly/theme/app_theme.dart';
 import 'package:musly/widgets/widgets.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'album_screen.dart';
+import '../../widgets/common/queue_source_name.dart';
 
 class GenreScreen extends StatefulWidget {
   final String genre;
@@ -103,7 +104,9 @@ class _GenreScreenState extends State<GenreScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
 
-    return Scaffold(
+    return QueueSourceName(
+      name: widget.genre,
+      child: Scaffold(
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
           SliverAppBar(
@@ -131,7 +134,7 @@ class _GenreScreenState extends State<GenreScreen>
           children: [_buildSongsTab(l10n), _buildAlbumsTab(l10n)],
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildSongsTab(AppLocalizations l10n) {

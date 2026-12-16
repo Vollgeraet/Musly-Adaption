@@ -11,6 +11,7 @@ import '../../utils/formatters.dart';
 import '../../utils/song_sorting.dart';
 import 'floating_panel.dart';
 import 'song_more_icon.dart';
+import 'queue_source_name.dart';
 
 /// Gemeinsame Kopfzeile für alle Titellisten ("Alle Titel", Wiedergabe-
 /// listen, ...): Titel links + Einstellungen-Zahnrad (schaltet die
@@ -146,6 +147,7 @@ typedef SearchSuggestionsBuilder = List<SearchSuggestion> Function(
 List<SearchSuggestion> songSearchSuggestions(
     BuildContext context, List<Song> songs, String q) {
   final out = <SearchSuggestion>[];
+  final queueName = QueueSourceName.read(context); // v182
   for (var i = 0; i < songs.length; i++) {
     final s = songs[i];
     if (s.title.toLowerCase().contains(q) ||
@@ -156,7 +158,8 @@ List<SearchSuggestion> songSearchSuggestions(
         title: s.title,
         subtitle: s.artist,
         onTap: () => Provider.of<PlayerProvider>(context, listen: false)
-            .playSong(s, playlist: songs, startIndex: index),
+            .playSong(s,
+                playlist: songs, startIndex: index, queueName: queueName),
       ));
       if (out.length >= 100) break;
     }

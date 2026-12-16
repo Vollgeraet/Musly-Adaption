@@ -9,6 +9,7 @@ import 'album_artwork.dart';
 import 'song_more_icon.dart';
 import 'song_selection.dart' show kSelectedRowColor, SongSelectionController;
 import 'animated_equalizer.dart';
+import 'queue_source_name.dart';
 import '../modals/song_options_modal.dart';
 
 import 'swipeable_song_tile.dart';
@@ -256,7 +257,10 @@ class SongTile extends StatelessWidget {
   void _playSong(BuildContext context) {
     HapticFeedback.selectionClick();
     final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
-    playerProvider.playSong(song, playlist: playlist, startIndex: index);
+    playerProvider.playSong(song,
+        playlist: playlist,
+        startIndex: index,
+        queueName: QueueSourceName.read(context)); // v182
   }
 
   void _showOptions(BuildContext context) {
