@@ -48,9 +48,9 @@ class QueueTab extends StatefulWidget {
 }
 
 class _QueueTabState extends State<QueueTab> {
-  // 1.23.11: nur 2 px zwischen den Songs (Zeile 60 = Cover 56 + Rand
-  // 1 px + je 1 px Abstand oben/unten).
-  static const double _rowH = 60;
+  // 1.23.12: 1 px zwischen den Songs; Zeile 69 = Cover 66 + Rand je 1 px
+  // + je 0,5 px Abstand oben/unten.
+  static const double _rowH = 69;
 
   final ScrollController _scroll = ScrollController();
   final TextEditingController _search = TextEditingController();
@@ -859,7 +859,7 @@ class _QueueRow extends StatelessWidget {
         ? FormatUtils.formatSeconds(song.duration)
         : '';
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
       decoration: BoxDecoration(
         color: selected ? kSelectedRowColor : null,
         border: isCurrent ? Border.all(color: red, width: 1) : null,
@@ -884,13 +884,13 @@ class _QueueRow extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 56,
-                height: 56,
+                width: 66,
+                height: 66,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     AlbumArtwork(
-                        coverArt: song.coverArt, size: 56, borderRadius: 0),
+                        coverArt: song.coverArt, size: 66, borderRadius: 0),
                     if (selected)
                       Container(
                         color: Colors.black54,
@@ -909,12 +909,12 @@ class _QueueRow extends StatelessWidget {
                     Text(song.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: _font(17, color: text, height: 1.2)),
+                        style: _font(17, color: text)),
                     Text(song.artist ?? '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: _font(13.5,
-                            weight: FontWeight.w300, color: sub, height: 1.2)),
+                            weight: FontWeight.w300, color: sub)),
                     Row(
                       children: [
                         Expanded(
@@ -923,16 +923,14 @@ class _QueueRow extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: _font(13.5,
                                   weight: FontWeight.w300,
-                                  color: sub,
-                                  height: 1.2)),
+                                  color: sub)),
                         ),
                         if (dur.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Text(dur,
                               style: _font(13.5,
                                   weight: FontWeight.w300,
-                                  color: sub,
-                                  height: 1.2)),
+                                  color: sub)),
                         ],
                       ],
                     ),
