@@ -428,7 +428,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
                           endIndent: 16,
                           color: dividerColor),
                       _MenuTile(
-                        icon: Icons.checklist_rounded,
+                        icon: Icons.select_all, // v183
                         title: 'Wählen Sie mehrere aus',
                         enabled: false,
                       ),

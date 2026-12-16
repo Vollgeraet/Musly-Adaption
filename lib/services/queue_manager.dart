@@ -162,7 +162,36 @@ class QueueManager extends ChangeNotifier {
     try {
       final f = await _songsFile(id);
       if (await f.exists()) await f.delete();
+      final o = await _originFile(id);
+      if (await o.exists()) await o.delete();
     } catch (_) {}
+  }
+
+  // v183: Ursprüngliche Reihenfolge der Liste (nur gespeichert, wenn die
+  // Warteschlange beim Anlegen gemischt wurde).
+  Future<File> _originFile(String id) async {
+    final d = await _queueDir();
+    return File('${d.path}${Platform.pathSeparator}$id.origin.json');
+  }
+
+  Future<void> _saveOrigin(String id, List<String> ids) async {
+    try {
+      final f = await _originFile(id);
+      await f.writeAsString(jsonEncode(ids));
+    } catch (_) {}
+  }
+
+  /// Ursprüngliche Reihenfolge (IDs) oder null = Reihenfolge der
+  /// Warteschlange selbst.
+  Future<List<String>?> originIds(QueueEntry e) async {
+    try {
+      final f = await _originFile(e.id);
+      if (!await f.exists()) return null;
+      return (jsonDecode(await f.readAsString()) as List<dynamic>)
+          .cast<String>();
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Lädt die Titel einer (nicht aktiven) Warteschlange bei Bedarf.
@@ -206,10 +235,11 @@ class QueueManager extends ChangeNotifier {
 
   /// Neue Warteschlange aus einer frisch gestarteten Liste; wird aktiv und
   /// angezeigt. Bei mehr als 20 fällt die älteste (nicht aktive) weg.
-  void createActive(String name) {
+  void createActive(String name, {List<String>? originIds}) {
     final e = QueueEntry(id: _newId(), name: name.trim().isEmpty
         ? 'Warteschlange'
         : name.trim());
+    if (originIds != null && originIds.isNotEmpty) _saveOrigin(e.id, originIds);
     _entries.add(e);
     _activeId = e.id;
     _viewedId = e.id;

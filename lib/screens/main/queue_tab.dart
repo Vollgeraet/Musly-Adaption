@@ -564,7 +564,7 @@ class _QueueTabState extends State<QueueTab> {
         ),
         PopupMenuItem(
           value: 'select',
-          child: _menuRow(Icons.select_all_rounded, 'Wählen Sie mehrere aus'),
+          child: _menuRow(Icons.select_all, 'Wählen Sie mehrere aus'),
         ),
       ],
     );

@@ -190,7 +190,7 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
                           endIndent: 16,
                           color: dividerColor),
                       ListMenuTile(
-                        icon: Icons.checklist_rounded,
+                        icon: Icons.select_all, // v183
                         title: 'Wählen Sie mehrere aus',
                         enabled: false,
                       ),

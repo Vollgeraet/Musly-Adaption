@@ -368,7 +368,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 ),
                 _PlMenuRow(
                   iconColor: _menuIconColor,
-                  iconWidget: _SelectMultipleIcon(color: _menuIconColor),
+                  // v183: Mehrfachauswahl-Symbol wie im Warteschlangen-Menü
+                  iconWidget:
+                      Icon(Icons.select_all, color: _menuIconColor),
                   title: 'Wählen Sie mehrere aus',
                   enabled: hasSongs,
                   onTap: () {
@@ -1399,62 +1401,6 @@ class _PlMenuRow extends StatelessWidget {
   }
 }
 
-/// v136: "Wählen Sie mehrere aus": Quadrat in der Mitte, rundherum je drei
-/// quadratische Punkte pro Seite und ein runder Punkt in jeder Ecke.
-class _SelectMultipleIcon extends StatelessWidget {
-  final Color color;
-  const _SelectMultipleIcon({required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = IconTheme.of(context).color ?? color;
-    return CustomPaint(
-      size: const Size(24, 24),
-      painter: _SelectMultiplePainter(c),
-    );
-  }
-}
-
-class _SelectMultiplePainter extends CustomPainter {
-  final Color color;
-  _SelectMultiplePainter(this.color);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24;
-    final paint = Paint()..color = color;
-    // Runde Eckpunkte.
-    for (final p in const [
-      Offset(4, 4),
-      Offset(20, 4),
-      Offset(4, 20),
-      Offset(20, 20),
-    ]) {
-      canvas.drawCircle(p * s, 1.3 * s, paint);
-    }
-    // Je drei quadratische Punkte pro Seite.
-    const d = 2.4;
-    for (final v in const [8.0, 12.0, 16.0]) {
-      for (final c in [
-        Offset(v, 4),
-        Offset(v, 20),
-        Offset(4, v),
-        Offset(20, v),
-      ]) {
-        canvas.drawRect(
-            Rect.fromCenter(center: c * s, width: d * s, height: d * s),
-            paint);
-      }
-    }
-    // Quadrat in der Mitte.
-    canvas.drawRect(Rect.fromLTRB(8.5 * s, 8.5 * s, 15.5 * s, 15.5 * s), paint);
-  }
-
-  @override
-  bool shouldRepaint(_SelectMultiplePainter old) => old.color != color;
-}
-
-/// v138: Knopf "Bearbeiten" im Listenkopf (Symbol + Text in einer Zeile).
 class _EditPlaylistButton extends StatelessWidget {
   final VoidCallback? onTap;
   const _EditPlaylistButton({required this.onTap});

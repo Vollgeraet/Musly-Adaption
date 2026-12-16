@@ -179,10 +179,12 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     _pressCount = 0;
     _pressTimer = null;
     if (count < 2) return;
+    _lastMultiSkipAt = DateTime.now();
+    _lastMultiSkipNext = count == 2;
     if (count == 2) {
-      await skipToNext();
+      await _doSkipNext();
     } else {
-      await skipToPrevious();
+      await _doSkipPrevious();
     }
     // Lief vorher Musik, nach dem Springen weiterspielen (der erste Druck
     // hatte ja kurz pausiert).
@@ -209,11 +211,40 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     await super.onTaskRemoved();
   }
 
-  @override
-  Future<void> skipToNext() => onSkipNext?.call() ?? Future.value();
+  // v183: Manche Kopfhörer schicken bei 2×/3× Drücken die Play/Pause-
+  // Befehle UND danach selbst noch "Weiter"/"Zurück". Dann wurde doppelt
+  // gesprungen (ein Titel übersprungen). Kommt ein Weiter/Zurück während
+  // der Zählung, gilt nur dieser Befehl; kommt er kurz nachdem die Zählung
+  // schon gesprungen ist, wird er ignoriert.
+  static const Duration _echoWindow = Duration(milliseconds: 1500);
+  DateTime _lastMultiSkipAt = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _lastMultiSkipNext = true;
+
+  Future<void> _doSkipNext() => onSkipNext?.call() ?? Future.value();
+  Future<void> _doSkipPrevious() => onSkipPrevious?.call() ?? Future.value();
+
+  Future<void> _externalSkip(bool next) async {
+    if (_pressTimer != null) {
+      // Zählung läuft noch: abbrechen, nur diesen Befehl ausführen.
+      _pressTimer!.cancel();
+      _pressTimer = null;
+      _pressCount = 0;
+      await (next ? _doSkipNext() : _doSkipPrevious());
+      if (_wasPlayingBeforePress && !_player.playing) await _doPlay();
+      return;
+    }
+    if (_lastMultiSkipNext == next &&
+        DateTime.now().difference(_lastMultiSkipAt) < _echoWindow) {
+      return; // schon durch die Zählung gesprungen
+    }
+    await (next ? _doSkipNext() : _doSkipPrevious());
+  }
 
   @override
-  Future<void> skipToPrevious() => onSkipPrevious?.call() ?? Future.value();
+  Future<void> skipToNext() => _externalSkip(true);
+
+  @override
+  Future<void> skipToPrevious() => _externalSkip(false);
 
   @override
   Future<void> seek(Duration position) =>

@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' show Random;
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -347,6 +346,64 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         songs,
         entry!.index.clamp(0, songs.length - 1),
         Duration(milliseconds: entry.positionMs));
+  }
+
+  /// v183: Wechsel in die benachbarte Warteschlange. Weiter am Ende: in die
+  /// nächste (erster Titel); gibt es keine, wird aus derselben Liste eine
+  /// neue gebaut – gemischt bei Zufallswiedergabe, sonst die ganze Liste in
+  /// ursprünglicher Reihenfolge. Zurück am Anfang: in die vorherige (letzter
+  /// Titel). Liefert false, wenn nichts passiert ist.
+  Future<bool> _hopQueue({required bool next}) async {
+    final active = _queueMgr.active;
+    if (active == null) return false;
+    final entries = _queueMgr.entries;
+    final i = entries.indexWhere((e) => e.id == active.id);
+    final j = next ? i + 1 : i - 1;
+    if (j >= 0 && j < entries.length) {
+      final target = entries[j];
+      final songs = await _queueMgr.ensureLoaded(target);
+      if (songs.isEmpty) return false;
+      await activateQueue(target.id,
+          index: next ? 0 : songs.length - 1, play: true);
+      return true;
+    }
+    if (!next) return false;
+
+    final origin = await _queueMgr.originIds(active);
+    final base = _originOrder(origin);
+    if (base.isEmpty) return false;
+    final list = List<Song>.of(base);
+    if (_shuffleEnabled) list.shuffle();
+    await playSong(
+      list.first,
+      playlist: list,
+      startIndex: 0,
+      queueName: active.name,
+      openPlayer: false,
+      forceQueue: true,
+      forceNewQueue: true,
+      queueOrigin: origin ?? base.map((s) => s.id).toList(),
+    );
+    return true;
+  }
+
+  /// Titel der aktuellen Warteschlange in ursprünglicher Listenreihenfolge.
+  List<Song> _originOrder(List<String>? ids) {
+    if (ids == null) return List<Song>.of(_queue);
+    final byId = <String, Song>{};
+    for (final s in _queue) {
+      byId.putIfAbsent(s.id, () => s);
+    }
+    final out = <Song>[];
+    final used = <String>{};
+    for (final id in ids) {
+      final s = byId[id];
+      if (s != null && used.add(id)) out.add(s);
+    }
+    for (final s in _queue) {
+      if (used.add(s.id)) out.add(s);
+    }
+    return out;
   }
 
   /// Neue Reihenfolge der aktiven Warteschlange (Sortieren). Der laufende
@@ -1998,11 +2055,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         _repeatMode == RepeatMode.all ||
         _shuffleEnabled) {
       _checkAndRefillAutoQueue().catchError((_) {});
-      await skipNext();
+      await skipNext(manual: false);
     } else if (_isRadioQueue || _autoDjService.isEnabled) {
       await _checkAndRefillAutoQueue();
       if (_currentIndex < _queue.length - 1) {
-        await skipNext();
+        await skipNext(manual: false);
       } else {
         await _handleEndOfQueue();
       }
@@ -2195,6 +2252,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     bool registerQueue = true,
     bool openPlayer = true,
     bool forceQueue = false,
+    // v183: auch bei gleicher Liste eine neue Warteschlange anlegen, und
+    // die ursprüngliche Reihenfolge (IDs) dafür.
+    bool forceNewQueue = false,
+    List<String>? queueOrigin,
   }) async {
     // Jedes Antippen eines Songs zum Abspielen schickt auf den
     // Now-Playing-Tab (Position 2 in der Navigationsleiste),
@@ -2251,6 +2312,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
 
         if (isSameQueue &&
+            !forceNewQueue &&
             _concatenatingSource != null &&
             !_isRenderingRemotely) {
           final targetIndex =
@@ -2279,11 +2341,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             startIndex ?? playlist.indexWhere((s) => s.id == song.id);
         // v182: neue Liste = neue Warteschlange; die bisherige wird
         // abgelegt.
-        final startsNewQueue = !isSameQueue && registerQueue;
+        final startsNewQueue = (!isSameQueue || forceNewQueue) && registerQueue;
         if (startsNewQueue && _queue.isNotEmpty) {
           _queueMgr.archiveActive(_queue, _currentIndex, _position);
         }
-        if (startsNewQueue && _shuffleEnabled && playlist.length > 1) {
+        final shuffleNow =
+            startsNewQueue && _shuffleEnabled && playlist.length > 1;
+        if (shuffleNow) {
           final rest = <Song>[
             for (var i = 0; i < playlist.length; i++)
               if (i != tapped) playlist[i],
@@ -2297,7 +2361,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
         _shuffleHistory.clear();
         if (startsNewQueue) {
-          _queueMgr.createActive(queueName ?? 'Warteschlange');
+          _queueMgr.createActive(
+            queueName ?? 'Warteschlange',
+            originIds: queueOrigin ??
+                (shuffleNow ? playlist.map((s) => s.id).toList() : null),
+          );
         }
       } else if (_queue.isEmpty || !_queue.any((s) => s.id == song.id)) {
         if (registerQueue && _queue.isNotEmpty) {
@@ -2891,7 +2959,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     await seek(position);
   }
 
-  Future<void> skipNext() async {
+  Future<void> skipNext({bool manual = true}) async {
     if (_currentSong != null && _recommendationService != null) {
       final played = _position.inSeconds;
       final total = _duration.inSeconds;
@@ -2916,17 +2984,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _checkAndRefillAutoQueue().catchError((_) {});
     }
 
+    // v183: Am Ende der Warteschlange (manuell "Weiter") geht es in die
+    // nächste Warteschlange bzw. wird eine neue aus derselben Liste gebaut.
+    if (manual &&
+        !_isRadioQueue &&
+        !_autoDjService.isEnabled &&
+        _queue.isNotEmpty &&
+        _currentIndex >= _queue.length - 1 &&
+        await _hopQueue(next: true)) {
+      return;
+    }
+
+    // v183: Die Warteschlange ist bei Zufallswiedergabe bereits gemischt
+    // – daher der Reihe nach weiter (vorher zufälliger Sprung, der nicht
+    // zur angezeigten Reihenfolge passte).
     if (_concatenatingSource != null && !_isRenderingRemotely) {
-      if (_shuffleEnabled && _queue.length > 1) {
-        _shuffleHistory.add(_currentSong!.id);
-        if (_shuffleHistory.length > 50) _shuffleHistory.removeAt(0);
-        int next;
-        do {
-          next = Random().nextInt(_queue.length);
-        } while (next == _currentIndex);
-        _userSkipAt = DateTime.now(); // v182
-        await _audioPlayer.seek(Duration.zero, index: next);
-      } else if (_currentIndex < _queue.length - 1) {
+      if (_currentIndex < _queue.length - 1) {
         _userSkipAt = DateTime.now(); // v182
         await _audioPlayer.seek(Duration.zero, index: _currentIndex + 1);
       } else if (_isRadioQueue || _autoDjService.isEnabled) {
@@ -2942,15 +3015,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
-    if (_shuffleEnabled && _queue.length > 1) {
-      _shuffleHistory.add(_currentSong!.id);
-      if (_shuffleHistory.length > 50) _shuffleHistory.removeAt(0);
-      int next;
-      do {
-        next = Random().nextInt(_queue.length);
-      } while (next == _currentIndex);
-      await skipToIndex(next);
-    } else if (_currentIndex < _queue.length - 1) {
+    if (_currentIndex < _queue.length - 1) {
       _checkAndRefillAutoQueue().catchError((_) {});
       await skipToIndex(_currentIndex + 1);
     } else if (_isRadioQueue || _autoDjService.isEnabled) {
@@ -3022,6 +3087,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     if (_position.inSeconds > 3) {
       await seek(Duration.zero);
+      return;
+    }
+
+    // v183: Am Anfang der Warteschlange geht "Zurück" in die vorherige.
+    if (!_isRadioQueue &&
+        _queue.isNotEmpty &&
+        _currentIndex <= 0 &&
+        await _hopQueue(next: false)) {
       return;
     }
 
