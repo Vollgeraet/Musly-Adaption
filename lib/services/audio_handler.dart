@@ -142,7 +142,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   // wurde als Doppeldruck gezählt (1× = nächster Titel). Ereignisse, die
   // kürzer als das hier nacheinander kommen, gelten als derselbe Druck –
   // kein Mensch drückt so schnell.
-  static const Duration _sameEventGap = Duration(milliseconds: 150);
+  static const Duration _sameEventGap = Duration(milliseconds: 200);
   DateTime _lastPressAt = DateTime.fromMillisecondsSinceEpoch(0);
   int _pressCount = 0;
   Timer? _pressTimer;
@@ -223,7 +223,20 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> _doSkipNext() => onSkipNext?.call() ?? Future.value();
   Future<void> _doSkipPrevious() => onSkipPrevious?.call() ?? Future.value();
 
+  // v185: Auch "Weiter"/"Zurück" kommen doppelt an (Medientaste UND
+  // Befehl der Mediensitzung, wenige ms auseinander) – das gab die zwei
+  // Sprünge. Gleiche Richtung kurz hintereinander = derselbe Befehl.
+  DateTime _lastExtSkipAt = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _lastExtSkipNext = true;
+
   Future<void> _externalSkip(bool next) async {
+    final now = DateTime.now();
+    if (_lastExtSkipNext == next &&
+        now.difference(_lastExtSkipAt) < _sameEventGap) {
+      return;
+    }
+    _lastExtSkipAt = now;
+    _lastExtSkipNext = next;
     if (_pressTimer != null) {
       // Zählung läuft noch: abbrechen, nur diesen Befehl ausführen.
       _pressTimer!.cancel();

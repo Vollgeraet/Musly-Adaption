@@ -359,8 +359,10 @@ class _SongSelectionBarState extends State<SongSelectionBar> {
                         iconKey: _optionsIconKey),
                     if (host != null)
                       _action(
-                        const SelectionIcon(
-                            kind: SelectionIconKind.advanced, size: 22),
+                        // v184: gleiches Mehrfachauswahl-Symbol wie in
+                        // allen Menüs.
+                        const Icon(Icons.select_all,
+                            color: Colors.white, size: 26),
                         'Erweiterte Auswahl',
                         () => showAdvancedSelectionMenu(context,
                             anchor: _barRect(),

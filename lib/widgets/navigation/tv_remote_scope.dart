@@ -24,6 +24,11 @@ class TvRemoteScope extends StatelessWidget {
       policy: ReadingOrderTraversalPolicy(),
       child: CallbackShortcuts(
         bindings: {
+          // v184: Medientasten nur im TV-Modus hier abfangen. Auf dem Handy
+          // gehen sie (z. B. vom Kopfhörer) über die Mediensitzung an den
+          // AudioHandler, der Mehrfachdrücke auswertet. Vorher kamen sie bei
+          // offener App ZUSÄTZLICH hier an -> doppelt gesprungen.
+          if (tvService?.isTvMode ?? false) ...{
           const SingleActivator(LogicalKeyboardKey.mediaPlayPause): () =>
               player?.togglePlayPause(),
           const SingleActivator(LogicalKeyboardKey.mediaPlay): () =>
@@ -38,6 +43,7 @@ class TvRemoteScope extends StatelessWidget {
               player?.skipPrevious(),
           const SingleActivator(LogicalKeyboardKey.mediaRewind): () =>
               player?.skipPrevious(),
+          },
           const SingleActivator(LogicalKeyboardKey.space): () {
             final currentFocus = FocusManager.instance.primaryFocus;
             if (currentFocus == null ||
