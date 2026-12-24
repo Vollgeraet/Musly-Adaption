@@ -5,7 +5,6 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/providers/library_provider.dart';
 import 'package:musly/services/subsonic_service.dart';
-import 'package:musly/services/bpm_analyzer_service.dart';
 import 'package:musly/services/cache_settings_service.dart';
 import 'package:musly/services/local_music_service.dart';
 import 'package:musly/services/offline_service.dart';
@@ -24,16 +23,11 @@ class SettingsStorageTab extends StatefulWidget {
 }
 
 class _SettingsStorageTabState extends State<SettingsStorageTab> {
-  final _bpmAnalyzer = BpmAnalyzerService();
   final _cacheSettings = CacheSettingsService();
   final _offlineService = OfflineService();
 
   bool _imageCacheEnabled = true;
   bool _musicCacheEnabled = true;
-  bool _bpmCacheEnabled = true;
-  final bool _isCaching = false;
-  final int _currentProgress = 0;
-  final int _totalSongs = 0;
   int _downloadedCount = 0;
   String _downloadedSize = '0 B';
   String _audioCacheSize = '0 B';
@@ -76,7 +70,6 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
     setState(() {
       _imageCacheEnabled = _cacheSettings.getImageCacheEnabled();
       _musicCacheEnabled = _cacheSettings.getMusicCacheEnabled();
-      _bpmCacheEnabled = _cacheSettings.getBpmCacheEnabled();
       _parallelDownloads = _offlineService.getParallelDownloadsCount();
       _keepScreenOn = _offlineService.getKeepScreenOn();
     });
@@ -134,15 +127,6 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
               value: _musicCacheEnabled,
               onChanged: _toggleMusicCache,
             ),
-            const SettingsDivider(),
-            _buildCacheToggle(
-              icon: CupertinoIcons.speedometer,
-              iconGradient: const [Color(0xFF5856D6), Color(0xFF7B68EE)],
-              title: AppLocalizations.of(context)!.bpmCacheTitle,
-              subtitle: AppLocalizations.of(context)!.bpmCacheSubtitle,
-              value: _bpmCacheEnabled,
-              onChanged: _toggleBpmCache,
-            ),
           ],
         ),
         const SizedBox(height: 24),
@@ -181,16 +165,6 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
         ),
         const SizedBox(height: 24),
         _buildLocalMusicSection(),
-        const SizedBox(height: 24),
-        SettingsSectionCard(
-          title: AppLocalizations.of(context)!.sectionBpmAnalysis,
-          children: [
-            _buildBPMCacheInfo(),
-            if (_isCaching) _buildCachingProgress(),
-            if (!isYoutube) _buildCacheAllButton(),
-            _buildClearCacheButton(),
-          ],
-        ),
         const SizedBox(height: 40),
       ],
     );
@@ -242,12 +216,6 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
   void _toggleMusicCache(bool value) async {
     setState(() => _musicCacheEnabled = value);
     await _cacheSettings.setMusicCacheEnabled(value);
-  }
-
-  void _toggleBpmCache(bool value) async {
-    setState(() => _bpmCacheEnabled = value);
-    await _cacheSettings.setBpmCacheEnabled(value);
-    if (!value) await _bpmAnalyzer.clearCache();
   }
 
   Widget _buildLocalMusicSection() {
@@ -1134,100 +1102,6 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
           );
         }
       },
-    );
-  }
-
-  Widget _buildBPMCacheInfo() {
-    final cachedCount = _bpmAnalyzer.getCachedCount();
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFF5856D6), Color(0xFF7B68EE)],
-        icon: CupertinoIcons.speedometer,
-      ),
-      title: Text(
-        AppLocalizations.of(context)!.cachedBpms,
-        style: const TextStyle(fontSize: 16),
-      ),
-      trailing: Text(
-        '$cachedCount',
-        style: TextStyle(
-          fontSize: 16,
-          color: context.isDark
-              ? AppTheme.darkSecondaryText
-              : AppTheme.lightSecondaryText,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCachingProgress() {
-    final progress = _totalSongs > 0 ? _currentProgress / _totalSongs : 0.0;
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: LinearProgressIndicator(
-        value: progress,
-        backgroundColor:
-            context.isDark ? AppTheme.darkCard : AppTheme.lightDivider,
-        valueColor: AlwaysStoppedAnimation<Color>(
-          Theme.of(context).colorScheme.primary,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCacheAllButton() {
-    return Column(
-      children: [
-        const SettingsDivider(),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          enabled: !_isCaching,
-          title: Text(
-            AppLocalizations.of(context)!.cacheAllBpms,
-            style: TextStyle(
-              fontSize: 16,
-              color: _isCaching ? Colors.grey : null,
-            ),
-          ),
-          trailing: _isCaching
-              ? const CupertinoActivityIndicator()
-              : const Icon(CupertinoIcons.chevron_right, size: 16),
-          onTap: _isCaching ? null : () {},
-        ),
-      ],
-    );
-  }
-
-  Widget _buildClearCacheButton() {
-    return Column(
-      children: [
-        const SettingsDivider(),
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          title: Text(
-            AppLocalizations.of(context)!.clearBpmCache,
-            style: const TextStyle(fontSize: 16, color: Color(0xFFFF3B30)),
-          ),
-          onTap: () async {
-            await _bpmAnalyzer.clearCache();
-            setState(() {});
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(AppLocalizations.of(context)!.bpmCacheCleared),
-                ),
-              );
-            }
-          },
-        ),
-      ],
     );
   }
 }

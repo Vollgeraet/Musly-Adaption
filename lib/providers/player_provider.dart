@@ -543,7 +543,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _onJukeboxEnabledChanged() {
     if (_jukeboxService.enabled) {
-      _startJukeboxPolling();
+      // 1.28.2: Der Dienst meldet sich bei jeder Abfrage. Ohne diese Prüfung
+      // startete jede Meldung sofort die nächste Abfrage: Endlosschleife,
+      // Musly fror ein und blieb auch beim Start schwarz.
+      if (_jukeboxPollTimer == null) _startJukeboxPolling();
     } else {
       _stopJukeboxPolling();
     }

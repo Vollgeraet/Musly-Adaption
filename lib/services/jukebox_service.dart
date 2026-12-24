@@ -50,10 +50,11 @@ class JukeboxService extends ChangeNotifier {
   String? get error => _error;
   bool get serverUnsupported => _serverUnsupported;
 
+  /// 1.28.2: Der Schalter ist aus den Einstellungen entfernt. Ein noch
+  /// gespeichertes "an" ließe sich also nicht mehr ausschalten.
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
-    _enabled = prefs.getBool(_enabledKey) ?? false;
-    notifyListeners();
+    await prefs.remove(_enabledKey);
   }
 
   Future<void> setEnabled(bool value) async {
