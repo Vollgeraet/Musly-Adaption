@@ -10,7 +10,6 @@ import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/screens/detail/album_screen.dart';
 import 'package:musly/screens/media/all_songs_screen.dart'; //NEU
 import 'package:musly/screens/detail/playlist_screen.dart';
-import 'package:musly/screens/media/favorites_screen.dart';
 import 'package:musly/screens/media/album_collection_screen.dart';
 import 'library_search_delegate.dart';
 import 'package:musly/screens/detail/artist_screen.dart';
@@ -47,7 +46,6 @@ enum _SortOption {
 enum _LibraryItemType {
   allSongs,        // NEU
   recentlyAdded,   // NEU
-  likedSongs,
   downloadedSongs,
   sectionHeader,   // NEU: Trenntext "Ihre Wiedergabelisten"
   radioStations,
@@ -351,15 +349,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       );
     }
 //ENDE NEU
-    if (_selectedFilter == null || _selectedFilter == 'Playlists') {
-      items.add(
-        _LibraryItem(
-          type: _LibraryItemType.likedSongs,
-          title: l10n?.likedSongs ?? 'Liked Songs',
-          subtitle: 'Playlist • Favorites',
-          onTap: () => NavigationHelper.pushInstant(context, const FavoritesScreen()),
-        ),
-      );
+    // 1.38.1: Radiosender an der Stelle der Lieblingssongs.
+    if ((_selectedFilter == null || _selectedFilter == 'Playlists') &&
+        !isYoutube) {
+      items.add(_radioItem(context, l10n));
     }
 
     if (_selectedFilter == null || _selectedFilter == 'Playlists') {
@@ -421,18 +414,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
       }
     }
 
-    if (_selectedFilter == null && !isYoutube) {
-      items.add(
-        _LibraryItem(
-          type: _LibraryItemType.radioStations,
-          title: l10n?.radioStations ?? 'Radio Stations',
-          subtitle: l10n?.radios ?? 'Radio',
-          onTap: () => _navigate(context, const RadioScreen()),
-        ),
-      );
-      // v118: "Liked Albums" entfernt.
-    }
-
     if (_selectedFilter == 'Downloaded') {
       final downloadedIds = offlineService.getDownloadedSongIds();
       final downloadedSongs = libraryProvider.cachedAllSongs
@@ -478,20 +459,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return items;
   }
 
+  _LibraryItem _radioItem(BuildContext context, AppLocalizations? l10n) =>
+      _LibraryItem(
+        type: _LibraryItemType.radioStations,
+        title: l10n?.radioStations ?? 'Radio Stations',
+        subtitle: 'Internetradio',
+        onTap: () =>
+            NavigationHelper.pushInstant(context, const RadioScreen()),
+      );
+
   /// v104: Treffer der Wiedergabelisten-Suche (nur Wiedergabelisten).
   List<_LibraryItem> _playlistSearchItems(BuildContext context,
       LibraryProvider libraryProvider, AppLocalizations? l10n) {
     final q = _playlistQuery;
     final items = <_LibraryItem>[];
-    final liked = l10n?.likedSongs ?? 'Liked Songs';
-    if (liked.toLowerCase().contains(q)) {
-      items.add(_LibraryItem(
-        type: _LibraryItemType.likedSongs,
-        title: liked,
-        subtitle: 'Playlist • Favorites',
-        onTap: () =>
-            NavigationHelper.pushInstant(context, const FavoritesScreen()),
-      ));
+    final radio = _radioItem(context, l10n);
+    if (!Provider.of<SubsonicService>(context, listen: false).isYoutube &&
+        radio.title.toLowerCase().contains(q)) {
+      items.add(radio);
     }
     final playlists = _sortList(
         libraryProvider.playlists
@@ -649,13 +634,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Provider.of<LibraryProvider>(context, listen: false);
               final l10n = AppLocalizations.of(context);
               final hits = <SearchSuggestion>[];
-              final liked = l10n?.likedSongs ?? 'Liked Songs';
-              if (liked.toLowerCase().contains(q)) {
-                hits.add(SearchSuggestion(
-                  title: liked,
-                  onTap: () => NavigationHelper.pushInstant(
-                      context, const FavoritesScreen()),
-                ));
+              final radio = _radioItem(context, l10n);
+              if (!Provider.of<SubsonicService>(context, listen: false)
+                      .isYoutube &&
+                  radio.title.toLowerCase().contains(q)) {
+                hits.add(
+                    SearchSuggestion(title: radio.title, onTap: radio.onTap));
               }
               final pls = _sortList(
                   lib.playlists
@@ -875,15 +859,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           onTap: item.onTap,
         );
   //NEU ENDE
-      case _LibraryItemType.likedSongs:
-        return _buildPinnedItemTile(
-          title: item.title,
-          subtitle: item.subtitle,
-          gradientColors: const [Color(0xFF450AF5), Color(0xFF8E8EE5)],
-          icon: CupertinoIcons.heart_fill,
-          onTap: item.onTap,
-        );
-
       case _LibraryItemType.downloadedSongs:
         return _buildPinnedItemTile(
           title: item.title,
@@ -908,39 +883,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
         );
 
       case _LibraryItemType.radioStations:
-        // v118: Symbolgröße/Abstand wie die übrigen Einträge.
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          visualDensity: const VisualDensity(vertical: -4),
-          horizontalTitleGap: 18.2,
-          minLeadingWidth: 0,
-          leading: Padding(
-            padding: const EdgeInsets.only(left: 0.2),
-            child: Container(
-              width: 31.6,
-              height: 31.6,
-              decoration: BoxDecoration(
-                color: const Color(0xFF34C759).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.zero,
-              ),
-              child: const Icon(
-                CupertinoIcons.antenna_radiowaves_left_right,
-                color: Color(0xFF34C759),
-                size: 18.2,
-              ),
-            ),
-          ),
-          title: Text(
-            item.title,
-            style: _entryTitleStyle.copyWith(
-              color: isDark ? Colors.white : Colors.black87),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: Text(
-            item.subtitle,
-            style: const TextStyle(fontSize: 13, color: Colors.grey),
-          ),
+        return _buildPinnedItemTile(
+          title: item.title,
+          subtitle: item.subtitle,
+          gradientColors: const [Color(0xFF5856D6), Color(0xFF007AFF)],
+          icon: CupertinoIcons.antenna_radiowaves_left_right,
           onTap: item.onTap,
         );
 
@@ -1150,27 +1097,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           onTap: item.onTap,
         );
   //NEU ENDE
-      case _LibraryItemType.likedSongs:
-        return _buildGridItemCard(
-          title: item.title,
-          subtitle: item.subtitle,
-          customArtwork: Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF450AF5), Color(0xFF8E8EE5)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.all(Radius.circular(6)),
-            ),
-            child: const Center(
-              child: Icon(CupertinoIcons.heart_fill,
-                  color: Colors.white, size: 36),
-            ),
-          ),
-          onTap: item.onTap,
-        );
-
       case _LibraryItemType.downloadedSongs:
         return _buildGridItemCard(
           title: item.title,
