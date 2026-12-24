@@ -2,11 +2,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
+import 'package:musly/models/radio_station.dart';
 import 'package:musly/models/song.dart';
 import 'package:musly/providers/player_provider.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/screens/player/now_playing_screen.dart';
+import 'package:musly/widgets/now_playing/radio_player_view.dart';
 
 /// Wraps [NowPlayingScreen] so it can live as a permanent bottom-nav
 /// tab (position 2 in the nav bar) instead of only being reachable
@@ -17,9 +19,11 @@ class NowPlayingTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<PlayerProvider, Song?>(
-      selector: (_, p) => p.currentSong,
-      builder: (context, currentSong, _) {
+    return Selector<PlayerProvider, (Song?, RadioStation?)>(
+      selector: (_, p) => (p.currentSong, p.currentRadioStation),
+      builder: (context, playing, _) {
+        final (currentSong, station) = playing;
+        if (station != null) return RadioPlayerView(station: station);
         if (currentSong == null) {
           return const _EmptyNowPlaying();
         }

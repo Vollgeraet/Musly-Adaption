@@ -276,6 +276,9 @@ class _RadioStationTile extends StatelessWidget {
       builder: (context, playerProvider, child) {
         final isPlaying = playerProvider.isPlayingRadio &&
             playerProvider.currentRadioStation?.id == station.id;
+        // 1.38.0: "LIVE" nur, solange der Sender wirklich läuft.
+        final isLive = isPlaying &&
+            (playerProvider.isPlaying || playerProvider.radioConnecting);
 
         return ListTile(
           contentPadding: const EdgeInsets.symmetric(
@@ -330,7 +333,7 @@ class _RadioStationTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: isPlaying
+          trailing: isLive
               ? Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,

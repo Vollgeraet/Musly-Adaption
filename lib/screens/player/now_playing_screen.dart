@@ -1219,36 +1219,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
             .clamp(0.0, 1000.0) +
             8.75; // v46: +10 (alles 10 px höher); v48: Play-Reihe 1,25 tiefer
 
-        // Geometrie der unteren Steuerung (an der Zeitangabe ausgerichtet):
-        // links endet das Lautstärke-Symbol am ":" der Startzeit (z. B. 0:00),
-        // rechts der Equalizer am ":" der Gesamtzeit (z. B. 4:25).
+        // Geometrie der unteren Steuerung, siehe playbackControlsPadding.
         const sideMargin = 17.0; // Rand von Leiste und Aktionsreihe
-        const iconInset = 12.0; // Innenabstand der Symbolknöpfe
         const buttonBox = 48.0;
         const skipGlyphInset = 13.875; // (48 - 40,5) / 2 + 40,5 / 4 // sichtbares Symbol im 48-dp-Feld
         const barOverhang = 30.0; // Leiste ragt so weit über Zurück/Weiter
-        final labelStyle = DefaultTextStyle.of(context)
-            .style
-            .merge(const TextStyle(fontSize: 12, fontWeight: FontWeight.w500));
-        double textWidth(String t) {
-          final tp = TextPainter(
-            text: TextSpan(text: t, style: labelStyle),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          return tp.width;
-        }
-
-        // Symbolkanten im 24-dp-Icon: Lautstärke rechts bei 21, Equalizer
-        // rechts bei 22 (jeweils ab Icon-Rand 12 dp im 48-dp-Feld).
-        final controlsLeftPad =
-            // v51: Lautstärke-Symbol 21 statt 24 (mittig im 24er-Feld);
-            // seine rechte Glyphenkante (21/24 des Symbols) schließt mit der
-            // rechten Kante der letzten Null von "0:00" ab.
-            sideMargin +
-                textWidth('0:00') -
-                (iconInset + (24.0 - 21.0) / 2 + 21.0 * 21.0 / 24.0);
-        final controlsRightPad =
-            sideMargin + textWidth('25') - (buttonBox - iconInset - 22.0);
+        final controlsPadding = playbackControlsPadding(context);
+        final controlsLeftPad = controlsPadding.left;
+        final controlsRightPad = controlsPadding.right;
         final controlsGap = (screenWidth -
                 controlsLeftPad -
                 controlsRightPad -
@@ -1353,10 +1331,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
               SizedBox(height: controlsBottomSpacing),
               // Untere Steuerung an der Zeitangabe ausgerichtet (siehe oben).
               Padding(
-                padding: EdgeInsets.only(
-                  left: controlsLeftPad,
-                  right: controlsRightPad,
-                ),
+                padding: controlsPadding,
                 child: PlaybackControls(
                   isPlaying: provider.isPlaying,
                   isVolumePopupActive: _showVolumePopup,

@@ -206,7 +206,7 @@ class _QueueTabState extends State<QueueTab> {
   Widget _buildToolbar(BuildContext context, PlayerProvider player,
       QueueEntry? entry, bool isActive, List<Song> songs, int cur) {
     final total = songs.fold<int>(0, (sum, s) => sum + (s.duration ?? 0));
-    final playing = isActive && player.isPlaying;
+    final playing = isActive && player.isPlaying && !player.isPlayingRadio;
     return SizedBox(
       height: 54,
       child: Row(
@@ -346,7 +346,7 @@ class _QueueTabState extends State<QueueTab> {
   // ── Aktionen ────────────────────────────────────────────────────────────
   void _onPlay(QueueEntry entry, bool isActive) {
     final p = _player;
-    if (isActive) {
+    if (isActive && !p.isPlayingRadio) {
       p.isPlaying ? p.pause() : p.play();
     } else {
       // Spielt die angezeigte Warteschlange ab der zuletzt gespielten

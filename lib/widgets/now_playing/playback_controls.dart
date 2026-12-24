@@ -13,6 +13,36 @@ const double playButtonSize = 77.4; // 86 - 10 %
 const double fastSeekButtonBox = 32;
 const double fastSeekExtraWidth = 2 * (fastSeekButtonBox + 2);
 
+/// Abstand der Tastenreihe zum Rand, an der Zeitangabe ausgerichtet: links
+/// endet das Lautstärke-Symbol an der letzten Null der Startzeit ("0:00"),
+/// rechts der Equalizer am ":" der Gesamtzeit (z. B. "4:25").
+EdgeInsets playbackControlsPadding(BuildContext context) {
+  const sideMargin = 17.0; // Rand von Leiste und Aktionsreihe
+  const iconInset = 12.0; // Innenabstand der Symbolknöpfe
+  const buttonBox = 48.0;
+  final style = DefaultTextStyle.of(context)
+      .style
+      .merge(const TextStyle(fontSize: 12, fontWeight: FontWeight.w500));
+  double widthOf(String text) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  return EdgeInsets.only(
+    // Lautstärke-Symbol: 21 breit, mittig im 24er-Feld, rechte Kante bei
+    // 21/24. Equalizer: rechte Kante bei 22 von 24.
+    left: sideMargin +
+        widthOf('0:00') -
+        (iconInset + (24.0 - 21.0) / 2 + 21.0 * 21.0 / 24.0),
+    right: sideMargin + widthOf('25') - (buttonBox - iconInset - 22.0),
+  );
+}
+
 class PlaybackControls extends StatelessWidget {
   final bool isPlaying;
   final VoidCallback onPlayPause;
@@ -31,6 +61,9 @@ class PlaybackControls extends StatelessWidget {
   /// v146: Spulen (Schnellspul-Tasten, langes Drücken auf Zurück/Weiter).
   final void Function(Duration delta)? onSeekBy;
 
+  /// 1.38.0: false = Zurück/Weiter ausgegraut (Radio).
+  final bool canSkip;
+
   const PlaybackControls({
     super.key,
     required this.isPlaying,
@@ -45,6 +78,7 @@ class PlaybackControls extends StatelessWidget {
     this.accentColor = Colors.white,
     this.showFastSeek = false,
     this.onSeekBy,
+    this.canSkip = true,
   });
 
   @override
@@ -67,6 +101,7 @@ class PlaybackControls extends StatelessWidget {
           size: 48,
           iconSize: 40.5, // 45 - 10 % (Feld bleibt 48)
           onTap: onPrevious,
+          enabled: canSkip,
           // v146: gedrückt halten = zurückspulen
           onHoldTick: onSeekBy == null
               ? null
@@ -104,6 +139,7 @@ class PlaybackControls extends StatelessWidget {
           size: 48,
           iconSize: 40.5, // 45 - 10 % (Feld bleibt 48)
           onTap: onNext,
+          enabled: canSkip,
           // v146: gedrückt halten = vorspulen
           onHoldTick: onSeekBy == null
               ? null
@@ -185,6 +221,7 @@ class _MainControlButton extends StatefulWidget {
   final double? iconSize;
   final VoidCallback onTap;
   final VoidCallback? onHoldTick;
+  final bool enabled;
 
   const _MainControlButton({
     required this.icon,
@@ -192,6 +229,7 @@ class _MainControlButton extends StatefulWidget {
     this.size = 48,
     this.iconSize,
     this.onHoldTick,
+    this.enabled = true,
   });
 
   @override
@@ -216,6 +254,14 @@ class _MainControlButtonState extends State<_MainControlButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled) {
+      return SizedBox.square(
+        dimension: widget.size,
+        child: Icon(widget.icon,
+            size: widget.iconSize ?? widget.size,
+            color: Colors.white.withValues(alpha: 0.2)),
+      );
+    }
     final hold = widget.onHoldTick;
     return GestureDetector(
       onLongPressStart: hold == null

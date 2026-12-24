@@ -964,6 +964,7 @@
   "@noRadioStations": {
     "description": "Empty state headline on the radio screen"
   },
+  "addRadioStationsHint": "Lege Sender im Browser in Navidrome an (links im Menü unter „Radios“), dann erscheinen sie hier.",
   "noRadioStationsHint": "Füge Radiosender in den Navidrome Server-Einstellungen ein, um sie hier zu sehen.",
   "@noRadioStationsHint": {
     "description": "Empty state subtitle on the radio screen"

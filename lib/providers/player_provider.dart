@@ -105,6 +105,19 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   RadioStation? _currentRadioStation;
   bool _isPlayingRadio = false;
+
+  /// 1.38.0: Die Verbindung zum Sender wird gerade aufgebaut.
+  bool _radioConnecting = false;
+  bool get radioConnecting => _isPlayingRadio && _radioConnecting;
+  int _radioAttempt = 0;
+
+  /// Stelle im Titel, an der die Warteschlange beim Start des Radios stand.
+  Duration _radioReturnPosition = Duration.zero;
+
+  /// Stelle im aktuellen Titel der Warteschlange, auch während Radio läuft.
+  Duration get _queuePosition =>
+      _isPlayingRadio ? _radioReturnPosition : _position;
+
   bool _isRadioQueue = false;
   bool _isRefillingQueue = false;
 
@@ -236,7 +249,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _saveQueueStateImmediate();
       // v182: Schnappschuss der aktiven Warteschlange (für den Tab).
       if (_queue.isNotEmpty) {
-        _queueMgr.persistActive(_queue, _currentIndex, _position);
+        _queueMgr.persistActive(_queue, _currentIndex, _queuePosition);
       }
     }
   }
@@ -295,6 +308,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// wird dabei nicht geöffnet.
   Future<void> activateQueue(String id, {int? index, bool play = true}) async {
     if (id == _queueMgr.activeId) {
+      if (_isPlayingRadio) {
+        await _returnFromRadio(index: index, play: play);
+        return;
+      }
       if (index != null) {
         // Wird nur gesprungen, bleibt eine Pause bestehen. Sonst lädt und
         // startet playSong den Titel.
@@ -310,7 +327,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       id,
       currentSongs: _queue.isEmpty ? null : List<Song>.of(_queue),
       currentIndex: _currentIndex,
-      currentPosition: _position,
+      currentPosition: _queuePosition,
     );
     final songs = entry?.songs ?? const <Song>[];
     if (entry == null || songs.isEmpty) {
@@ -338,11 +355,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Lädt eine Warteschlange, ohne abzuspielen (Play lädt dann die Quelle).
   Future<void> _loadQueuePaused(List<Song> songs, int idx, Duration pos) async {
+    _radioAttempt++; // eine laufende Verbindung zum Sender ist hinfällig
     _stopFade();
     try {
       await _audioPlayer.stop();
     } catch (_) {}
     _concatenatingSource = null;
+    _isPlayingRadio = false;
+    _currentRadioStation = null;
+    _radioConnecting = false;
     _queue = List<Song>.of(songs);
     _currentIndex = idx;
     _currentSong = songs[idx];
@@ -480,7 +501,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Neue Reihenfolge der aktiven Warteschlange (Sortieren). Der laufende
   /// Titel bleibt der aktuelle.
   Future<void> setQueueOrder(List<Song> ordered) async {
-    final cur = _currentSong;
+    final cur = _currentSong ??
+        (_isPlayingRadio && _currentIndex >= 0 && _currentIndex < _queue.length
+            ? _queue[_currentIndex]
+            : null);
     final pos = _position;
     final wasPlaying = _isPlaying;
     _queue = List<Song>.of(ordered);
@@ -490,7 +514,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _concatenatingSource = null;
     notifyListeners();
     _saveQueueState();
-    if (cur != null && hadSource && !_isRenderingRemotely) {
+    if (cur != null &&
+        hadSource &&
+        !_isPlayingRadio &&
+        !_isRenderingRemotely) {
       _position = pos;
       await _prepareCurrentSong();
       if (wasPlaying) {
@@ -527,7 +554,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       await _prefs!.setString(_keyQueue, jsonEncode(queueJson));
       await _prefs!.setInt(_keyQueueIndex, _currentIndex);
       await _prefs!.setString(_keyQueueSongId, _currentSong?.id ?? '');
-      await _prefs!.setInt(_keyQueuePosition, _position.inMilliseconds);
+      await _prefs!.setInt(_keyQueuePosition, _queuePosition.inMilliseconds);
       debugPrint(
           'Queue state saved: index $_currentIndex, position $_position');
     } catch (e) {
@@ -1253,6 +1280,16 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _updateAndroidAuto() {
+    final station = _currentRadioStation;
+    if (_isPlayingRadio && station != null) {
+      _audioHandler.updateNowPlaying(
+        id: 'radio_${station.id}',
+        title: station.name,
+        artist: 'Internetradio',
+      );
+      _updateSystemServicesForRadio();
+      return;
+    }
     if (_currentSong == null) return;
 
     final artworkUrl = _resolveArtworkUrl();
@@ -1997,7 +2034,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       (duration) {
         if (_isRenderingRemotely) return;
 
-        _duration = duration ?? Duration.zero;
+        _duration =
+            _isPlayingRadio ? Duration.zero : duration ?? Duration.zero;
         notifyListeners();
         _updateAndroidAuto();
       },
@@ -2052,6 +2090,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _fadeInAndResume() async {
+    if (_isPlayingRadio) return play();
     if (_currentSong == null || !await _prepareOutput()) return;
     await _applyReplayGain(_currentSong);
     _isPlaying = true;
@@ -2301,7 +2340,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           milliseconds: connected == HeadsetConnection.bluetooth ? 1500 : 600),
       () {
         if (_isPlaying ||
-            _currentSong == null ||
+            (_currentSong == null && !_isPlayingRadio) ||
             _isRenderingRemotely ||
             _jukeboxService.enabled ||
             !HeadsetSettings.instance.resumesOn(connected,
@@ -2332,6 +2371,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _onSongComplete() async {
+    if (_isPlayingRadio) return pause(); // Sender hat die Übertragung beendet
     if (_currentSong != null && _currentSong!.isLocal != true) {
       if (_canScrobble(_currentSong!)) {
         _subsonicService
@@ -2600,8 +2640,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
 
+    // 1.38.0: Kommt man vom Radio, gilt die Stelle von vorher.
+    final leftAt = _isPlayingRadio ? _radioReturnPosition : null;
     _isPlayingRadio = false;
     _currentRadioStation = null;
+    _radioConnecting = false;
 
     if (_jukeboxService.enabled) {
       final targetPlaylist = (playlist ?? [song]).toList();
@@ -2692,7 +2735,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (startsNewQueue &&
             _queue.isNotEmpty &&
             replaceId != _queueMgr.activeId) {
-          _queueMgr.archiveActive(_queue, _currentIndex, _position);
+          _queueMgr.archiveActive(_queue, _currentIndex, leftAt ?? _position);
         }
         final shuffleNow = startsNewQueue &&
             _shuffleEnabled &&
@@ -2729,7 +2772,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
       } else if (_queue.isEmpty || !_queue.any((s) => s.id == song.id)) {
         if (registerQueue && _queue.isNotEmpty) {
-          _queueMgr.archiveActive(_queue, _currentIndex, _position);
+          _queueMgr.archiveActive(_queue, _currentIndex, leftAt ?? _position);
         }
         _queue = [song];
         _currentIndex = 0;
@@ -3017,70 +3060,120 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     return null;
   }
 
+  // ── Internetradio ───────────────────────────────────────────────────────
+
   Future<void> playRadioStation(RadioStation station) async {
     if (_isPlayingRadio && _currentRadioStation?.id == station.id) {
       await togglePlayPause();
       return;
     }
+    NavigationHelper.switchToTab(1);
 
-    _isLoading = true;
+    if (!_isPlayingRadio) {
+      // 1.38.0: Die Warteschlange bleibt samt Titel und Stelle erhalten.
+      _radioReturnPosition = _position;
+      if (_queue.isNotEmpty) {
+        _queueMgr.persistActive(_queue, _currentIndex, _position);
+      }
+      TrackPositions.instance.commit();
+    }
+    _stopFade();
+    _currentSong = null;
+    _concatenatingSource = null;
+    _resolvedArtworkUrl = null;
+    _isPlayingRadio = true;
+    _currentRadioStation = station;
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    _saveQueueState();
+    await play();
+  }
+
+  /// Verbindet neu, statt dort weiterzuspielen, wo pausiert wurde: Radio ist
+  /// live, und viele Sender trennen die Verbindung während der Pause.
+  Future<void> _connectRadio(RadioStation station) async {
+    final attempt = ++_radioAttempt;
+    bool outdated() =>
+        attempt != _radioAttempt ||
+        !_isPlayingRadio ||
+        _currentRadioStation?.id != station.id;
+
+    _radioConnecting = true;
     notifyListeners();
-
+    _updateAndroidAuto();
     try {
-      _currentSong = null;
-      _queue = [];
-      _currentIndex = -1;
-      _isPlayingRadio = true;
-      _currentRadioStation = station;
-      _position = Duration.zero;
-      _duration = Duration.zero;
-
       try {
         await _audioPlayer.setUrl(station.streamUrl);
       } catch (e) {
-        if (!_hasPlayedOnce) {
-          debugPrint(
-            'First radio playback failed (Android 16 Media3 issue), retrying: $e',
-          );
-          await Future.delayed(const Duration(milliseconds: 100));
-          await _audioPlayer.setUrl(station.streamUrl);
-          _hasPlayedOnce = true;
-        } else {
-          rethrow;
-        }
+        if (outdated() || _hasPlayedOnce) rethrow;
+        debugPrint(
+          'First radio playback failed (Android 16 Media3 issue), retrying: $e',
+        );
+        await Future.delayed(const Duration(milliseconds: 100));
+        if (outdated()) return;
+        await _audioPlayer.setUrl(station.streamUrl);
+        _hasPlayedOnce = true;
       }
-
-      await _audioPlayer.setVolume(_volume);
-
-      await _ensureAudioFocus(() => _audioPlayer.play());
-
-      _updateSystemServicesForRadio(station);
+      // Während des Verbindens pausiert oder etwas anderes gestartet?
+      if (outdated() || _isManuallyPaused) return;
+      await _audioPlayer.setVolume(_targetVolume(null));
+      await _ensureAudioFocus(() async {
+        // Nicht abwarten: play() ist erst fertig, wenn wieder pausiert wird.
+        unawaited(_audioPlayer.play().catchError((Object e) {
+          debugPrint('[Player] Radio: $e');
+        }));
+      });
     } catch (e) {
       debugPrint('Error playing radio station: $e');
+      if (outdated() || _isManuallyPaused) return;
+      await _audioPlayer.pause();
       _isPlaying = false;
-      _isPlayingRadio = false;
-      _currentRadioStation = null;
+      onNotice?.call('„${station.name}“ ist nicht erreichbar.');
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!outdated()) {
+        _radioConnecting = false;
+        notifyListeners();
+        _updateAndroidAuto();
+      }
     }
   }
 
-  void stopRadio() {
-    if (_isPlayingRadio) {
-      _audioPlayer.stop();
-      _isPlayingRadio = false;
-      _currentRadioStation = null;
-      _isPlaying = false;
-
-      notifyListeners();
+  /// Zurück zur Warteschlange, beim Titel von vorher an derselben Stelle.
+  Future<void> _returnFromRadio({int? index, required bool play}) async {
+    if (_queue.isEmpty) return;
+    final at = (index ?? _currentIndex).clamp(0, _queue.length - 1);
+    final from = at == _currentIndex ? _radioReturnPosition : Duration.zero;
+    if (play) {
+      await playSong(
+        _queue[at],
+        playlist: _queue,
+        startIndex: at,
+        initialPosition: from > Duration.zero ? from : null,
+        registerQueue: false,
+        openPlayer: false,
+      );
+    } else {
+      await _loadQueuePaused(_queue, at, from);
     }
   }
 
-  void _updateSystemServicesForRadio(RadioStation station) {
+  /// Beendet das Radio. Der Titel von vorher ist wieder da, aber pausiert.
+  Future<void> stopRadio() async {
+    if (!_isPlayingRadio) return;
+    if (_queue.isNotEmpty) return _returnFromRadio(play: false);
+    _isPlayingRadio = false;
+    _currentRadioStation = null;
+    _radioConnecting = false;
+    _isPlaying = false;
+    _audioHandler.clearNowPlaying();
+    notifyListeners();
+    await _audioPlayer.stop();
+  }
+
+  void _updateSystemServicesForRadio() {
     _windowsService.updatePlaybackState(
       song: null,
-      isPlaying: true,
+      isPlaying: _isPlaying,
       position: Duration.zero,
       duration: Duration.zero,
       artworkUrl: null,
@@ -3093,6 +3186,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _pausedByDisconnect = false;
     _pausedByCall = false;
     HeadsetSettings.instance.markAppOpened();
+
+    final station = _currentRadioStation;
+    if (_isPlayingRadio && station != null) return _connectRadio(station);
 
     if (_jukeboxService.enabled) {
       _isPlaying = true;
@@ -3152,21 +3248,22 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _pausedByDisconnect = false;
     _pausedByCall = false;
     _connectTimer?.cancel();
+    _radioConnecting = false;
 
-    if (_jukeboxService.enabled) {
+    if (_jukeboxService.enabled && !_isPlayingRadio) {
       _isPlaying = false;
       notifyListeners();
       _updateAndroidAuto();
       await _jukeboxService.pause(_subsonicService);
       return;
     }
-    if (_castService.isConnected) {
+    if (_castService.isConnected && !_isPlayingRadio) {
       _isPlaying = false;
       notifyListeners();
       _updateAndroidAuto();
       await _castService.pause();
       return;
-    } else if (_upnpService.isConnected) {
+    } else if (_upnpService.isConnected && !_isPlayingRadio) {
       _isPlaying = false;
       notifyListeners();
       _updateAndroidAuto();
@@ -3200,7 +3297,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> stop() async {
-    if (_castService.isConnected) {
+    _radioConnecting = false;
+    if (_isPlayingRadio) {
+      _isManuallyPaused = true;
+      await _audioPlayer.stop();
+    } else if (_castService.isConnected) {
       await _castService.stop();
     } else if (_upnpService.isConnected) {
       _upnpWasPlaying = false;
@@ -3296,7 +3397,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> togglePlayPause() async {
-    if (_isPlaying) {
+    if (_isPlaying || radioConnecting) {
       await pause();
     } else {
       await play();
@@ -3304,6 +3405,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> seek(Duration position) async {
+    if (_isPlayingRadio) return;
     // v139: Wird vor A gespult, wird A zurückgesetzt.
     if (!_abJumping && _abA != null && position < _abA!) {
       _abA = null;
@@ -3339,6 +3441,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> skipNext({bool manual = true}) async {
+    if (_isPlayingRadio) return;
     if (_currentSong != null && _recommendationService != null) {
       final played = _position.inSeconds;
       final total = _duration.inSeconds;
@@ -3464,6 +3567,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       next ? _audioHandler.skipToNext() : _audioHandler.skipToPrevious();
 
   Future<void> skipPrevious() async {
+    if (_isPlayingRadio) return;
     if (_jukeboxService.enabled) {
       await _jukeboxService.skipPrevious(_subsonicService);
       return;
@@ -3705,7 +3809,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (_currentIndex >= _queue.length) {
           _currentIndex = _queue.length - 1;
         }
-        if (_queue.isNotEmpty) {
+        if (_isPlayingRadio) {
+          _radioReturnPosition = Duration.zero;
+        } else if (_queue.isNotEmpty) {
           playSong(
             _queue[_currentIndex],
             playlist: _queue,
@@ -3729,6 +3835,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _discordRpcService.clearPresence();
     } catch (_) {}
     _clearPersistedQueue();
+    if (_isPlayingRadio) {
+      _radioReturnPosition = Duration.zero;
+      notifyListeners();
+      return;
+    }
     _audioPlayer.stop();
     _isPlaying = false;
     _position = Duration.zero;

@@ -129,8 +129,9 @@ class HomeWidgetService {
     }
 
     final state = <String, Object?>{
-      'title': song?.title,
-      'artist': song?.artist,
+      'title': song?.title ?? _player.currentRadioStation?.name,
+      'artist': song?.artist ??
+          (_player.isPlayingRadio ? 'Internetradio' : null),
       'starred': song?.starred == true,
       'playing': _player.isPlaying,
       'index': _player.currentIndex,

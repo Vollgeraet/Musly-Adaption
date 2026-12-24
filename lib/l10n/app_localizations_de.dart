@@ -2660,7 +2660,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get addRadioStationsHint =>
-      'Add radio stations in your server settings to see them here.';
+      'Lege Sender im Browser in Navidrome an (links im Menü unter „Radios“), dann erscheinen sie hier.';
 
   @override
   String get onboardingNext => 'Next';
