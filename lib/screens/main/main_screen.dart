@@ -29,6 +29,7 @@ import 'library_screen.dart';
 import 'search_screen.dart';
 import 'package:musly/screens/media/fantasy_screen.dart';
 import 'queue_tab.dart';
+import '../player/equalizer_screen.dart';
 
 class PlayPauseIntent extends Intent {
   const PlayPauseIntent();
@@ -869,10 +870,13 @@ class _MainScreenState extends State<MainScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const ListMenuTile(
+                    ListMenuTile(
                       icon: Icons.equalizer_rounded,
                       title: 'Equalizer',
-                      enabled: false,
+                      onTap: () {
+                        close();
+                        EqualizerScreen.open(context); // 1.24.0
+                      },
                     ),
                     ListMenuTile(
                       icon: Icons.bedtime_outlined,

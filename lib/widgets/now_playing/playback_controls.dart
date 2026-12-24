@@ -18,6 +18,7 @@ class PlaybackControls extends StatelessWidget {
   final VoidCallback onNext;
   final VoidCallback onPrevious;
   final VoidCallback onVolumeTap;
+  final VoidCallback onEqualizerTap;
   final bool isVolumePopupActive;
   final bool isRepeatEnabled;
   final VoidCallback onRepeatToggle;
@@ -36,6 +37,7 @@ class PlaybackControls extends StatelessWidget {
     required this.onNext,
     required this.onPrevious,
     required this.onVolumeTap,
+    required this.onEqualizerTap,
     this.isVolumePopupActive = false,
     required this.isRepeatEnabled,
     required this.onRepeatToggle,
@@ -106,14 +108,13 @@ class PlaybackControls extends StatelessWidget {
               ? null
               : () => onSeekBy!(const Duration(seconds: 5)),
         ),
-        // Equalizer: Funktion existiert noch nicht -> ausgegraut. (Der
-        // Wiederholen-Schalter sitzt in der Aktionsreihe über der Leiste.)
+        // 1.24.0: öffnet den Equalizer. (Der Wiederholen-Schalter sitzt in
+        // der Aktionsreihe über der Leiste.)
         _SecondaryControlButton(
           icon: Icons.equalizer_rounded,
           isActive: false,
           activeColor: accentColor,
-          onTap: () {},
-          enabled: false,
+          onTap: onEqualizerTap,
         ),
       ],
     );

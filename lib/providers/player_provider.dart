@@ -34,6 +34,7 @@ import '../services/transcoding_service.dart';
 
 import '../providers/library_provider.dart';
 import '../utils/navigation_helper.dart';
+import '../services/equalizer_service.dart';
 
 enum RepeatMode { off, all, one }
 
@@ -1760,6 +1761,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _initializePlayer() {
     _configureAudioSession();
+    EqualizerService.instance.attach(_audioPlayer); // 1.24.0
 
     _storageService.getVolume().then((savedVolume) {
       _volume = savedVolume;

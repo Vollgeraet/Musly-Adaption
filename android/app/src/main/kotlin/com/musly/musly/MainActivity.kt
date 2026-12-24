@@ -22,6 +22,9 @@ class MainActivity : AudioServiceFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // 1.24.0: Equalizer (EqualizerPlugin.kt)
+        EqualizerPlugin.register(this, flutterEngine.dartExecutor.binaryMessenger)
+
         // Native Android TV & TV Box detection
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TV_CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "isTvDevice") {

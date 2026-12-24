@@ -28,6 +28,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/widgets/now_playing/lyrics_tools.dart';
 import 'package:musly/widgets/modals/song_info_modal.dart';
+import 'equalizer_screen.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   final ImageProvider image;
@@ -1121,6 +1122,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                             onNext: () => provider.skipNext(),
                             onPrevious: () => provider.skipPrevious(),
                             onVolumeTap: _toggleVolumePopup,
+                            onEqualizerTap: () => EqualizerScreen.open(context),
                             onRepeatToggle: () => provider.toggleRepeat(),
                             showFastSeek: _fastSeekVisible(provider),
                             onSeekBy: (d) => _seekBy(provider, d),
@@ -1329,6 +1331,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                   onNext: () => provider.skipNext(),
                   onPrevious: () => provider.skipPrevious(),
                   onVolumeTap: _toggleVolumePopup,
+                  onEqualizerTap: () => EqualizerScreen.open(context),
                   onRepeatToggle: () => provider.toggleRepeat(),
                   showFastSeek: _fastSeekVisible(provider),
                   onSeekBy: (d) => _seekBy(provider, d),
