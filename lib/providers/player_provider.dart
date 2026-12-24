@@ -2590,14 +2590,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             if (offlinePath != null) {
               playUrl = 'file://$offlinePath';
             } else {
-              final maxBitRate = _transcodingService.enabled
-                  ? _transcodingService.currentBitRate
-                  : null;
-              final format = _transcodingService.enabled
-                  ? _transcodingService.format
-                  : null;
-              playUrl = _subsonicService.getStreamUrl(song.id,
-                  maxBitRate: maxBitRate, format: format);
+              playUrl = _streamUrl(song);
             }
           }
 
@@ -2605,18 +2598,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
               _offlineService.getLocalPath(song.id) != null) {
             await _audioPlayer.setUrl(playUrl);
           } else {
-            final cacheDir = await getTemporaryDirectory();
-            final cacheFile = File(
-              '${cacheDir.path}/musly_stream_${song.id.hashCode}.tmp',
-            );
-
-            await _audioPlayer.setAudioSource(
-              LockCachingAudioSource(
-                Uri.parse(playUrl),
-                cacheFile: cacheFile,
-                tag: song.id,
-              ),
-            );
+            await _audioPlayer.setAudioSource(await _streamSource(song));
           }
           await _applyReplayGain(song);
           await _ensureAudioFocus(() => _audioPlayer.play());
@@ -3535,29 +3517,66 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (ytSource != null) return ytSource;
     }
 
-    final maxBitRate =
-        _transcodingService.enabled ? _transcodingService.currentBitRate : null;
-    final format =
-        _transcodingService.enabled ? _transcodingService.format : null;
-    final url = _subsonicService.getStreamUrl(song.id,
-        maxBitRate: maxBitRate, format: format);
-    if (_transcodingService.enabled) {
-      final cacheDir = await getTemporaryDirectory();
-      final cacheFile = File(
-        '${cacheDir.path}/musly_stream_${song.id.hashCode}.tmp',
-      );
+    return _streamSource(song);
+  }
 
-      return LockCachingAudioSource(
-        Uri.parse(url),
-        cacheFile: cacheFile,
-        tag: song.id,
-      );
-    } else {
-      return AudioSource.uri(
-        Uri.parse(url),
-        tag: song.id,
-      );
-    }
+  /// 1.26.2: Bitrate der Transcoding-Einstellungen; null = Originaldatei.
+  /// "Original (No Transcoding)" gilt auch dann, wenn darunter noch ein
+  /// Format wie MP3 gewählt ist.
+  int? get _streamBitRate {
+    if (!_transcodingService.enabled) return null;
+    final rate = _transcodingService.currentBitRate;
+    return rate == TranscodeBitrate.original ? null : rate;
+  }
+
+  String _streamUrl(Song song) {
+    final rate = _streamBitRate;
+    return _subsonicService.getStreamUrl(song.id,
+        maxBitRate: rate,
+        format: rate == null ? null : _transcodingService.format);
+  }
+
+  /// 1.26.2: Lädt immer über Musly statt über Androids Player. Nur Musly
+  /// kennt die eigene Root-CA; der Player bricht bei selbst signierten
+  /// Zertifikaten ab.
+  Future<AudioSource> _streamSource(Song song) async {
+    final cacheDir = await getTemporaryDirectory();
+    _removeOldStreamCache(cacheDir);
+    final rate = _streamBitRate;
+    // Qualität und Dateigröße gehören zum Namen: Sonst käme ein früher als
+    // MP3 geladener oder inzwischen geschnittener Titel weiter von hier.
+    final quality =
+        rate == null ? 'original' : '${_transcodingService.format}_$rate';
+    final cacheFile = File(
+      '${cacheDir.path}/musly_stream_${song.id.hashCode}'
+      '_${song.size ?? 0}_$quality.tmp',
+    );
+    return LockCachingAudioSource(
+      Uri.parse(_streamUrl(song)),
+      cacheFile: cacheFile,
+      tag: song.id,
+    );
+  }
+
+  bool _oldStreamCacheChecked = false;
+
+  /// Zwischengespeicherte Titel aus Versionen vor 1.26.2: Bei ihnen ist
+  /// nicht bekannt, in welcher Qualität sie geladen wurden.
+  void _removeOldStreamCache(Directory dir) {
+    if (_oldStreamCacheChecked) return;
+    _oldStreamCacheChecked = true;
+    () async {
+      final old = RegExp(r'musly_stream_-?\d+\.tmp(\.mime|\.part)?$');
+      try {
+        await for (final entity in dir.list(followLinks: false)) {
+          if (entity is File && old.hasMatch(entity.path)) {
+            await entity.delete();
+          }
+        }
+      } catch (e) {
+        debugPrint('[Player] Alter Zwischenspeicher: $e');
+      }
+    }();
   }
 
   Future<void> _buildAndSetConcatenatingSource(
@@ -3599,35 +3618,15 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           if (offlinePath != null) {
             playUrl = 'file://$offlinePath';
           } else {
-            playUrl =
-                await _subsonicService.resolveStreamUrlAsync(_currentSong!);
+            playUrl = _streamUrl(_currentSong!);
           }
         }
         if (_currentSong!.isLocal == true ||
             _offlineService.getLocalPath(_currentSong!.id) != null) {
           await _audioPlayer.setUrl(playUrl);
         } else {
-          if (_transcodingService.enabled) {
-            final cacheDir = await getTemporaryDirectory();
-            final cacheFile = File(
-              '${cacheDir.path}/musly_stream_${_currentSong!.id.hashCode}.tmp',
-            );
-
-            await _audioPlayer.setAudioSource(
-              LockCachingAudioSource(
-                Uri.parse(playUrl),
-                cacheFile: cacheFile,
-                tag: _currentSong!.id,
-              ),
-            );
-          } else {
-            await _audioPlayer.setAudioSource(
-              AudioSource.uri(
-                Uri.parse(playUrl),
-                tag: _currentSong!.id,
-              ),
-            );
-          }
+          await _audioPlayer
+              .setAudioSource(await _streamSource(_currentSong!));
         }
       }
 

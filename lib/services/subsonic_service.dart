@@ -988,6 +988,10 @@ class SubsonicService {
     }
     if (format != null && format.isNotEmpty && format != 'raw') {
       params['format'] = format;
+    } else if (maxBitRate == null || maxBitRate <= 0) {
+      // 1.26.2: Original ausdrücklich verlangen. Ohne diese Angabe darf der
+      // Server nach seinen eigenen Player-Einstellungen umrechnen.
+      params['format'] = 'raw';
     }
     return _buildUrl('stream', params);
   }
