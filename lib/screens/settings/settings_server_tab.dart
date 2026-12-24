@@ -10,7 +10,6 @@ import 'package:musly/providers/library_provider.dart';
 import 'package:musly/services/jukebox_service.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/theme/app_theme.dart';
-import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/screens/media/jukebox_screen.dart';
 import 'package:musly/screens/auth/add_server_screen.dart';
 import 'package:musly/widgets/settings/settings_section_card.dart';
@@ -103,10 +102,13 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
   }
 
   void _editServer(ServerConfig profile, {required bool isActive}) {
-    NavigationHelper.push(
-      context,
-      AddServerScreen(editProfile: profile, editIsActive: isActive),
-    );
+    _open(AddServerScreen(editProfile: profile, editIsActive: isActive));
+  }
+
+  /// 1.28.1: Die Einstellungen liegen als Vollbild über der Navigationsleiste.
+  /// NavigationHelper.push würde die Seite darunter öffnen.
+  void _open(Widget page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
   }
 
   Widget _buildSavedServersSection(
@@ -342,8 +344,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                       ),
                       trailing:
                           const Icon(CupertinoIcons.chevron_right, size: 14),
-                      onTap: () => NavigationHelper.push(
-                          context, const AddServerScreen()),
+                      onTap: () => _open(const AddServerScreen()),
                     ),
                   ],
                 ),
@@ -467,7 +468,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                     : AppTheme.lightSecondaryText,
               ),
               onTap: () =>
-                  NavigationHelper.push(context, const JukeboxScreen()),
+                  _open(const JukeboxScreen()),
             ),
           ],
         ],

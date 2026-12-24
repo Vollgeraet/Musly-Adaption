@@ -8,9 +8,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/player_provider.dart';
 import '../../providers/library_provider.dart';
 import 'package:musly/screens/auth/add_server_screen.dart';
-import 'package:musly/screens/settings/settings_screen.dart';
 import '../../l10n/app_localizations.dart';
-import '../../utils/navigation_helper.dart';
 import '../../theme/app_theme.dart';
 
 class ServerSwitcherSheet extends StatefulWidget {
@@ -112,8 +110,12 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
   }
 
   void _openAddServerScreen({String? family}) {
-    Navigator.of(context).pop();
-    NavigationHelper.push(context, AddServerScreen(initialFamily: family));
+    // 1.28.1: im selben Navigator öffnen, sonst liegt die Seite hinter den
+    // Einstellungen.
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.push(MaterialPageRoute(
+        builder: (_) => AddServerScreen(initialFamily: family)));
   }
 
   void _showRenameDialog(ServerConfig profile) {
@@ -343,8 +345,8 @@ class _ServerSwitcherSheetState extends State<ServerSwitcherSheet> {
                             : AppTheme.lightDivider,
                       ),
                       onTap: () {
+                        // Das Fenster gibt es nur in den Einstellungen.
                         Navigator.pop(context);
-                        NavigationHelper.push(context, const SettingsScreen());
                       },
                     ),
                     ListTile(
