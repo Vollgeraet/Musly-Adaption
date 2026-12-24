@@ -5,6 +5,7 @@ import '../../models/song.dart';
 import '../../providers/player_provider.dart';
 import '../../utils/formatters.dart';
 import 'album_artwork.dart';
+import 'quick_long_press.dart';
 import 'row_ripple.dart';
 import 'selection_cover.dart';
 import 'song_more_icon.dart';
@@ -68,7 +69,9 @@ class SongTile extends StatelessWidget {
         // v160: globale Mehrfachauswahl (gedrückt halten).
         final selMode = selected != null || sel.active;
         final isSel = selected ?? sel.isSelected(song.id);
-        final tile = Theme(
+        final tile = QuickLongPress(
+          onLongPress: onLongPress ?? () => sel.startOrToggle(song),
+          child: Theme(
           data: RowRipple.themeOf(context),
           child: ListTile(
           tileColor: isSel ? selectedRowColor(context) : null,
@@ -106,7 +109,7 @@ class SongTile extends StatelessWidget {
           trailing: trailing ?? _buildTrailing(context),
           onTap: onTap ??
               (sel.active ? () => sel.toggle(song) : () => _playSong(context)),
-          onLongPress: onLongPress ?? () => sel.startOrToggle(song),
+          ),
           ),
         );
 

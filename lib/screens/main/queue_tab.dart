@@ -21,6 +21,7 @@ import '../../widgets/modals/song_options_modal.dart';
 import 'package:musly/utils/context_extensions.dart';
 import '../../services/advanced_settings.dart';
 import '../../utils/sort_text.dart';
+import '../../widgets/common/quick_long_press.dart';
 import '../../widgets/common/row_ripple.dart';
 import '../../widgets/common/selection_cover.dart';
 
@@ -883,7 +884,9 @@ class _QueueRow extends StatelessWidget {
         border: isCurrent ? Border.all(color: accent, width: 1) : null,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Material(
+      child: QuickLongPress(
+        onLongPress: onLongPress,
+        child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -891,7 +894,6 @@ class _QueueRow extends StatelessWidget {
           splashColor: RowRipple.colorOf(context),
           highlightColor: Colors.transparent,
           onTap: onTap,
-          onLongPress: onLongPress,
           child: Row(
             children: [
               ReorderableDragStartListener(
@@ -956,6 +958,7 @@ class _QueueRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

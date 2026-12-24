@@ -93,7 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     if (root != null && root.mounted) await revealSetting(root, hit);
   }
 
-  /// "Einstellungen" mit der Lupe direkt daneben, oder das Suchfeld.
+  /// "Einstellungen" und rechts die Lupe, oder das Suchfeld.
   AppBar _appBar(AppLocalizations l10n, {PreferredSizeWidget? bottom}) {
     final background = _isDark
         ? AppTheme.darkBackground
@@ -128,20 +128,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                 focusedBorder: line,
               ),
             )
-          : Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    l10n.settingsTitle,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Einstellungen durchsuchen',
-                  icon: const Icon(Icons.search_rounded),
-                  onPressed: () => setState(() => _searching = true),
-                ),
-              ],
+          : Text(
+              l10n.settingsTitle,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0,
+                color: color,
+              ),
             ),
       actions: [
         if (_searching)
@@ -149,6 +143,12 @@ class _SettingsScreenState extends State<SettingsScreen>
             icon: const Icon(Icons.close_rounded),
             onPressed: () =>
                 _query.text.isEmpty ? _closeSearch() : _query.clear(),
+          )
+        else
+          IconButton(
+            tooltip: 'Einstellungen durchsuchen',
+            icon: const Icon(Icons.search_rounded),
+            onPressed: () => setState(() => _searching = true),
           ),
       ],
       centerTitle: false,

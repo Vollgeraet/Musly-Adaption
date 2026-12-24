@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +49,9 @@ class SongListHeader extends StatelessWidget {
     this.onBack,
   });
 
+  static const _titleUp = 13.0;
+  static const _countUp = 2.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -55,12 +59,18 @@ class SongListHeader extends StatelessWidget {
     // v129: Symbole im Listenkopf weiß statt in der Akzentfarbe.
     final iconColor = isDark ? Colors.white : Colors.black87;
 
+    // 1.37.4: Titel und Zahnrad sitzen 13 höher als ursprünglich, die
+    // Titelanzahl 2, die Knöpfe 3, die Trennlinie wie ursprünglich.
+    final top =
+        math.max(0.0, MediaQuery.paddingOf(context).top + 8 - _titleUp);
+
     return SafeArea(
+      top: false,
       bottom: false,
       child: IconTheme.merge(
         data: IconThemeData(color: iconColor),
         child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: EdgeInsets.fromLTRB(16, top, 16, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -102,7 +112,7 @@ class SongListHeader extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 2 + _titleUp - _countUp),
             Text(
               '${AppLocalizations.of(context)!.songsCount(songCount)} • ${FormatUtils.formatDurationSummary(totalDuration)}',
               style: TextStyle(
@@ -112,12 +122,12 @@ class SongListHeader extends StatelessWidget {
                     : AppTheme.lightSecondaryText,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Divider(
               height: 1,
               color: isDark ? AppTheme.darkDivider : AppTheme.lightDivider,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 1),
             replacementActionBar ??
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
