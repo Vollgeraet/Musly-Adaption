@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:musly/models/server_config.dart';
 import 'package:musly/providers/auth_provider.dart';
 import 'package:musly/providers/player_provider.dart';
 import 'package:musly/providers/library_provider.dart';
@@ -14,7 +16,18 @@ import 'package:musly/l10n/app_localizations.dart';
 class AddServerScreen extends StatefulWidget {
   final String? initialFamily;
 
-  const AddServerScreen({super.key, this.initialFamily});
+  /// 1.28.0: gespeicherter Server, der bearbeitet statt hinzugefügt wird.
+  final ServerConfig? editProfile;
+
+  /// Ist [editProfile] der gerade verbundene Server?
+  final bool editIsActive;
+
+  const AddServerScreen({
+    super.key,
+    this.initialFamily,
+    this.editProfile,
+    this.editIsActive = false,
+  });
 
   @override
   State<AddServerScreen> createState() => _AddServerScreenState();
@@ -33,6 +46,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
   final _passController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _obscureTagEditorKey = true;
   bool _allowSelfSigned = false;
   bool _useLegacyAuth = false;
   bool _showAdvanced = false;
@@ -47,6 +61,148 @@ class _AddServerScreenState extends State<AddServerScreen> {
   String? _errorMessage;
   late Future<bool> _hasYoutubeFuture;
 
+  /// Aktueller Stand des bearbeiteten Servers; null beim Hinzufügen.
+  ServerConfig? _base;
+  bool get _isEditing => _base != null;
+
+  void _fillFrom(ServerConfig c) {
+    _nameController.text = c.name ?? '';
+    _urlController.text = c.serverUrl;
+    _lanUrlController.text = c.lanUrl ?? '';
+    _tagEditorUrlController.text = c.tagEditorUrl ?? '';
+    _tagEditorApiKeyController.text = c.tagEditorApiKey ?? '';
+    _userController.text = c.username;
+    _passController.text = c.password;
+    _allowSelfSigned = c.allowSelfSignedCertificates;
+    _useLegacyAuth = c.useLegacyAuth;
+    _customCertPath = c.customCertificatePath;
+    _customCertName = _customCertPath?.split(RegExp(r'[\\/]')).last;
+    _clientCertPath = c.clientCertificatePath;
+    _clientCertName = _clientCertPath?.split(RegExp(r'[\\/]')).last;
+    _clientCertPassController.text = c.clientCertificatePassword ?? '';
+    _showAdvanced = true;
+  }
+
+  Future<void> _saveEdit({bool force = false}) async {
+    if (!_formKey.currentState!.validate()) return;
+    final base = _base!;
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+    final libraryProvider =
+        Provider.of<LibraryProvider>(context, listen: false);
+
+    String? text(TextEditingController c) {
+      final value = c.text.trim();
+      return value.isEmpty ? null : value;
+    }
+
+    var url = _urlController.text.trim();
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'https://$url';
+    }
+
+    final updated = ServerConfig(
+      serverUrl: url,
+      lanUrl: text(_lanUrlController),
+      username: _userController.text.trim(),
+      password: _passController.text,
+      useLegacyAuth: _useLegacyAuth,
+      allowSelfSignedCertificates: _allowSelfSigned,
+      selectedMusicFolderIds: base.selectedMusicFolderIds,
+      serverType: base.serverType,
+      serverVersion: base.serverVersion,
+      customCertificatePath: _customCertPath,
+      clientCertificatePath: _clientCertPath,
+      clientCertificatePassword:
+          _clientCertPath != null && _clientCertPassController.text.isNotEmpty
+              ? _clientCertPassController.text
+              : null,
+      name: text(_nameController),
+      serverFamily: base.serverFamily,
+      apiToken: base.apiToken,
+      userId: base.userId,
+      tagEditorUrl: text(_tagEditorUrlController),
+      tagEditorApiKey: text(_tagEditorApiKeyController),
+    );
+    final reconnect = widget.editIsActive && !base.hasSameConnection(updated);
+
+    setState(() {
+      _isConnecting = true;
+      _errorMessage = null;
+    });
+    String? error;
+    try {
+      error = await authProvider.updateProfile(
+        widget.editProfile!,
+        updated,
+        isActive: widget.editIsActive,
+        force: force,
+      );
+    } catch (e) {
+      error = e.toString();
+    }
+    if (error == null && reconnect) {
+      await playerProvider.reloadQueueSources();
+      unawaited(libraryProvider.refresh());
+    }
+    if (!mounted) return;
+    setState(() {
+      _isConnecting = false;
+      _errorMessage = error;
+    });
+    if (error == null) {
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Server gespeichert'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final saveAnyway = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Verbindung fehlgeschlagen'),
+        content: Text('$error\n\nEs wurde noch nichts gespeichert.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Trotzdem speichern'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Zurück'),
+          ),
+        ],
+      ),
+    );
+    if (saveAnyway == true && mounted && !force) await _saveEdit(force: true);
+  }
+
+  /// Schließen-Knopf, der eine hinterlegte Datei wieder entfernt.
+  Widget _certButtons({
+    required bool isSet,
+    required VoidCallback onPick,
+    required VoidCallback onClear,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (isSet)
+          IconButton(
+            icon: const Icon(CupertinoIcons.xmark, size: 18),
+            onPressed: onClear,
+          ),
+        IconButton(
+          icon: const Icon(CupertinoIcons.folder, size: 18),
+          onPressed: onPick,
+        ),
+      ],
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -56,6 +212,14 @@ class _AddServerScreenState extends State<AddServerScreen> {
         : (widget.initialFamily ?? 'subsonic');
     _hasYoutubeFuture =
         Provider.of<AuthProvider>(context, listen: false).hasYoutubeProfile();
+
+    final edit = widget.editProfile;
+    if (edit != null) {
+      _selectedFamily = edit.serverFamily;
+      final active = Provider.of<AuthProvider>(context, listen: false).config;
+      _base = widget.editIsActive ? (active ?? edit) : edit;
+      _fillFrom(_base!);
+    }
   }
 
   @override
@@ -78,8 +242,11 @@ class _AddServerScreenState extends State<AddServerScreen> {
         allowedExtensions: ['crt', 'cer', 'pem', 'der'],
       );
       if (result.isNotEmpty && result.first.path != null) {
+        if (!mounted) return;
+        setState(() {
           _customCertPath = result.first.path;
           _customCertName = result.first.name;
+        });
       }
     } catch (e) {
       debugPrint('Error picking certificate: $e');
@@ -93,8 +260,11 @@ class _AddServerScreenState extends State<AddServerScreen> {
         allowedExtensions: ['p12', 'pfx'],
       );
       if (result.isNotEmpty && result.first.path != null) {
+        if (!mounted) return;
+        setState(() {
           _clientCertPath = result.first.path;
           _clientCertName = result.first.name;
+        });
       }
     } catch (e) {
       debugPrint('Error picking client certificate: $e');
@@ -296,7 +466,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
-          'Add Music Source',
+          _isEditing ? 'Server bearbeiten' : 'Add Music Source',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -316,66 +486,68 @@ class _AddServerScreenState extends State<AddServerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Select Music Provider',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? AppTheme.darkSecondaryText
-                        : AppTheme.lightSecondaryText,
-                    letterSpacing: 0.5,
+                if (!_isEditing) ...[
+                  Text(
+                    'Select Music Provider',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: isDark
+                          ? AppTheme.darkSecondaryText
+                          : AppTheme.lightSecondaryText,
+                      letterSpacing: 0.5,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                _buildProviderCard(
-                  family: 'subsonic',
-                  title: 'Navidrome / Subsonic',
-                  subtitle: 'Connect to your self-hosted music library',
-                  icon: CupertinoIcons.music_note_2,
-                  gradient: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                  badge: 'Self-Hosted',
-                  isSelected: _selectedFamily == 'subsonic',
-                  isDisabled: false,
-                ),
-                const SizedBox(height: 10),
-                _buildProviderCard(
-                  family: 'jellyfin',
-                  title: 'Jellyfin / Emby',
-                  subtitle: 'Connect to your Jellyfin or Emby media server',
-                  icon: CupertinoIcons.tv_fill,
-                  gradient: const [Color(0xFF00A4DC), Color(0xFF006699)],
-                  badge: 'Media Server',
-                  isSelected: _selectedFamily == 'jellyfin',
-                  isDisabled: false,
-                ),
-                if (!kIsWeb && !Platform.isIOS) ...[
+                  const SizedBox(height: 12),
+                  _buildProviderCard(
+                    family: 'subsonic',
+                    title: 'Navidrome / Subsonic',
+                    subtitle: 'Connect to your self-hosted music library',
+                    icon: CupertinoIcons.music_note_2,
+                    gradient: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                    badge: 'Self-Hosted',
+                    isSelected: _selectedFamily == 'subsonic',
+                    isDisabled: false,
+                  ),
                   const SizedBox(height: 10),
                   _buildProviderCard(
-                    family: 'youtube',
-                    title: 'Web Stream',
-                    subtitle: hasYtStream
-                        ? 'Already configured in your music sources'
-                        : 'Stream music online without account setup',
-                    icon: CupertinoIcons.play_rectangle_fill,
-                    gradient: const [Color(0xFFFF3B30), Color(0xFFFF453A)],
-                    badge: hasYtStream ? 'ALREADY ADDED' : 'No Account Needed',
-                    isSelected: _selectedFamily == 'youtube',
-                    isDisabled: hasYtStream,
+                    family: 'jellyfin',
+                    title: 'Jellyfin / Emby',
+                    subtitle: 'Connect to your Jellyfin or Emby media server',
+                    icon: CupertinoIcons.tv_fill,
+                    gradient: const [Color(0xFF00A4DC), Color(0xFF006699)],
+                    badge: 'Media Server',
+                    isSelected: _selectedFamily == 'jellyfin',
+                    isDisabled: false,
                   ),
+                  if (!kIsWeb && !Platform.isIOS) ...[
+                    const SizedBox(height: 10),
+                    _buildProviderCard(
+                      family: 'youtube',
+                      title: 'Web Stream',
+                      subtitle: hasYtStream
+                          ? 'Already configured in your music sources'
+                          : 'Stream music online without account setup',
+                      icon: CupertinoIcons.play_rectangle_fill,
+                      gradient: const [Color(0xFFFF3B30), Color(0xFFFF453A)],
+                      badge: hasYtStream ? 'ALREADY ADDED' : 'No Account Needed',
+                      isSelected: _selectedFamily == 'youtube',
+                      isDisabled: hasYtStream,
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  _buildProviderCard(
+                    family: 'local',
+                    title: 'Local Files',
+                    subtitle: 'Play audio files stored directly on this device',
+                    icon: CupertinoIcons.folder_fill,
+                    gradient: const [Color(0xFF34C759), Color(0xFF30B0C7)],
+                    badge: 'Offline',
+                    isSelected: _selectedFamily == 'local',
+                    isDisabled: false,
+                  ),
+                  const SizedBox(height: 24),
                 ],
-                const SizedBox(height: 10),
-                _buildProviderCard(
-                  family: 'local',
-                  title: 'Local Files',
-                  subtitle: 'Play audio files stored directly on this device',
-                  icon: CupertinoIcons.folder_fill,
-                  gradient: const [Color(0xFF34C759), Color(0xFF30B0C7)],
-                  badge: 'Offline',
-                  isSelected: _selectedFamily == 'local',
-                  isDisabled: false,
-                ),
-                const SizedBox(height: 24),
                 if (_errorMessage != null) ...[
                   _buildErrorBanner(isDark),
                   const SizedBox(height: 16),
@@ -944,10 +1116,23 @@ class _AddServerScreenState extends State<AddServerScreen> {
             TextFormField(
               controller: _tagEditorUrlController,
               keyboardType: TextInputType.url,
+              validator: (v) => (v ?? '').trim().isEmpty &&
+                      _tagEditorApiKeyController.text.trim().isNotEmpty
+                  ? 'URL fehlt'
+                  : null,
               decoration: InputDecoration(
                 labelText: 'Tag-Editor-URL (optional)',
                 hintText: 'e.g. https://tag-api.internal',
                 prefixIcon: const Icon(Icons.edit_note_rounded),
+                // Leert URL und Key, entfernt also den Tag-Editor.
+                suffixIcon: IconButton(
+                  tooltip: 'Tag-Editor entfernen',
+                  icon: const Icon(CupertinoIcons.xmark, size: 18),
+                  onPressed: () {
+                    _tagEditorUrlController.clear();
+                    _tagEditorApiKeyController.clear();
+                  },
+                ),
                 filled: true,
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
@@ -960,10 +1145,24 @@ class _AddServerScreenState extends State<AddServerScreen> {
             const SizedBox(height: 14),
             TextFormField(
               controller: _tagEditorApiKeyController,
-              obscureText: true,
+              obscureText: _obscureTagEditorKey,
+              validator: (v) => (v ?? '').trim().isEmpty &&
+                      _tagEditorUrlController.text.trim().isNotEmpty
+                  ? 'API-Key fehlt'
+                  : null,
               decoration: InputDecoration(
                 labelText: 'Tag-Editor-API-Key (optional)',
                 prefixIcon: const Icon(Icons.vpn_key_rounded),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureTagEditorKey
+                        ? CupertinoIcons.eye_slash
+                        : CupertinoIcons.eye,
+                    size: 20,
+                  ),
+                  onPressed: () => setState(
+                      () => _obscureTagEditorKey = !_obscureTagEditorKey),
+                ),
                 filled: true,
                 fillColor:
                     isDark ? const Color(0xFF222222) : const Color(0xFFF3F4F6),
@@ -1099,9 +1298,13 @@ class _AddServerScreenState extends State<AddServerScreen> {
                       ),
                       subtitle: Text(l10n.certificateFileSubtitle,
                           style: const TextStyle(fontSize: 11)),
-                      trailing: IconButton(
-                        icon: const Icon(CupertinoIcons.folder, size: 18),
-                        onPressed: _pickCustomCertificate,
+                      trailing: _certButtons(
+                        isSet: _customCertPath != null,
+                        onPick: _pickCustomCertificate,
+                        onClear: () => setState(() {
+                          _customCertPath = null;
+                          _customCertName = null;
+                        }),
                       ),
                     ),
                     const Divider(height: 12),
@@ -1114,9 +1317,14 @@ class _AddServerScreenState extends State<AddServerScreen> {
                       ),
                       subtitle: Text(l10n.clientIdentityFileSubtitle,
                           style: const TextStyle(fontSize: 11)),
-                      trailing: IconButton(
-                        icon: const Icon(CupertinoIcons.folder, size: 18),
-                        onPressed: _pickClientCertificate,
+                      trailing: _certButtons(
+                        isSet: _clientCertPath != null,
+                        onPick: _pickClientCertificate,
+                        onClear: () => setState(() {
+                          _clientCertPath = null;
+                          _clientCertName = null;
+                          _clientCertPassController.clear();
+                        }),
                       ),
                     ),
                     if (_clientCertPath != null) ...[
@@ -1150,7 +1358,9 @@ class _AddServerScreenState extends State<AddServerScreen> {
               width: double.infinity,
               height: 50,
               child: FilledButton(
-                onPressed: _isConnecting ? null : _connectServer,
+                onPressed: _isConnecting
+                    ? null
+                    : (_isEditing ? _saveEdit : _connectServer),
                 style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6)),
@@ -1162,9 +1372,9 @@ class _AddServerScreenState extends State<AddServerScreen> {
                         child: CircularProgressIndicator(
                             color: Colors.white, strokeWidth: 2.5),
                       )
-                    : const Text(
-                        'Connect & Save Server',
-                        style: TextStyle(
+                    : Text(
+                        _isEditing ? 'Speichern' : 'Connect & Save Server',
+                        style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.bold),
                       ),
               ),

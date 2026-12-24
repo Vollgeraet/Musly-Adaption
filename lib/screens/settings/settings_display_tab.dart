@@ -27,7 +27,6 @@ class SettingsDisplayTab extends StatefulWidget {
 
 class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
   final _playerUiSettings = PlayerUiSettingsService();
-  bool _showVolumeSlider = true;
   bool _showMiniPlayerHeart = false;
   bool _showLiveLyricUnderArtwork = false;
   bool _liveSearch = true;
@@ -37,7 +36,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
   bool _hideWindowTitlebar = false;
 
   ThemeMode _themeMode = ThemeMode.system;
-  bool _liquidGlass = false;
 
   bool get _isDesktop {
     if (kIsWeb) return false;
@@ -57,7 +55,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     final themeService = Provider.of<ThemeService>(context, listen: false);
 
     setState(() {
-      _showVolumeSlider = _playerUiSettings.getShowVolumeSlider();
       _showMiniPlayerHeart = _playerUiSettings.getShowMiniPlayerHeart();
       _showLiveLyricUnderArtwork =
           _playerUiSettings.getShowLiveLyricUnderArtwork();
@@ -66,7 +63,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
       _lyricsAlignment = _playerUiSettings.getLyricsAlignment();
       _lyricsGlowEffect = _playerUiSettings.getLyricsGlowEffect();
       _themeMode = themeService.themeMode;
-      _liquidGlass = themeService.liquidGlass;
     });
 
     if (_isDesktop) {
@@ -99,8 +95,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         SettingsSectionCard(
           title: AppLocalizations.of(context)!.playerInterface.toUpperCase(),
           children: [
-            _buildVolumeSliderToggle(),
-            const SettingsDivider(),
             _buildLiveLyricUnderArtworkToggle(),
             const SettingsDivider(),
             _buildMiniPlayerHeartToggle(),
@@ -182,74 +176,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
             label: AppLocalizations.of(context)!.accentColorLabel,
             child: const _AccentColorPicker(),
           ),
-          if (!_isDesktop) ...[
-            const SizedBox(height: 20),
-            _buildEditorRow(
-              icon: CupertinoIcons.sparkles,
-              iconColor: const Color(0xFF64D2FF),
-              label: AppLocalizations.of(context)!.circularDesignLabel,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)!.circularDesignSubtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isDark
-                          ? AppTheme.darkSecondaryText
-                          : AppTheme.lightSecondaryText,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Spacer(),
-                      CupertinoSwitch(
-                        value: _liquidGlass,
-                        activeTrackColor: const Color(0xFF64D2FF),
-                        onChanged: (value) async {
-                          setState(() => _liquidGlass = value);
-                          await themeService.setLiquidGlass(value);
-                        },
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildVolumeSliderToggle() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFF007AFF), Color(0xFF5AC8FA)],
-        icon: CupertinoIcons.speaker_2,
-      ),
-      title: Text(
-        AppLocalizations.of(context)!.showVolumeSlider,
-        style: const TextStyle(fontSize: 16),
-      ),
-      subtitle: Text(
-        AppLocalizations.of(context)!.showVolumeSliderSubtitle,
-        style: TextStyle(
-          fontSize: 13,
-          color: context.isDark
-              ? AppTheme.darkSecondaryText
-              : AppTheme.lightSecondaryText,
-        ),
-      ),
-      trailing: CupertinoSwitch(
-        value: _showVolumeSlider,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          setState(() => _showVolumeSlider = value);
-          await _playerUiSettings.setShowVolumeSlider(value);
-        },
       ),
     );
   }

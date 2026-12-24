@@ -38,8 +38,6 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 16),
       children: [
-        _buildActiveServerCard(context, authProvider, currentConfig, isYoutube),
-        const SizedBox(height: 24),
         _buildSavedServersSection(context, authProvider, currentConfig),
         if (!isYoutube) ...[
           const SizedBox(height: 24),
@@ -67,226 +65,47 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
     );
   }
 
-  Widget _buildActiveServerCard(
-    BuildContext context,
-    AuthProvider authProvider,
-    ServerConfig? config,
-    bool isYoutube,
-  ) {
-    final isDark = context.isDark;
-
-    final (IconData icon, List<Color> gradient, String serviceLabel) = isYoutube
-        ? (
-            CupertinoIcons.play_rectangle_fill,
-            const [Color(0xFFFF3B30), Color(0xFFFF453A)],
-            'Web Stream'
-          )
-        : config?.isJellyfin == true
-            ? (
-                CupertinoIcons.tv_fill,
-                const [Color(0xFF00A4DC), Color(0xFF0077A3)],
-                'Jellyfin'
-              )
-            : (
-                CupertinoIcons.music_note_2,
-                const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                config?.serverType ?? 'Navidrome / Subsonic'
-              );
-
+  /// Zustand der Verbindung, steht neben dem Namen des verbundenen Servers.
+  Widget _buildStatusBadge(AuthProvider authProvider) {
     final l10n = AppLocalizations.of(context)!;
-    final serverName = config?.displayServerName ?? serviceLabel;
-    final displayUrl = config?.displayUrl ??
-        (isYoutube ? 'Web Stream' : l10n.serverStatusNotConnected);
-
-    final isConnected = authProvider.state == AuthState.authenticated;
-    final isAuthenticating = authProvider.state == AuthState.authenticating;
+    final (String text, Color color) = switch (authProvider.state) {
+      AuthState.authenticated => (
+          l10n.serverStatusConnected,
+          const Color(0xFF34C759)
+        ),
+      AuthState.authenticating => (l10n.serverStatusConnecting, Colors.orange),
+      _ => (l10n.serverStatusOffline, Colors.orange),
+    };
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: isDark ? AppTheme.darkSurface : Colors.white,
+        color: color.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(
-          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
-      child: Column(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: gradient,
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Icon(icon, color: Colors.white, size: 24),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              serverName,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: (isConnected
-                                      ? const Color(0xFF34C759)
-                                      : Colors.orange)
-                                  .withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  CupertinoIcons.circle_fill,
-                                  size: 6,
-                                  color: isConnected
-                                      ? const Color(0xFF34C759)
-                                      : Colors.orange,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  isConnected
-                                      ? l10n.serverStatusConnected
-                                      : isAuthenticating
-                                          ? l10n.serverStatusConnecting
-                                          : l10n.serverStatusOffline,
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
-                                    color: isConnected
-                                        ? const Color(0xFF34C759)
-                                        : Colors.orange,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              displayUrl,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: isDark
-                                    ? AppTheme.darkSecondaryText
-                                    : AppTheme.lightSecondaryText,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.tonalIcon(
-                  onPressed: () => ServerSwitcherSheet.show(context),
-                  icon: const Icon(CupertinoIcons.arrow_2_squarepath, size: 14),
-                  label: Text(l10n.switchServerButton),
-                  style: FilledButton.styleFrom(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6)),
-                  ),
-                ),
-              ],
+          Icon(CupertinoIcons.circle_fill, size: 6, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.bold,
+              color: color,
+              letterSpacing: 0.3,
             ),
           ),
-          if (!isYoutube && config != null) ...[
-            Divider(
-                height: 1,
-                color: isDark ? AppTheme.darkDivider : AppTheme.lightDivider),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(CupertinoIcons.person_fill,
-                      size: 14,
-                      color: isDark ? Colors.white54 : Colors.black45),
-                  const SizedBox(width: 6),
-                  Text(
-                    config.username,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: isDark ? Colors.white70 : Colors.black87,
-                    ),
-                  ),
-                  if (config.lanUrl != null && config.lanUrl!.isNotEmpty) ...[
-                    const Spacer(),
-                    Icon(CupertinoIcons.wifi,
-                        size: 14,
-                        color: isDark ? Colors.white54 : Colors.black45),
-                    const SizedBox(width: 4),
-                    Text(
-                      'LAN: ${config.lanUrl}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isDark ? Colors.white54 : Colors.black45,
-                      ),
-                    ),
-                  ],
-                  if (config.serverVersion != null &&
-                      config.serverVersion!.isNotEmpty) ...[
-                    const Spacer(),
-                    Icon(CupertinoIcons.info_circle,
-                        size: 14,
-                        color: isDark ? Colors.white54 : Colors.black45),
-                    const SizedBox(width: 6),
-                    Text(
-                      'v${config.serverVersion}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white54 : Colors.black45,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
         ],
       ),
+    );
+  }
+
+  void _editServer(ServerConfig profile, {required bool isActive}) {
+    NavigationHelper.push(
+      context,
+      AddServerScreen(editProfile: profile, editIsActive: isActive),
     );
   }
 
@@ -303,11 +122,15 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
       builder: (context, snapshot) {
         var profiles = snapshot.data ?? [];
         if (currentConfig != null &&
-            !profiles.any((p) =>
-                (p.isYoutube && currentConfig.isYoutube) ||
-                (p.serverUrl == currentConfig.serverUrl &&
-                    p.username == currentConfig.username))) {
+            !profiles.any((p) => p.isSameAccount(currentConfig))) {
           profiles = [currentConfig, ...profiles];
+        }
+        // 1.28.0: Der verbundene Server steht nur noch hier in der Liste.
+        var activeIndex =
+            profiles.indexWhere((p) => p.isSameProfile(currentConfig));
+        if (activeIndex < 0) {
+          activeIndex =
+              profiles.indexWhere((p) => p.isSameAccount(currentConfig));
         }
 
         return Column(
@@ -363,11 +186,27 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                 borderRadius: BorderRadius.circular(6),
                 child: Column(
                   children: [
-                    ...profiles.map((profile) {
-                      final isActive = (profile.isYoutube &&
-                              currentConfig?.isYoutube == true) ||
-                          (currentConfig?.serverUrl == profile.serverUrl &&
-                              currentConfig?.username == profile.username);
+                    ...profiles.indexed.map((entry) {
+                      final (index, profile) = entry;
+                      final isActive = index == activeIndex;
+                      // Der aktive Stand ist neuer als das Profil.
+                      final shown = isActive ? currentConfig! : profile;
+                      final canEdit = !profile.isYoutube && !profile.isLocal;
+                      final details = [
+                        if (canEdit) shown.username,
+                        if (shown.lanUrl?.isNotEmpty == true)
+                          'LAN: ${shown.lanUrl}',
+                        if (canEdit && shown.serverVersion?.isNotEmpty == true)
+                          'v${shown.serverVersion}',
+                        if (shown.hasTagEditor)
+                          'Tag-Editor: ${Uri.tryParse(shown.normalizedTagEditorUrl!)?.host ?? shown.tagEditorUrl}',
+                      ].join(' · ');
+                      final subtitleStyle = TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? AppTheme.darkSecondaryText
+                            : AppTheme.lightSecondaryText,
+                      );
 
                       final (
                         IconData pIcon,
@@ -402,51 +241,63 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                               ),
                               child: Icon(pIcon, color: Colors.white, size: 18),
                             ),
-                            title: Text(
-                              profile.displayServerName,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: isActive
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                            subtitle: Text(
-                              profile.displayUrl,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: isDark
-                                    ? AppTheme.darkSecondaryText
-                                    : AppTheme.lightSecondaryText,
-                              ),
-                            ),
-                            trailing: isActive
-                                ? Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF34C759)
-                                          .withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(6),
+                            title: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    shown.displayServerName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: isActive
+                                          ? FontWeight.bold
+                                          : FontWeight.w500,
                                     ),
-                                    child: Text(
-                                      l10n.serverActiveBadge,
-                                      style: const TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF34C759),
-                                      ),
-                                    ),
-                                  )
-                                : Icon(
+                                  ),
+                                ),
+                                if (isActive) ...[
+                                  const SizedBox(width: 6),
+                                  _buildStatusBadge(authProvider),
+                                ],
+                              ],
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(shown.displayUrl, style: subtitleStyle),
+                                if (details.isNotEmpty)
+                                  Text(details, style: subtitleStyle),
+                              ],
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!isActive)
+                                  Icon(
                                     CupertinoIcons.arrow_2_squarepath,
                                     size: 16,
                                     color: isDark
                                         ? Colors.white38
                                         : Colors.black38,
                                   ),
+                                if (canEdit)
+                                  IconButton(
+                                    tooltip: 'Bearbeiten',
+                                    icon: const Icon(CupertinoIcons.pencil,
+                                        size: 20),
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black54,
+                                    onPressed: () => _editServer(profile,
+                                        isActive: isActive),
+                                  ),
+                              ],
+                            ),
                             onTap: isActive
-                                ? null
+                                ? (canEdit
+                                    ? () => _editServer(profile, isActive: true)
+                                    : null)
                                 : () async {
                                     final playerProvider =
                                         Provider.of<PlayerProvider>(context,
@@ -459,7 +310,7 @@ class _SettingsServerTabState extends State<SettingsServerTab> {
                                     await libraryProvider.refresh();
                                   },
                           ),
-                          if (profile != profiles.last)
+                          if (index != profiles.length - 1)
                             Divider(
                                 height: 1,
                                 color: isDark

@@ -39,6 +39,30 @@ class ServerConfig {
     this.tagEditorApiKey,
   });
 
+  /// Gleicher Server und Benutzer, unabhängig vom Profilnamen.
+  bool isSameAccount(ServerConfig? other) =>
+      other != null &&
+      ((isYoutube && other.isYoutube) ||
+          (serverFamily == other.serverFamily &&
+              serverUrl == other.serverUrl &&
+              username == other.username));
+
+  bool isSameProfile(ServerConfig? other) =>
+      isSameAccount(other) &&
+      (isYoutube || (name ?? '') == (other!.name ?? ''));
+
+  /// 1.28.0: Ändert sich etwas davon, muss die Verbindung geprüft werden.
+  bool hasSameConnection(ServerConfig other) =>
+      isSameAccount(other) &&
+      (lanUrl ?? '') == (other.lanUrl ?? '') &&
+      password == other.password &&
+      useLegacyAuth == other.useLegacyAuth &&
+      allowSelfSignedCertificates == other.allowSelfSignedCertificates &&
+      customCertificatePath == other.customCertificatePath &&
+      clientCertificatePath == other.clientCertificatePath &&
+      (clientCertificatePassword ?? '') ==
+          (other.clientCertificatePassword ?? '');
+
   bool get isJellyfin => serverFamily == 'jellyfin';
   bool get isYoutube => serverFamily == 'youtube';
   bool get isLocal => serverType == 'local' || serverFamily == 'local';

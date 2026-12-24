@@ -306,6 +306,23 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _updateAndroidAuto();
   }
 
+  /// 1.28.0: Nach geänderten Serverdaten. Die geladenen Titel zeigen noch auf
+  /// die alte Adresse, also an derselben Stelle neu laden.
+  Future<void> reloadQueueSources() async {
+    if (_queue.isEmpty ||
+        _currentIndex < 0 ||
+        _isPlayingRadio ||
+        _jukeboxService.enabled ||
+        _castService.isConnected ||
+        _upnpService.isConnected) {
+      return;
+    }
+    final wasPlaying = _isPlaying;
+    await _loadQueuePaused(List<Song>.of(_queue),
+        _currentIndex.clamp(0, _queue.length - 1), _position);
+    if (wasPlaying) await play();
+  }
+
   /// Löscht eine Warteschlange. War es die gespielte, wird die benachbarte
   /// (pausiert) geladen; gibt es keine mehr, wird der Player geleert.
   Future<void> deleteQueue(String id) async {

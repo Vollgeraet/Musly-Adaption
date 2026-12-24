@@ -10,7 +10,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:musly/providers/providers.dart';
 import 'package:musly/services/local_music_service.dart';
 import 'package:musly/services/recommendation_service.dart';
-import 'package:musly/services/theme_service.dart';
 import 'package:musly/services/update_service.dart';
 import 'package:musly/services/usage_time_service.dart';
 import 'package:musly/theme/app_theme.dart';
@@ -519,7 +518,6 @@ class _MainScreenState extends State<MainScreen> {
       );
     }
 
-    final bool liquidGlass = Provider.of<ThemeService>(context).liquidGlass;
     return Selector<PlayerProvider, bool>(
       selector: (_, p) => p.currentSong != null || p.isPlayingRadio,
       builder: (context, hasCurrentSong, _) {
@@ -677,9 +675,7 @@ class _MainScreenState extends State<MainScreen> {
                     children: [
                       // MiniPlayer entfernt: der "Player"-Tab in der
                       // Navigationsleiste übernimmt diese Rolle bereits.
-                      liquidGlass
-                          ? _buildGlassBottomNav(context)
-                          : _buildBottomNav(context),
+                      _buildBottomNav(context),
                     ],
                   ),
                 ),
@@ -713,130 +709,6 @@ class _MainScreenState extends State<MainScreen> {
     }
 
     SystemNavigator.pop();
-  }
-
-  Widget _buildGlassBottomNav(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.primary;
-    final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final l10n = AppLocalizations.of(context)!;
-
-    final items = [
-      (
-        icon: Icons.queue_music_rounded, // v182
-        activeIcon: Icons.queue_music_rounded,
-        label: 'Warteschlange',
-      ),
-      (
-        icon: CupertinoIcons.play_circle,
-        activeIcon: CupertinoIcons.play_circle_fill,
-        label: 'Player',
-      ),
-      (
-        icon: Icons.library_music_outlined, // v137
-        activeIcon: Icons.library_music_rounded,
-        label: l10n.library,
-      ),
-      (
-        icon: CupertinoIcons.search,
-        activeIcon: CupertinoIcons.search,
-        label: l10n.search,
-      ),
-    ];
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, 4, 12, safeBottom > 0 ? safeBottom : 12),
-      child: Container(
-        height: 62,
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xF018181A) : const Color(0xF5FFFFFF),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.black.withValues(alpha: 0.08),
-            width: 0.8,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: List.generate(items.length, (idx) {
-            final item = items[idx];
-            final isSelected = _currentIndex == idx;
-            return Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  final navigatorState =
-                      NavigationHelper.mobileNavigatorKey.currentState;
-                  navigatorState?.popUntil((route) => route.isFirst);
-
-                  if (idx == 3) {
-                    final now = DateTime.now();
-                    if (now.difference(_lastSearchTap).inSeconds > 3) {
-                      _searchTapCount = 0;
-                    }
-                    _searchTapCount++;
-                    _lastSearchTap = now;
-                    if (_searchTapCount >= 11) {
-                      _searchTapCount = 0;
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const FantasyScreen(),
-                        ),
-                      );
-                      return;
-                    }
-                    GlobalSearchScreen.open(context);
-                    return;
-                  } else {
-                    _searchTapCount = 0;
-                  }
-
-                  _popLibraryIfReselected(idx);
-                  _goToTab(idx);
-                },
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 150),
-                      child: Icon(
-                        isSelected ? item.activeIcon : item.icon,
-                        key: ValueKey(isSelected),
-                        color: isSelected
-                            ? accent
-                            : (isDark ? Colors.white54 : Colors.black38),
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      item.label,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight:
-                            isSelected ? FontWeight.w600 : FontWeight.w400,
-                        color: isSelected
-                            ? accent
-                            : (isDark ? Colors.white54 : Colors.black38),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }),
-        ),
-      ),
-    );
   }
 
   /// Menü unten rechts (Drei-Punkte-Eintrag der Navigationsleiste).

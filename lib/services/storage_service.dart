@@ -294,6 +294,45 @@ class StorageService {
     await prefs.setString(_serverProfilesKey, jsonEncode(safeProfiles));
   }
 
+  /// 1.28.0: Ersetzt das gespeicherte Profil [old] an derselben Stelle durch
+  /// [updated], auch wenn sich Adresse, Benutzer oder Name geändert haben.
+  Future<void> replaceProfile(ServerConfig old, ServerConfig updated) async {
+    final profiles = await getSavedProfiles();
+    var idx = profiles.indexWhere((p) => p.isSameProfile(old));
+    if (idx < 0) idx = profiles.indexWhere((p) => p.isSameAccount(old));
+    if (idx >= 0) {
+      final oldKey = _profileKey(profiles[idx]);
+      if (oldKey != _profileKey(updated)) {
+        await _safeSecureDelete('server_profile_pwd_$oldKey');
+        await _safeSecureDelete('server_profile_token_$oldKey');
+        await _safeSecureDelete('server_profile_cert_pwd_$oldKey');
+        profiles[idx] = updated;
+        // Gab es schon ein Profil mit den neuen Daten, bleibt nur dieses.
+        final seen = <String>{};
+        profiles.retainWhere((p) => seen.add(_profileKey(p)));
+        final prefs = await _prefs;
+        await prefs.setString(
+            _serverProfilesKey,
+            jsonEncode(profiles.map((p) {
+              final map = p.toJson();
+              map['password'] = '';
+              map['apiToken'] = null;
+              map['clientCertificatePassword'] = null;
+              return map;
+            }).toList()));
+      }
+    }
+    // Schreibt Passwörter und die restlichen Angaben.
+    await saveProfile(updated);
+  }
+
+  /// Entfernt ein hinterlegtes Passwort des Client-Zertifikats.
+  Future<void> forgetClientCertPassword(ServerConfig config,
+      {required bool active}) async {
+    if (active) await _safeSecureDelete('server_cert_pwd_active');
+    await _safeSecureDelete('server_profile_cert_pwd_${_profileKey(config)}');
+  }
+
   Future<bool> hasYoutubeProfile() async {
     if (!kIsWeb && Platform.isIOS) return false;
     final profiles = await getSavedProfiles();

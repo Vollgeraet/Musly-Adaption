@@ -323,7 +323,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> renameProfile(ServerConfig profile, String newName) async {
     final updated = profile.copyWith(name: newName);
-    await _storageService.saveProfile(updated);
+    await _storageService.replaceProfile(profile, updated);
     if (_config?.serverUrl == profile.serverUrl &&
         _config?.username == profile.username &&
         _config?.serverFamily == profile.serverFamily) {
@@ -331,6 +331,80 @@ class AuthProvider extends ChangeNotifier {
       await _storageService.saveServerConfig(updated);
     }
     notifyListeners();
+  }
+
+  /// 1.28.0: Speichert die bearbeiteten Angaben eines Servers. Beim gerade
+  /// verbundenen Server wird eine geänderte Verbindung vorher geprüft; klappt
+  /// sie nicht, bleibt alles beim Alten. [force] speichert ohne Prüfung.
+  /// Rückgabe: Fehlertext oder null.
+  Future<String?> updateProfile(
+    ServerConfig profile,
+    ServerConfig updated, {
+    required bool isActive,
+    bool force = false,
+  }) async {
+    final previous = isActive ? _config! : profile;
+    final connectionChanged = !previous.hasSameConnection(updated);
+    var next = updated;
+
+    if (connectionChanged && !force) {
+      String? error;
+      try {
+        if (next.isJellyfin) {
+          final auth = await (JellyfinService()..configure(next))
+              .authenticate(next.username, next.password);
+          final token = auth?['AccessToken'] as String?;
+          final userId =
+              (auth?['User'] as Map<String, dynamic>?)?['Id'] as String?;
+          if (token == null || userId == null) {
+            error = 'Jellyfin authentication failed. Check your credentials.';
+          } else {
+            next = next.copyWith(apiToken: token, userId: userId);
+          }
+        }
+        if (error == null && isActive) {
+          await _subsonicService.configure(next);
+          final ping = await _subsonicService.pingWithError().timeout(
+                const Duration(seconds: 15),
+                onTimeout: () =>
+                    PingResult(success: false, error: 'Connection timed out'),
+              );
+          if (ping.success) {
+            next = next.copyWith(
+              serverType: ping.serverType,
+              serverVersion: ping.serverVersion,
+            );
+          } else {
+            error = _formatError(ping.error ?? 'Failed to connect to server');
+          }
+        }
+      } catch (e) {
+        error = _formatError(e);
+      }
+      if (error != null) {
+        if (isActive) await _subsonicService.configure(previous);
+        return error;
+      }
+    }
+
+    if (next.clientCertificatePassword?.isNotEmpty != true &&
+        previous.clientCertificatePassword?.isNotEmpty == true) {
+      await _storageService.forgetClientCertPassword(profile,
+          active: isActive);
+    }
+    if (isActive) {
+      await _subsonicService.configure(next);
+      _config = next;
+      await _storageService.saveServerConfig(next);
+      if (connectionChanged &&
+          !force &&
+          _state == AuthState.serverUnreachable) {
+        _state = AuthState.authenticated;
+      }
+    }
+    await _storageService.replaceProfile(profile, next);
+    notifyListeners();
+    return null;
   }
 
   Future<bool> connectYtStream() async {
