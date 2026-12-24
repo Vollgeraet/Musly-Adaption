@@ -8,6 +8,7 @@ import 'package:musly/widgets/widgets.dart';
 import 'album_screen.dart';
 import 'package:musly/services/offline_service.dart';
 import '../../widgets/common/queue_source_name.dart';
+import 'package:musly/widgets/common/song_row.dart';
 
 class ArtistScreen extends StatefulWidget {
   final String artistId;
@@ -362,7 +363,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
                     ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemExtent: 68.0,
+                      itemExtent: SongRow.height,
                       itemCount: _topSongs.take(5).length,
                       itemBuilder: (context, index) {
                         final song = _topSongs[index];

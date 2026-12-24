@@ -6,6 +6,7 @@ import '../../services/offline_service.dart';
 import '../../widgets/widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../detail/album_screen.dart';
+import 'package:musly/widgets/common/song_row.dart';
 
 class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({super.key});
@@ -101,7 +102,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 150),
-      itemExtent: 68.0,
+      itemExtent: SongRow.height,
       itemCount: _downloadedSongs.length,
       itemBuilder: (context, index) {
         final song = _downloadedSongs[index];

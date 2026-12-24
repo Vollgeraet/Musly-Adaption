@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../widgets/common/song_tile.dart';
+import 'package:musly/widgets/common/song_row.dart';
 
 /// v104: Vollbild-Suche aus der Navigationsleiste. Sucht wie die Suchleiste
 /// bei "Alle Titel" in allen Songs (Titel, Interpret, Album), zeigt die
@@ -148,7 +149,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   : (results.isEmpty
                       ? const Center(child: Text('Keine Treffer'))
                       : ListView.builder(
-                          itemExtent: 68,
+                          itemExtent: SongRow.height,
                           itemCount: results.length,
                           itemBuilder: (context, i) => SongTile(
                             key: ValueKey(results[i].id),

@@ -9,6 +9,7 @@ import 'package:musly/widgets/widgets.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'album_screen.dart';
 import '../../widgets/common/queue_source_name.dart';
+import 'package:musly/widgets/common/song_row.dart';
 
 class GenreScreen extends StatefulWidget {
   final String genre;
@@ -185,7 +186,7 @@ class _GenreScreenState extends State<GenreScreen>
     }
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 100),
-      itemExtent: 68.0,
+      itemExtent: SongRow.height,
       itemCount: _songs!.length,
       itemBuilder: (context, index) {
         return SongTile(

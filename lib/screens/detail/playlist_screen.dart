@@ -27,6 +27,7 @@ import 'package:musly/utils/screen_helper.dart';
 import '../../widgets/common/queue_source_name.dart';
 import '../../widgets/common/menu_icons.dart';
 import '../../widgets/modals/queue_picker_dialog.dart';
+import 'package:musly/widgets/common/song_row.dart';
 
 class PlaylistScreen extends StatefulWidget {
   final String playlistId;
@@ -1213,7 +1214,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                     )
                   else
                     SliverFixedExtentList(
-                      itemExtent: 68.0,
+                      itemExtent: SongRow.height,
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           final song = displaySongs[index];

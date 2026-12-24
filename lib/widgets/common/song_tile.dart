@@ -9,6 +9,7 @@ import 'quick_long_press.dart';
 import 'row_ripple.dart';
 import 'selection_cover.dart';
 import 'song_more_icon.dart';
+import 'song_row.dart';
 import 'song_selection.dart' show SongSelectionController, selectedRowColor;
 import 'animated_equalizer.dart';
 import 'queue_source_name.dart';
@@ -71,15 +72,15 @@ class SongTile extends StatelessWidget {
         final isSel = selected ?? sel.isSelected(song.id);
         final tile = QuickLongPress(
           onLongPress: onLongPress ?? () => sel.startOrToggle(song),
-          child: Theme(
+          child: showArtwork
+              ? _buildRow(context, sel, isPlaying, selMode, isSel, isDark)
+              : Theme(
           data: RowRipple.themeOf(context),
           child: ListTile(
           tileColor: isSel ? selectedRowColor(context) : null,
           dense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          // v178: 10 px zwischen Cover und Text.
-          horizontalTitleGap: showArtwork ? 10 : null,
           // 1.37.0: Während der Auswahl zeigt jede Zeile ein Kästchen.
           leading: selMode
               ? SelectionCover(
@@ -149,11 +150,52 @@ class SongTile extends StatelessWidget {
     );
   }
 
-  Widget? _buildLeading(BuildContext context, bool isPlaying) {
+  /// 1.37.7: Zeile mit Cover, in der Höhe von [SongRow]. Ohne Cover (im Album)
+  /// bleibt es beim ListTile.
+  Widget _buildRow(BuildContext context, SongSelectionController sel,
+      bool isPlaying, bool selMode, bool isSel, bool isDark) {
+    return InkWell(
+      splashFactory: RowRipple.factory,
+      splashColor: RowRipple.colorOf(context),
+      highlightColor: Colors.transparent,
+      onTap: onTap ??
+          (sel.active ? () => sel.toggle(song) : () => _playSong(context)),
+      child: Ink(
+        color: isSel ? selectedRowColor(context) : null,
+        child: SafeArea(
+          top: false,
+          bottom: false,
+          minimum: const EdgeInsets.only(left: 12, right: 16),
+          child: SongRow(
+            song: song,
+            color: isPlaying
+                ? context.accentColor
+                : (isDark ? Colors.white : Colors.black87),
+            durationColor: isPlaying ? context.accentColor : Colors.grey,
+            titleWeight: isPlaying ? FontWeight.w600 : FontWeight.w400,
+            // 1.37.0: Während der Auswahl zeigt jede Zeile ein Kästchen.
+            cover: (size) => selMode
+                ? SelectionCover(
+                    coverArt: song.coverArt, selected: isSel, size: size)
+                : _buildLeading(context, isPlaying, size: size) ??
+                    const SizedBox.shrink(),
+            trailing: trailing ??
+                IconButton(
+                  icon: const SongMoreIcon(size: 24), // v135
+                  onPressed: () => _showOptions(context),
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget? _buildLeading(BuildContext context, bool isPlaying,
+      {double size = 44}) {
     if (isPlaying) {
       return SizedBox(
-        width: 44,
-        height: 44,
+        width: size,
+        height: size,
         child: Center(
           child: AnimatedEqualizer(
             color: context.accentColor,
@@ -179,7 +221,7 @@ class SongTile extends StatelessWidget {
     if (showArtwork) {
       return AlbumArtwork(
         coverArt: song.coverArt,
-        size: 44,
+        size: size,
         borderRadius: 6,
       );
     }

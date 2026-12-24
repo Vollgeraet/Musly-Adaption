@@ -10,7 +10,6 @@ import '../../providers/player_provider.dart';
 import '../../services/queue_manager.dart';
 import '../../services/subsonic_service.dart';
 import '../../theme/app_theme.dart';
-import '../../utils/formatters.dart';
 import '../../widgets/common/album_artwork.dart';
 import '../../widgets/common/floating_toast.dart';
 import '../../widgets/common/song_list_header.dart';
@@ -24,6 +23,7 @@ import '../../utils/sort_text.dart';
 import '../../widgets/common/quick_long_press.dart';
 import '../../widgets/common/row_ripple.dart';
 import '../../widgets/common/selection_cover.dart';
+import '../../widgets/common/song_row.dart';
 
 const _miSansFallback = ['MiSans VF', 'mipro', 'miui', 'sans-serif'];
 const Color _menuColor = Color(0xFF323232);
@@ -56,7 +56,7 @@ class QueueTab extends StatefulWidget {
 class _QueueTabState extends State<QueueTab> {
   // 1.23.12: 1 px zwischen den Songs; Zeile 69 = Cover 66 + Rand je 1 px
   // + je 0,5 px Abstand oben/unten.
-  static const double _rowH = 68; // 1.23.16: wie in den Playlists
+  static const double _rowH = SongRow.height; // wie in den Playlists
 
   final ScrollController _scroll = ScrollController();
   final TextEditingController _search = TextEditingController();
@@ -872,11 +872,6 @@ class _QueueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final accent = context.accentColor;
     final text = isCurrent ? accent : Colors.white;
-    // 1.23.15: Interpret/Album wie der Titel; nur die Dauer bleibt grau.
-    final sub = isCurrent ? accent : Colors.grey;
-    final dur = (song.duration ?? 0) > 0
-        ? FormatUtils.formatSeconds(song.duration)
-        : '';
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
       decoration: BoxDecoration(
@@ -900,60 +895,34 @@ class _QueueRow extends StatelessWidget {
                 index: index,
                 enabled: !selMode,
                 child: SizedBox(
-                  width: 42,
+                  width: 38,
                   height: double.infinity,
                   child: Icon(Icons.drag_handle_rounded,
                       color: isCurrent ? accent : Colors.white, size: 24),
                 ),
               ),
-              // 1.23.16: Maße wie SongTile in den Playlists (Zeile 68,
-              // Cover 44, Abstand 10, Schrift 15/12).
-              if (selMode)
-                SelectionCover(coverArt: song.coverArt, selected: selected)
-              else
-                AlbumArtwork(
-                    coverArt: song.coverArt, size: 44, borderRadius: 6),
-              const SizedBox(width: 10),
+              // 1.37.7: gemeinsamer Aufbau mit den Playlists.
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(song.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _font(15, color: text)),
-                    Text(song.artist ?? '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _font(12,
-                            weight: FontWeight.w300, color: text)),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(song.album ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _font(12,
-                                  weight: FontWeight.w300,
-                                  color: text)),
-                        ),
-                        if (dur.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Text(dur,
-                              style: _font(12,
-                                  weight: FontWeight.w300,
-                                  color: sub)),
-                        ],
-                      ],
-                    ),
-                  ],
+                child: SongRow(
+                  song: song,
+                  color: text,
+                  // 1.23.15: nur die Dauer ist grau.
+                  durationColor: isCurrent ? accent : Colors.grey,
+                  // Rand der Zeile und Rahmen des laufenden Titels.
+                  inset: isCurrent ? 1.5 : 0.5,
+                  cover: (size) => selMode
+                      ? SelectionCover(
+                          coverArt: song.coverArt,
+                          selected: selected,
+                          size: size)
+                      : AlbumArtwork(
+                          coverArt: song.coverArt, size: size, borderRadius: 6),
+                  trailing: IconButton(
+                    icon: SongMoreIcon(
+                        size: 24, color: isCurrent ? accent : Colors.white),
+                    onPressed: onMore,
+                  ),
                 ),
-              ),
-              IconButton(
-                icon: SongMoreIcon(
-                    size: 24, color: isCurrent ? accent : Colors.white),
-                onPressed: onMore,
               ),
             ],
           ),

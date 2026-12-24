@@ -12,6 +12,7 @@ import '../../widgets/common/song_list_header.dart';
 import '../../widgets/widgets.dart';
 import '../../widgets/common/menu_icons.dart';
 import '../../widgets/modals/queue_picker_dialog.dart';
+import 'package:musly/widgets/common/song_row.dart';
 
 /// Zeigt eine feste Liste von Songs (aktuell für "Alle Titel" und
 /// "Zuletzt hinzugefügt" aus der Bibliothek) mit demselben Layout wie
@@ -273,7 +274,7 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
                   )
                 else
                   SliverFixedExtentList(
-                    itemExtent: 68.0,
+                    itemExtent: SongRow.height,
                     delegate: SliverChildBuilderDelegate(
                       (context, index) {
                         final song = displaySongs[index];
