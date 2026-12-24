@@ -15,6 +15,14 @@ const localAudioExtensions = {
   '.wav', '.weba', '.mka', '.amr', '.ac3', '.wma',
 };
 
+/// Zusätzlich, wenn der Musly-Decoder gewählt ist. Android selbst spielt sie
+/// nicht ab.
+const localDecoderExtensions = {
+  '.aif', '.aifc', '.aiff', '.alac', '.ape', '.au', '.awb', '.caf', //
+  '.dff', '.dsf', '.dts', '.mpc', '.mp2', '.ra', '.tak', '.tta', '.wma',
+  '.wv',
+};
+
 /// Zusätzlich, wenn "Videodateien scannen" an ist.
 const localVideoExtensions = {
   '.mp4', '.m4v', '.mkv', '.webm', '.3gp', '.mov', '.ts', //
@@ -98,6 +106,7 @@ class LocalScanRules {
   final bool hiddenFolders;
   final bool nomediaFolders;
   final bool videos;
+  final bool muslyDecoder;
 
   const LocalScanRules({
     required this.roots,
@@ -105,10 +114,12 @@ class LocalScanRules {
     this.hiddenFolders = false,
     this.nomediaFolders = false,
     this.videos = false,
+    this.muslyDecoder = false,
   });
 
   bool isAudio(String path) {
     final ext = p.extension(path).toLowerCase();
+    if (muslyDecoder && localDecoderExtensions.contains(ext)) return true;
     // WMA kann der Player von Android nicht abspielen.
     if (ext == '.wma' && Platform.isAndroid) return false;
     return localAudioExtensions.contains(ext) ||

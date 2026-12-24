@@ -63,6 +63,15 @@ public class MainMethodCallHandler implements MethodCallHandler {
             result.success(new HashMap<String, Object>());
             break;
         }
+        case "muslyDecoder": {
+            // Musly 1.32.0: Decoder waehlen und abfragen, was moeglich ist.
+            MuslyDecoder.setEnabled(Boolean.TRUE.equals(call.argument("enabled")));
+            Map<String, Object> state = new HashMap<>();
+            state.put("available", MuslyDecoder.isAvailable());
+            state.put("systemFormats", MuslyDecoder.systemFormats());
+            result.success(state);
+            break;
+        }
         default:
             result.notImplemented();
             break;

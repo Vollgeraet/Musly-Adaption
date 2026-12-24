@@ -11,6 +11,7 @@ import '../models/song.dart';
 import '../models/album.dart';
 import '../models/artist.dart';
 import 'library_database_service.dart';
+import 'decoder_service.dart';
 import 'local_scan_worker.dart';
 
 /// Warum ein bekannter Titel gerade nicht in der Bibliothek ist.
@@ -283,6 +284,7 @@ class LocalMusicService extends ChangeNotifier {
         hiddenFolders: scanHiddenFolders,
         nomediaFolders: scanNomediaFolders,
         videos: scanVideos,
+        muslyDecoder: DecoderService.instance.musly,
       );
 
   Future<void>? _initializing;

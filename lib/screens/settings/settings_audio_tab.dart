@@ -17,6 +17,7 @@ import 'package:musly/utils/context_extensions.dart';
 import 'package:musly/services/crossfade_service.dart';
 
 import 'audio_focus_sections.dart';
+import 'decoder_section.dart';
 
 class SettingsAudioTab extends StatefulWidget {
   const SettingsAudioTab({super.key});
@@ -112,6 +113,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
             ],
           ],
         ),
+        const SizedBox(height: 24),
+        const DecoderSection(),
         if (!isYoutube) ...[
           const SizedBox(height: 24),
           _buildTranscodingSection(),

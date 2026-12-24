@@ -629,13 +629,25 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         return extractorsFactory;
     }
 
+    /** Musly: Titel der Mediathek auf Wunsch mit dem eigenen Decoder lesen. */
+    private ProgressiveMediaSource.Factory progressiveFactory(Map<?, ?> map) {
+        final DataSource.Factory dataSourceFactory = buildDataSourceFactory(mapGet(map, "headers"));
+        final Uri uri = Uri.parse((String)map.get("uri"));
+        if (MuslyDecoder.useFor(uri)) {
+            return new ProgressiveMediaSource.Factory(
+                MuslyExtractor.PLACEHOLDER,
+                playerId -> new MuslyExtractor(uri, dataSourceFactory));
+        }
+        return new ProgressiveMediaSource.Factory(dataSourceFactory, buildExtractorsFactory(mapGet(map, "options")));
+    }
+
     @SuppressWarnings("deprecation")
     private MediaSource decodeAudioSource(final Object json) {
         Map<?, ?> map = (Map<?, ?>)json;
         String id = (String)map.get("id");
         switch ((String)map.get("type")) {
         case "progressive":
-            return new ProgressiveMediaSource.Factory(buildDataSourceFactory(mapGet(map, "headers")), buildExtractorsFactory(mapGet(map, "options")))
+            return progressiveFactory(map)
                     .createMediaSource(new MediaItem.Builder()
                             .setUri(Uri.parse((String)map.get("uri")))
                             .setTag(id)
