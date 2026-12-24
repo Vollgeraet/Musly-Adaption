@@ -5,6 +5,7 @@ import '../../models/song.dart';
 import '../../models/playlist.dart';
 import '../../services/subsonic_service.dart';
 import '../../l10n/app_localizations.dart';
+import 'package:musly/services/advanced_settings.dart';
 
 class AddToMenu extends StatelessWidget {
   final Song song;
@@ -254,7 +255,8 @@ class _PlaylistSelectionBottomSheetState
                         color: Colors.grey.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: playlist.coverArt != null
+                      child: playlist.coverArt != null &&
+                              AdvancedSettings.instance.loadCovers
                           ? ClipRRect(
                               borderRadius: BorderRadius.circular(4),
                               child: CachedNetworkImage(

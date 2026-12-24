@@ -18,6 +18,7 @@ import 'package:musly/services/crossfade_service.dart';
 
 import 'audio_focus_sections.dart';
 import 'decoder_section.dart';
+import 'package:musly/widgets/common/musicolet_switch.dart';
 
 class SettingsAudioTab extends StatefulWidget {
   const SettingsAudioTab({super.key});
@@ -256,9 +257,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       title: Text(AppLocalizations.of(context)!.replayGainPreventClipping),
-      trailing: CupertinoSwitch(
+      trailing: MusicoletSwitch(
         value: _replayGainPreventClipping,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
         onChanged: (value) async {
           await _replayGainService.setPreventClipping(value);
           setState(() => _replayGainPreventClipping = value);
@@ -327,9 +327,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
                   : Colors.black.withValues(alpha: 0.5),
             ),
           ),
-          trailing: CupertinoSwitch(
+          trailing: MusicoletSwitch(
             value: _lrcLibFallback,
-            activeTrackColor: accent,
             onChanged: (v) async {
               final storage = StorageService();
               await storage.saveLrcLibFallback(v);
@@ -467,9 +466,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
                       : Colors.black.withValues(alpha: 0.5),
                 ),
               ),
-              trailing: CupertinoSwitch(
+              trailing: MusicoletSwitch(
                 value: player.gaplessEnabled,
-                activeTrackColor: accent,
                 onChanged: (_) => player.toggleGaplessPlayback(),
               ),
             ),
@@ -520,9 +518,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
                   : Colors.black.withValues(alpha: 0.5),
             ),
           ),
-          trailing: CupertinoSwitch(
+          trailing: MusicoletSwitch(
             value: _fadeEnabled,
-            activeTrackColor: Theme.of(context).colorScheme.primary,
             onChanged: (v) async {
               await _fadeSettingsService.setFadeEnabled(v);
               setState(() => _fadeEnabled = v);
@@ -618,9 +615,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
                 AppLocalizations.of(context)!.transcodingEnableSubtitle,
                 style: TextStyle(fontSize: 13, color: secondaryText),
               ),
-              trailing: CupertinoSwitch(
+              trailing: MusicoletSwitch(
                 value: ts.enabled,
-                activeTrackColor: accent,
                 onChanged: (v) => ts.setEnabled(v),
               ),
             ),
@@ -654,9 +650,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
                   AppLocalizations.of(context)!.smartTranscodingSubtitle,
                   style: TextStyle(fontSize: 13, color: secondaryText),
                 ),
-                trailing: CupertinoSwitch(
+                trailing: MusicoletSwitch(
                   value: ts.smartEnabled,
-                  activeTrackColor: accent,
                   onChanged: (v) => ts.setSmartEnabled(v),
                 ),
               ),

@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart';
 import '../models/song.dart';
 import 'subsonic_service.dart';
 import 'offline_service.dart';
+import 'advanced_settings.dart';
 
 bool _isLocalFile(String? s) {
   if (s == null || s.isEmpty) return false;
@@ -107,6 +108,7 @@ class PlaylistCoverService {
     required SubsonicService subsonicService,
   }) async {
     if (playlistId.isEmpty || songs.isEmpty) return null;
+    if (!AdvancedSettings.instance.loadCovers) return null;
     await init();
 
     final distinctCovers = <String>[];

@@ -1,12 +1,14 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:musly/providers/player_provider.dart';
 import 'package:musly/services/advanced_settings.dart';
 import 'package:musly/utils/song_sorting.dart';
 import 'package:musly/widgets/settings/settings_icon_badge.dart';
 import 'package:musly/widgets/settings/settings_section_card.dart';
 import 'package:musly/widgets/settings/settings_switch_tile.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
 
 import 'local_music/local_music_ui.dart';
 
@@ -35,12 +37,12 @@ class SettingsAdvancedTab extends StatelessWidget {
       builder: (context, _) => ListView(
         padding: const EdgeInsets.symmetric(vertical: 16),
         children: [
+          ..._display(context, s),
           ..._app(s),
           ..._playback(s),
           ..._queues(s),
           ..._search(s),
           ..._sorting(s),
-          ..._missing(),
           const SizedBox(height: 16),
         ],
       ),
@@ -255,11 +257,6 @@ class SettingsAdvancedTab extends StatelessWidget {
           onChanged: s.setLyricsQuery,
           reset: AdvancedSettings.defaultLyricsQuery,
         ),
-        const _MissingTile(
-          icon: CupertinoIcons.photo_fill,
-          title: 'Suchtext für Album-Cover',
-          subtitle: 'Musly kann noch keine Cover im Internet suchen.',
-        ),
       ]);
 
   List<Widget> _sorting(AdvancedSettings s) {
@@ -298,12 +295,49 @@ class SettingsAdvancedTab extends StatelessWidget {
     ]);
   }
 
-  List<Widget> _missing() => _section('Noch nicht verfügbar', const [
-        _MissingTile(
-          icon: CupertinoIcons.doc_text_fill,
-          title: 'Dateinamen statt Titel anzeigen',
-        ),
-      ]);
+  List<Widget> _display(BuildContext context, AdvancedSettings s) {
+    final player = context.read<PlayerProvider>();
+    return _section('Anzeige', [
+      SettingsSwitchTile(
+        icon: CupertinoIcons.doc_text_fill,
+        colors: _blue,
+        title: 'Dateinamen statt Titel anzeigen',
+        subtitle: 'Überall in der App, in der Benachrichtigung und in den '
+            'Widgets.',
+        value: s.showFileNames,
+        onChanged: (v) async {
+          await s.setShowFileNames(v);
+          player.tagDisplayChanged();
+          _redrawApp();
+        },
+      ),
+      SettingsSwitchTile(
+        icon: CupertinoIcons.photo_fill,
+        colors: _green,
+        title: 'Album-Cover laden',
+        subtitle: 'Ausgeschaltet lädt und zeigt Musly keine Cover. Das spart '
+            'Daten und Speicher.',
+        value: s.loadCovers,
+        onChanged: (v) async {
+          await s.setLoadCovers(v);
+          player.coversChanged();
+          _redrawApp();
+        },
+      ),
+    ]);
+  }
+
+  /// Titel und Cover stehen auf fast jedem offenen Bildschirm. Einmal alles
+  /// neu zeichnen ist einfacher, als jede Liste auf die Schalter hören zu
+  /// lassen.
+  static void _redrawApp() {
+    void visit(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(visit);
+    }
+
+    WidgetsBinding.instance.rootElement?.visitChildren(visit);
+  }
 }
 
 /// Reihenfolge innerhalb der Gruppen beim erweiterten Mischen.

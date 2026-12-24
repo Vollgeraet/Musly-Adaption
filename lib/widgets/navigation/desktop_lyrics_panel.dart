@@ -77,7 +77,7 @@ class _DesktopLyricsPanelState extends State<DesktopLyricsPanel> {
           : await subsonic.getLyrics(
               id: song.id,
               artist: song.artist,
-              title: song.title,
+              title: song.tagTitle,
               duration: song.duration,
             );
 

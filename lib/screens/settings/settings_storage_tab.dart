@@ -18,6 +18,7 @@ import 'local_music/local_music_pages.dart';
 import 'local_music/local_music_ui.dart';
 import 'package:musly/widgets/settings/settings_icon_badge.dart';
 import 'package:musly/utils/context_extensions.dart';
+import 'package:musly/widgets/common/musicolet_switch.dart';
 
 class SettingsStorageTab extends StatefulWidget {
   const SettingsStorageTab({super.key});
@@ -203,9 +204,8 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
               : AppTheme.lightSecondaryText,
         ),
       ),
-      trailing: CupertinoSwitch(
+      trailing: MusicoletSwitch(
         value: value,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
         onChanged: onChanged,
       ),
     );
@@ -230,10 +230,10 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
         return SettingsSectionCard(
           title: l10n.localMusicLibrary,
           children: [
-            SwitchListTile(
+            ListTile(
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              secondary: Container(
+              leading: Container(
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
@@ -256,16 +256,18 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                       : AppTheme.lightSecondaryText,
                 ),
               ),
-              value: context.watch<LibraryProvider>().mergeLocalLibrary,
-              onChanged: (value) {
-                final libraryProvider = context.read<LibraryProvider>();
-                if (value) {
-                  libraryProvider.setLocalMusicService(localMusic,
-                      mergeWithServer: true);
-                } else {
-                  libraryProvider.setMergeLocalLibrary(false);
-                }
-              },
+              trailing: MusicoletSwitch(
+                value: context.watch<LibraryProvider>().mergeLocalLibrary,
+                onChanged: (value) {
+                  final libraryProvider = context.read<LibraryProvider>();
+                  if (value) {
+                    libraryProvider.setLocalMusicService(localMusic,
+                        mergeWithServer: true);
+                  } else {
+                    libraryProvider.setMergeLocalLibrary(false);
+                  }
+                },
+              ),
             ),
             const SettingsDivider(),
             ListTile(
@@ -379,9 +381,8 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
             const Text('Automatisch scannen', style: TextStyle(fontSize: 16)),
         subtitle: _optionSubtitle('Beim Start der App nach neuen und geänderten '
             'Titeln suchen, wenn die lokale Musik zusammengeführt ist'),
-        trailing: CupertinoSwitch(
+        trailing: MusicoletSwitch(
           value: local.autoScan,
-          activeTrackColor: Theme.of(context).colorScheme.primary,
           onChanged: local.setAutoScan,
         ),
       ),
@@ -460,9 +461,8 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
               : AppTheme.lightSecondaryText,
         ),
       ),
-      trailing: CupertinoSwitch(
+      trailing: MusicoletSwitch(
         value: _keepScreenOn,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
         onChanged: (value) async {
           setState(() => _keepScreenOn = value);
           await _offlineService.setKeepScreenOn(value);

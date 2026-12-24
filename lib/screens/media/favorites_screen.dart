@@ -265,7 +265,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         ? favoriteSongs
         : favoriteSongs
             .where((s) =>
-                s.title.toLowerCase().contains(_searchQuery) ||
+                s.searchText.toLowerCase().contains(_searchQuery) ||
                 (s.artist?.toLowerCase().contains(_searchQuery) ?? false))
             .toList();
     final displaySongs = sortSongs(searchedSongs, _currentSort, recProfiles);

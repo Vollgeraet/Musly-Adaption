@@ -462,7 +462,7 @@ class LibraryDatabaseService {
   Map<String, dynamic> _songToMap(Song song) {
     return {
       'id': song.id,
-      'title': song.title,
+      'title': song.tagTitle,
       'album': song.album,
       'albumId': song.albumId,
       'artist': song.artist,

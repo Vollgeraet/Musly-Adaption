@@ -31,6 +31,7 @@ import 'package:musly/widgets/now_playing/lyrics_tools.dart';
 import 'package:musly/widgets/modals/song_info_modal.dart';
 import 'equalizer_screen.dart';
 import 'package:musly/utils/context_extensions.dart';
+import 'package:musly/services/advanced_settings.dart';
 
 /// Der Player ist immer dunkel, übernimmt aber die Akzentfarbe der App.
 ThemeData _playerTheme(Color accent) {
@@ -123,6 +124,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     }
   }
 
+  /// 1.36.0: Cover ein- oder ausgeschaltet.
+  @override
+  void didUpdateWidget(NowPlayingScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.image != oldWidget.image && widget.song?.id == _lastSong?.id) {
+      _currentImageProvider = widget.image;
+      _extractColors();
+    }
+  }
+
   Future<void> _updateImageProviderAndColors() async {
     if (_lastSong == null) return;
     final subsonic = Provider.of<SubsonicService>(context, listen: false);
@@ -180,7 +191,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         rawLyrics = await subsonic.getLyricsBySongId(_lastSong!.id) ??
             await subsonic.getLyrics(
               artist: _lastSong!.artist,
-              title: _lastSong!.title,
+              title: _lastSong!.tagTitle,
               duration: _lastSong!.duration,
             );
       }
@@ -235,7 +246,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
 
   Future<void> _extractColors() async {
     if (_currentImageProvider == null || _lastSong == null) return;
-    final imageId = _lastSong!.id;
+    // Farben werden je Kennung gemerkt; ohne Cover stammen sie vom Logo.
+    final imageId =
+        AdvancedSettings.instance.loadCovers ? _lastSong!.id : 'no_cover';
     final colors =
         await PaletteService.extractColors(_currentImageProvider!, imageId);
     if (mounted) {

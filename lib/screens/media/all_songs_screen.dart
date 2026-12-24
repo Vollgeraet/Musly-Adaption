@@ -228,7 +228,7 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
         ? baseSongs
         : baseSongs
             .where((s) =>
-                s.title.toLowerCase().contains(_searchQuery) ||
+                s.searchText.toLowerCase().contains(_searchQuery) ||
                 (s.artist?.toLowerCase().contains(_searchQuery) ?? false) ||
                 (s.album?.toLowerCase().contains(_searchQuery) ?? false))
             .toList();

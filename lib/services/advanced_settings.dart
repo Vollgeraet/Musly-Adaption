@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/song.dart';
 import '../utils/song_sorting.dart';
 
 /// Zurück-Taste im Hauptbildschirm.
@@ -99,7 +100,9 @@ class AdvancedSettings extends ChangeNotifier {
   SharedPreferences? _prefs;
 
   Future<void> initialize() async {
-    _prefs ??= await SharedPreferences.getInstance();
+    if (_prefs != null) return;
+    _prefs = await SharedPreferences.getInstance();
+    Song.showFileNames = showFileNames;
   }
 
   bool _bool(String key, bool normal) =>
@@ -126,6 +129,18 @@ class AdvancedSettings extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  // ---- Anzeige ------------------------------------------------------------
+
+  bool get showFileNames => _bool('show_file_names', false);
+  Future<void> setShowFileNames(bool v) {
+    Song.showFileNames = v;
+    return _set('show_file_names', v);
+  }
+
+  /// false = nirgends Cover laden, auch nicht aus dem Zwischenspeicher.
+  bool get loadCovers => _bool('load_covers', true);
+  Future<void> setLoadCovers(bool v) => _set('load_covers', v);
 
   // ---- App ----------------------------------------------------------------
 

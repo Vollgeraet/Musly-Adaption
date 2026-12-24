@@ -427,7 +427,7 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
         if (info != null && info.newPath.isNotEmpty) {
           final old = info.oldSong;
           String? newId;
-          final res = await subsonic.search(old.title,
+          final res = await subsonic.search(old.tagTitle,
               artistCount: 0, albumCount: 0, songCount: 50);
           for (final s in res.songs) {
             String? p = s.path;

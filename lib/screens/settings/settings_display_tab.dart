@@ -19,6 +19,7 @@ import 'package:musly/services/storage_service.dart';
 import 'package:musly/services/home_widget_service.dart';
 import 'package:musly/widgets/settings/settings_switch_tile.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:musly/widgets/common/musicolet_switch.dart';
 
 
 class SettingsDisplayTab extends StatefulWidget {
@@ -224,9 +225,8 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
               : AppTheme.lightSecondaryText,
         ),
       ),
-      trailing: CupertinoSwitch(
+      trailing: MusicoletSwitch(
         value: _showLiveLyricUnderArtwork,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
         onChanged: (value) async {
           setState(() => _showLiveLyricUnderArtwork = value);
           await _playerUiSettings.setShowLiveLyricUnderArtwork(value);
@@ -255,9 +255,8 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
               : AppTheme.lightSecondaryText,
         ),
       ),
-      trailing: CupertinoSwitch(
+      trailing: MusicoletSwitch(
         value: _liveSearch,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
         onChanged: (value) async {
           setState(() => _liveSearch = value);
           await _playerUiSettings.setLiveSearch(value);
@@ -331,9 +330,8 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
                   : AppTheme.lightSecondaryText,
             ),
           ),
-          trailing: CupertinoSwitch(
+          trailing: MusicoletSwitch(
             value: service.enabled,
-            activeTrackColor: Theme.of(context).colorScheme.primary,
             onChanged: (value) => service.setEnabled(value),
           ),
         );
@@ -458,9 +456,8 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
                   : AppTheme.lightSecondaryText,
             ),
           ),
-          trailing: CupertinoSwitch(
+          trailing: MusicoletSwitch(
             value: player.discordRpcEnabled,
-            activeTrackColor: Theme.of(context).colorScheme.primary,
             onChanged: (value) async {
               await player.setDiscordRpcEnabled(value);
 

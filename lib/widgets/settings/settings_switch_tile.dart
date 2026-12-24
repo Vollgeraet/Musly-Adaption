@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../utils/context_extensions.dart';
+import '../common/musicolet_switch.dart';
 import 'settings_icon_badge.dart';
 
 const settingsTilePadding = EdgeInsets.symmetric(horizontal: 16, vertical: 4);
@@ -46,11 +46,7 @@ class SettingsSwitchTile extends StatelessWidget {
         subtitle: subtitle == null
             ? null
             : Text(subtitle!, style: settingsSubtitleStyle(context)),
-        trailing: CupertinoSwitch(
-          value: value,
-          activeTrackColor: Theme.of(context).colorScheme.primary,
-          onChanged: onChanged,
-        ),
+        trailing: MusicoletSwitch(value: value, onChanged: onChanged),
         onTap: onChanged == null ? null : () => onChanged!(!value),
       ),
     );

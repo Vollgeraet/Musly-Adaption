@@ -175,7 +175,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
     if (_searchQuery.trim().isNotEmpty) {
       final q = _searchQuery.toLowerCase();
       result = result.where((s) {
-        return s.title.toLowerCase().contains(q) ||
+        return s.searchText.toLowerCase().contains(q) ||
             (s.artist?.toLowerCase().contains(q) ?? false) ||
             (s.album?.toLowerCase().contains(q) ?? false);
       }).toList();

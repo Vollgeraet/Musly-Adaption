@@ -197,7 +197,7 @@ class _SongPreviewPanelState extends State<SongPreviewPanel> {
                 children: [
                   ClipRRect(
                     borderRadius: BorderRadius.circular(6),
-                    child: coverUrl != null
+                    child: coverUrl != null && coverUrl.isNotEmpty
                         ? Image.network(coverUrl,
                             width: 48, height: 48, fit: BoxFit.cover)
                         : Container(

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
+import 'package:musly/services/advanced_settings.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/services/player_ui_settings_service.dart';
 import 'package:musly/services/offline_service.dart';
@@ -34,7 +35,11 @@ class ImageUrlCache {
   }
 
   static String getUrl(SubsonicService service, String? coverArt, int size) {
-    if (coverArt == null || coverArt.isEmpty) return '';
+    if (coverArt == null ||
+        coverArt.isEmpty ||
+        !AdvancedSettings.instance.loadCovers) {
+      return '';
+    }
     if (coverArt.startsWith('http://') || coverArt.startsWith('https://')) {
       return coverArt;
     }
@@ -187,7 +192,11 @@ class AlbumArtwork extends StatelessWidget {
   }
 
   Widget _buildImageNatural(bool isDark, int cacheSize) {
-    if (coverArt == null || coverArt!.isEmpty) return _buildPlaceholder(isDark);
+    if (coverArt == null ||
+        coverArt!.isEmpty ||
+        !AdvancedSettings.instance.loadCovers) {
+      return _buildPlaceholder(isDark);
+    }
 
     if (isLocalFilePath(coverArt)) {
       final artFile = File(coverArt!);
@@ -246,7 +255,11 @@ class AlbumArtwork extends StatelessWidget {
   }
 
   Widget _buildImage(bool isDark, int cacheSize) {
-    if (coverArt == null || coverArt!.isEmpty) return _buildPlaceholder(isDark);
+    if (coverArt == null ||
+        coverArt!.isEmpty ||
+        !AdvancedSettings.instance.loadCovers) {
+      return _buildPlaceholder(isDark);
+    }
 
     if (isLocalFilePath(coverArt)) {
       final artFile = File(coverArt!);

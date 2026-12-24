@@ -98,7 +98,7 @@ class RecommendationService extends ChangeNotifier {
       id,
       () => SongProfile(
         songId: id,
-        title: song.title,
+        title: song.tagTitle,
         artist: song.artist,
         artistId: song.artistId,
         albumId: song.albumId,
@@ -185,7 +185,7 @@ class RecommendationService extends ChangeNotifier {
     (_profiles[song.id] ??
             (_profiles[song.id] = SongProfile(
               songId: song.id,
-              title: song.title,
+              title: song.tagTitle,
               artist: song.artist,
               artistId: song.artistId,
               albumId: song.albumId,

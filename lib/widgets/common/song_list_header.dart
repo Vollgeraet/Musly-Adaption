@@ -169,7 +169,7 @@ List<SearchSuggestion> songSearchSuggestions(
   final queueName = QueueSourceName.read(context); // v182
   for (var i = 0; i < songs.length; i++) {
     final s = songs[i];
-    if (s.title.toLowerCase().contains(q) ||
+    if (s.searchText.toLowerCase().contains(q) ||
         (s.artist?.toLowerCase().contains(q) ?? false) ||
         (s.album?.toLowerCase().contains(q) ?? false)) {
       final index = i;

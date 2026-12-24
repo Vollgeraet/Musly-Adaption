@@ -2,7 +2,9 @@ import 'artist_ref.dart';
 
 class Song {
   final String id;
-  final String title;
+
+  /// Titel aus den Tags. Zum Anzeigen gibt es [title].
+  final String tagTitle;
   final String? album;
   final String? albumId;
   final String? artist;
@@ -30,7 +32,7 @@ class Song {
 
   Song({
     required this.id,
-    required this.title,
+    required String title,
     this.album,
     this.albumId,
     this.artist,
@@ -55,7 +57,21 @@ class Song {
     this.artistParticipants,
     this.created,
     this.hasDolbyAtmos,
-  });
+  }) : tagTitle = title;
+
+  /// 1.36.0: "Dateinamen statt Titel anzeigen" (Tab "Erweitert").
+  static bool showFileNames = false;
+
+  /// So heißt der Titel in der Oberfläche.
+  String get title => showFileNames ? _fileName ?? tagTitle : tagTitle;
+
+  late final String? _fileName = () {
+    final name = path?.split(RegExp(r'[/\\]')).last ?? '';
+    return name.isEmpty ? null : name;
+  }();
+
+  /// Für die Suche: findet auch den jeweils nicht angezeigten Namen.
+  String get searchText => showFileNames ? '$title\n$tagTitle' : tagTitle;
 
   factory Song.fromJson(Map<String, dynamic> json) {
     final replayGain = json['replayGain'] as Map<String, dynamic>?;
@@ -95,7 +111,7 @@ class Song {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'title': title,
+      'title': tagTitle,
       'album': album,
       'albumId': albumId,
       'artist': artist,
@@ -163,7 +179,7 @@ class Song {
   }) {
     return Song(
       id: id ?? this.id,
-      title: title ?? this.title,
+      title: title ?? tagTitle,
       album: album ?? this.album,
       albumId: albumId ?? this.albumId,
       artist: artist ?? this.artist,

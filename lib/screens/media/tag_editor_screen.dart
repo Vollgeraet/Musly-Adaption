@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/library_provider.dart';
 import '../../services/subsonic_service.dart';
 import '../../theme/app_theme.dart';
+import 'package:musly/services/advanced_settings.dart';
 
 /// Vollbild-Tag-Editor (Musicolet-Vorbild).
 ///
@@ -73,7 +74,7 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
       return first;
     }
 
-    _title = TextEditingController(text: s.title);
+    _title = TextEditingController(text: s.tagTitle);
     _album = TextEditingController(text: common((x) => x.album));
     _artist = TextEditingController(text: common((x) => x.artist));
     _albumArtist = TextEditingController();
@@ -339,7 +340,8 @@ class _TagEditorScreenState extends State<TagEditorScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final subsonic = Provider.of<SubsonicService>(context, listen: false);
-    final coverUrl = widget.song.coverArt != null
+    final coverUrl = widget.song.coverArt != null &&
+            AdvancedSettings.instance.loadCovers
         ? subsonic.getCoverArtUrl(widget.song.coverArt, size: 300)
         : null;
 

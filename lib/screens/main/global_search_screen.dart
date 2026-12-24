@@ -95,7 +95,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     final songs = library.withEdits(library.cachedAllSongs);
     return songs
         .where((s) =>
-            s.title.toLowerCase().contains(_query) ||
+            s.searchText.toLowerCase().contains(_query) ||
             (s.artist?.toLowerCase().contains(_query) ?? false) ||
             (s.album?.toLowerCase().contains(_query) ?? false))
         .toList();

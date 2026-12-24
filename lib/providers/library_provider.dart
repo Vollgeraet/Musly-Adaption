@@ -530,7 +530,7 @@ class LibraryProvider extends ChangeNotifier {
   int get songsRevision => _songsRevision;
 
   Song _applyEdit(Song base, Song edited) => base.copyWith(
-        title: edited.title,
+        title: edited.tagTitle,
         artist: edited.artist,
         album: edited.album,
         genre: edited.genre,
@@ -1006,7 +1006,7 @@ class LibraryProvider extends ChangeNotifier {
     final songs = _cachedAllSongs
         .where(
           (song) =>
-              song.title.toLowerCase().contains(lowerQuery) ||
+              song.searchText.toLowerCase().contains(lowerQuery) ||
               (song.artist?.toLowerCase().contains(lowerQuery) ?? false) ||
               (song.album?.toLowerCase().contains(lowerQuery) ?? false),
         )

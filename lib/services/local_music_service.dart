@@ -835,7 +835,7 @@ class LocalMusicService extends ChangeNotifier {
     if (!identical(_shownSource, song)) {
       _shownSource = song;
       _shownSong = song.copyWith(
-        title: hideTagExtras(song.title),
+        title: hideTagExtras(song.tagTitle),
         artist: song.artist == null ? null : hideTagExtras(song.artist!),
         album: song.album == null ? null : hideTagExtras(song.album!),
       );

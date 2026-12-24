@@ -569,7 +569,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
                       ? _songs
                       : _songs
                           .where((s) =>
-                              s.title.toLowerCase().contains(_searchQuery) ||
+                              s.searchText.toLowerCase().contains(_searchQuery) ||
                               (s.artist?.toLowerCase().contains(_searchQuery) ??
                                   false))
                           .toList();

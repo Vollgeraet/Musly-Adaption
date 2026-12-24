@@ -513,7 +513,7 @@ class OfflineService {
         if (syncedLyrics != null) lyricsMap['lyricsList'] = syncedLyrics;
         final plainLyrics = await subsonicService.getLyrics(
           artist: song.artist,
-          title: song.title,
+          title: song.tagTitle,
         );
         if (plainLyrics != null) lyricsMap['lyrics'] = plainLyrics;
         if (lyricsMap.isNotEmpty) await saveLyrics(song.id, lyricsMap);
@@ -597,7 +597,7 @@ class OfflineService {
         name = m?.group(1);
       }
       if (name == null || name.isEmpty) {
-        name = '${song.artist ?? 'Unbekannt'} - ${song.title}'
+        name = '${song.artist ?? 'Unbekannt'} - ${song.tagTitle}'
             '.${song.suffix ?? 'mp3'}';
       }
       final safe = _safeFileName(name);

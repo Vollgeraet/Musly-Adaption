@@ -881,7 +881,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           .where(
             (s) =>
                 downloadedIds.contains(s.id) &&
-                (s.title.toLowerCase().contains(lowerQuery) ||
+                (s.searchText.toLowerCase().contains(lowerQuery) ||
                     (s.artist?.toLowerCase().contains(lowerQuery) ?? false) ||
                     (s.album?.toLowerCase().contains(lowerQuery) ?? false)),
           )
@@ -910,7 +910,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       final localHits = _libraryProvider!.cachedAllSongs
           .where(
             (s) =>
-                s.title.toLowerCase().contains(lowerQuery) ||
+                s.searchText.toLowerCase().contains(lowerQuery) ||
                 (s.artist?.toLowerCase().contains(lowerQuery) ?? false),
           )
           .take(20)
@@ -1139,7 +1139,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   String? _resolveInitialArtworkUrl(Song? song) {
-    if (song == null) return null;
+    if (song == null || !AdvancedSettings.instance.loadCovers) return null;
     if (song.isLocal) {
       return Uri.file(song.coverArt ?? song.path ?? '').toString();
     }
@@ -1157,7 +1157,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   String? _resolveArtworkUrl() {
-    if (_currentSong == null) return null;
+    if (_currentSong == null || !AdvancedSettings.instance.loadCovers) {
+      return null;
+    }
     if (_currentSong!.isLocal) {
       return Uri.file(_currentSong!.coverArt ?? _currentSong!.path ?? '')
           .toString();
@@ -1176,7 +1178,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _refreshArtworkUrl() async {
     final song = _currentSong;
-    if (song == null) {
+    if (song == null || !AdvancedSettings.instance.loadCovers) {
       _resolvedArtworkUrl = null;
       return;
     }
@@ -1302,6 +1304,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   void tagDisplayChanged() {
     notifyListeners();
     _updateAndroidAuto();
+  }
+
+  /// 1.36.0: "Album-Cover laden" wurde umgeschaltet.
+  void coversChanged() {
+    _resolvedArtworkUrl = null;
+    tagDisplayChanged();
+    _refreshArtworkUrl().catchError((_) {});
   }
 
   List<Song> get queue => _queue;
@@ -1667,11 +1676,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
     }
 
-    if (nextSong.title.isNotEmpty) {
+    if (nextSong.tagTitle.isNotEmpty) {
       LrcLibService()
           .searchLyrics(
             artist: nextSong.artist,
-            title: nextSong.title,
+            title: nextSong.tagTitle,
             durationSeconds: nextSong.duration,
           )
           .catchError((_) => null);

@@ -270,7 +270,7 @@ Future<void> searchLyricsOnline(BuildContext context, Song song) async {
     ),
   );
   if (engine == null) return;
-  final values = {'t': song.title, 'al': song.album, 'ar': song.artist};
+  final values = {'t': song.tagTitle, 'al': song.album, 'ar': song.artist};
   final query = settings.lyricsQuery
       .replaceAllMapped(RegExp('<(t|al|ar)>'), (m) => values[m[1]] ?? '')
       .trim();

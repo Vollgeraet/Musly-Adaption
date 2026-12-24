@@ -79,7 +79,7 @@ class QueueView extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 leading: ClipRRect(
                   borderRadius: BorderRadius.circular(6),
-                  child: coverUrl != null
+                  child: coverUrl != null && coverUrl.isNotEmpty
                       ? CachedNetworkImage(
                           imageUrl: coverUrl,
                           width: 48,

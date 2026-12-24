@@ -13,6 +13,7 @@ import 'storage_service.dart';
 import 'lrclib_service.dart';
 import 'library_database_service.dart';
 import 'ytdlp_service.dart';
+import 'advanced_settings.dart';
 
 class PingResult {
   final bool success;
@@ -938,6 +939,7 @@ class SubsonicService {
   }
 
   String getCoverArtUrl(String? coverArt, {int size = 300}) {
+    if (!AdvancedSettings.instance.loadCovers) return ''; // 1.36.0
     if (_jellyfin != null) {
       return _jellyfin!.getCoverArtUrl(coverArt, size: size);
     }
@@ -1512,7 +1514,7 @@ class SubsonicService {
       if (song != null && song.title.isNotEmpty) {
         final lrc = await LrcLibService().searchLyrics(
           artist: song.artist,
-          title: song.title,
+          title: song.tagTitle,
           durationSeconds: song.duration,
         );
         if (lrc != null) return lrc;

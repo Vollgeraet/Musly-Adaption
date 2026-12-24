@@ -145,6 +145,10 @@ class HomeWidgetService {
   }
 
   Future<void> _syncCover(String? songId) async {
+    if (!AdvancedSettings.instance.loadCovers) {
+      _coverTimer?.cancel();
+      return _sendCover(null);
+    }
     final path = _player.artworkFile;
     if (path == null && songId != null) {
       // Das Cover lädt noch. Bleibt es aus, kommt ein leeres Bild.
