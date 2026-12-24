@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:musly/l10n/app_localizations.dart';
+import 'settings_audio_tab.dart';
 import 'settings_playback_tab.dart';
 import 'settings_storage_tab.dart';
 import 'settings_server_tab.dart';
@@ -32,7 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 5, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         setState(() {
@@ -54,6 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
     final tabs = [
       (icon: CupertinoIcons.play_circle, text: l10n.tabPlayback),
+      (icon: CupertinoIcons.music_note_2, text: 'Audio'),
       (icon: CupertinoIcons.folder, text: l10n.tabStorage),
       (icon: CupertinoIcons.cloud, text: l10n.tabServer),
       (icon: CupertinoIcons.paintbrush, text: l10n.tabDisplay),
@@ -62,6 +64,7 @@ class _SettingsScreenState extends State<SettingsScreen>
 
     final tabViews = const [
       SettingsPlaybackTab(),
+      SettingsAudioTab(),
       SettingsStorageTab(),
       SettingsServerTab(),
       SettingsDisplayTab(),

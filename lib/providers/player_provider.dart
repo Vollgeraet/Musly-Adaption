@@ -24,6 +24,7 @@ import '../services/storage_service.dart';
 import '../services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart';
 import '../services/upnp_service.dart';
+import '../services/headset_settings.dart';
 import '../services/jukebox_service.dart';
 import '../services/local_music_service.dart';
 import '../services/audio_handler.dart';
@@ -204,10 +205,17 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _restoreQueueState().whenComplete(_attachQueues);
 
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.detached) {
+      HeadsetSettings.instance.markAppOpened();
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.detached) {
+      HeadsetSettings.instance.markAppOpened();
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
       debugPrint(
@@ -457,6 +465,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _audioHandler.onSkipNext = skipNext;
     _audioHandler.onSkipPrevious = skipPrevious;
     _audioHandler.onSeekTo = seek;
+    _audioHandler.onSeekBy = seekBy;
     _audioHandler.onTogglePlayPause = togglePlayPause;
   }
 
@@ -2021,15 +2030,70 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       });
 
       session.becomingNoisyEventStream.listen((_) async {
-        if (_isPlaying) {
+        if (_isPlaying &&
+            !_isRenderingRemotely &&
+            HeadsetSettings.instance.pauseOnDisconnect) {
           _wasPlayingBeforeInterruption = false;
           _isManuallyPaused = true;
-          await _fadeOutAndPause();
+          await _pauseForDisconnect();
         }
       });
+
+      session.devicesChangedEventStream.listen(_onAudioDevicesChanged);
     } catch (e) {
       debugPrint('[Player] AudioSession configuration failed: $e');
     }
+  }
+
+  // ── 1.30.0: Kopfhörer und Lautsprecher ─────────────────────────────────
+
+  /// Die Wiedergabe steht, weil ein Gerät getrennt wurde.
+  bool _pausedByDisconnect = false;
+  Timer? _connectTimer;
+
+  /// Pausiert sofort und ohne Ausblenden, sonst wäre die Musik noch kurz über
+  /// den Lautsprecher zu hören.
+  Future<void> _pauseForDisconnect() async {
+    _stopFade();
+    _isPlaying = false;
+    _pausedByDisconnect = true;
+    await _audioPlayer.pause();
+    notifyListeners();
+    _updateAndroidAuto();
+    await _applyReplayGain(_currentSong);
+  }
+
+  void _onAudioDevicesChanged(AudioDevicesChangedEvent event) {
+    final connected = HeadsetSettings.instance.onDevicesChanged(event);
+    if (event.devicesRemoved.isNotEmpty) _connectTimer?.cancel();
+    if (connected == null) return;
+    // Bluetooth braucht nach dem Verbinden einen Moment, bis der Ton wirklich
+    // dort ankommt.
+    _connectTimer?.cancel();
+    _connectTimer = Timer(
+      Duration(
+          milliseconds: connected == HeadsetConnection.bluetooth ? 1500 : 600),
+      () {
+        if (_isPlaying ||
+            _currentSong == null ||
+            _isRenderingRemotely ||
+            _jukeboxService.enabled ||
+            !HeadsetSettings.instance.resumesOn(connected,
+                pausedByDisconnect: _pausedByDisconnect)) {
+          return;
+        }
+        unawaited(play());
+      },
+    );
+  }
+
+  /// Vorspulen über die Kopfhörertaste.
+  Future<void> seekBy(Duration step) async {
+    var target = _position + step;
+    final end = _duration - const Duration(seconds: 1);
+    if (_duration > Duration.zero && target > end) target = end;
+    if (target < Duration.zero) target = Duration.zero;
+    await seek(target);
   }
 
   final bool _audioFocusDenied = false;
@@ -2745,6 +2809,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> play() async {
     _isManuallyPaused = false;
     _wasPlayingBeforeInterruption = false;
+    _pausedByDisconnect = false;
+    HeadsetSettings.instance.markAppOpened();
 
     if (_jukeboxService.enabled) {
       _isPlaying = true;
@@ -2802,6 +2868,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> pause() async {
     _isManuallyPaused = true;
     _wasPlayingBeforeInterruption = false;
+    _pausedByDisconnect = false;
+    _connectTimer?.cancel();
 
     if (_jukeboxService.enabled) {
       _isPlaying = false;
@@ -3900,6 +3968,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _saveQueueStateImmediate();
     _persistDebounceTimer?.cancel();
     _jukeboxPollTimer?.cancel();
+    _connectTimer?.cancel();
     _jukeboxService.removeListener(_onJukeboxEnabledChanged);
 
     _windowsPositionTimer?.cancel();

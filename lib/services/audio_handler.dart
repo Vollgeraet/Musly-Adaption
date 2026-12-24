@@ -7,6 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:rxdart/rxdart.dart';
 
+import 'headset_button.dart';
+import 'headset_settings.dart';
+
 class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer(
     handleAudioSessionActivation: false,
@@ -30,6 +33,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> Function()? onSkipNext;
   Future<void> Function()? onSkipPrevious;
   Future<void> Function(Duration)? onSeekTo;
+  Future<void> Function(Duration)? onSeekBy;
   Future<void> Function()? onTogglePlayPause;
 
   Future<List<Map<String, dynamic>>> Function()? onGetRecentSongs;
@@ -107,6 +111,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> onNotificationDeleted() async {
     if (_remotePlayback) return;
     _notificationDismissed = true;
+    HeadsetSettings.instance.markAppClosed();
     if (_player.playing) {
       await (onPause?.call() ?? _player.pause());
     }
@@ -128,25 +133,21 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
-  // ── v181: Mehrfachdruck an Kopfhörern ──────────────────────────────────
-  // Viele Kopfhörer schicken bei 2×/3× Drücken einfach zwei bzw. drei
-  // Play/Pause-Befehle hintereinander und überlassen das Erkennen dem Handy.
-  // Bisher wurde jeder davon ausgeführt (Pause → sofort wieder Play), daher
-  // nur ein kurzes Stocken. Jetzt: der erste Druck wirkt sofort, weitere
-  // Drücke innerhalb des Zeitfensters werden gezählt:
-  //   1× = Play/Pause, 2× = nächster Titel, 3× = vorheriger Titel/Anfang.
-  static const Duration _multiPressWindow = Duration(milliseconds: 500);
+  // ── Kopfhörertaste ─────────────────────────────────────────────────────
+  // Zählung und Zeiten stehen seit 1.30.0 in HeadsetButton.
+  late final HeadsetButton _button = HeadsetButton(
+    isPlaying: () => _player.playing,
+    play: _doPlay,
+    pause: _doPause,
+    perform: (action) =>
+        action == HeadsetAction.next ? _doSkipNext() : _doSkipPrevious(),
+    seekForward: (step) => onSeekBy?.call(step) ?? Future.value(),
+    actionFor: (clicks) => clicks == 2
+        ? HeadsetSettings.instance.doublePress
+        : HeadsetSettings.instance.triplePress,
+  );
 
-  // v182: Ein einziger Tastendruck kommt bei manchen Geräten doppelt an
-  // (z. B. als Medientaste UND als Pause-Befehl der Mediensitzung). Das
-  // wurde als Doppeldruck gezählt (1× = nächster Titel). Ereignisse, die
-  // kürzer als das hier nacheinander kommen, gelten als derselbe Druck –
-  // kein Mensch drückt so schnell.
-  static const Duration _sameEventGap = Duration(milliseconds: 200);
-  DateTime _lastPressAt = DateTime.fromMillisecondsSinceEpoch(0);
-  int _pressCount = 0;
-  Timer? _pressTimer;
-  bool _wasPlayingBeforePress = false;
+  static const Duration _sameEventGap = HeadsetButton.sameEvent;
 
   Future<void> _doPlay() {
     if (_notificationDismissed) _restoreAfterDismiss();
@@ -159,42 +160,14 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
       onTogglePlayPause?.call() ??
       (_player.playing ? _player.pause() : _player.play());
 
-  Future<void> _onMediaPress(Future<void> Function() firstAction) async {
-    final now = DateTime.now();
-    final gap = now.difference(_lastPressAt);
-    _lastPressAt = now;
-    if (_pressCount > 0 && gap < _sameEventGap) return;
-    _pressCount++;
-    _pressTimer?.cancel();
-    _pressTimer = Timer(_multiPressWindow, _finishMultiPress);
-    if (_pressCount == 1) {
-      _wasPlayingBeforePress = _player.playing;
-      await firstAction();
-    }
-    // Weitere Drücke im Zeitfenster werden nur gezählt.
-  }
-
-  Future<void> _finishMultiPress() async {
-    final count = _pressCount;
-    _pressCount = 0;
-    _pressTimer = null;
-    if (count < 2) return;
-    _lastMultiSkipAt = DateTime.now();
-    _lastMultiSkipNext = count == 2;
-    if (count == 2) {
-      await _doSkipNext();
-    } else {
-      await _doSkipPrevious();
-    }
-    // Lief vorher Musik, nach dem Springen weiterspielen (der erste Druck
-    // hatte ja kurz pausiert).
-    if (_wasPlayingBeforePress && !_player.playing) {
-      await _doPlay();
-    }
-  }
+  Future<void> _onMediaPress(Future<void> Function() firstAction) =>
+      _button.press(firstAction);
 
   @override
-  Future<void> play() => _onMediaPress(_doPlay);
+  Future<void> play() async {
+    if (HeadsetSettings.instance.blocksPlay) return;
+    await _onMediaPress(_doPlay);
+  }
 
   @override
   Future<void> pause() => _onMediaPress(_doPause);
@@ -207,6 +180,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> onTaskRemoved() async {
+    HeadsetSettings.instance.markAppClosed();
     await stop();
     await super.onTaskRemoved();
   }
@@ -217,8 +191,6 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   // der Zählung, gilt nur dieser Befehl; kommt er kurz nachdem die Zählung
   // schon gesprungen ist, wird er ignoriert.
   static const Duration _echoWindow = Duration(milliseconds: 1500);
-  DateTime _lastMultiSkipAt = DateTime.fromMillisecondsSinceEpoch(0);
-  bool _lastMultiSkipNext = true;
 
   Future<void> _doSkipNext() => onSkipNext?.call() ?? Future.value();
   Future<void> _doSkipPrevious() => onSkipPrevious?.call() ?? Future.value();
@@ -237,18 +209,15 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
     }
     _lastExtSkipAt = now;
     _lastExtSkipNext = next;
-    if (_pressTimer != null) {
+    if (_button.isCounting) {
       // Zählung läuft noch: abbrechen, nur diesen Befehl ausführen.
-      _pressTimer!.cancel();
-      _pressTimer = null;
-      _pressCount = 0;
-      await (next ? _doSkipNext() : _doSkipPrevious());
-      if (_wasPlayingBeforePress && !_player.playing) await _doPlay();
+      await _button.replaceWith(next ? _doSkipNext : _doSkipPrevious);
       return;
     }
-    if (_lastMultiSkipNext == next &&
-        DateTime.now().difference(_lastMultiSkipAt) < _echoWindow) {
-      return; // schon durch die Zählung gesprungen
+    if (_button.sinceFinished.isRunning &&
+        _button.sinceFinished.elapsed < _echoWindow &&
+        (_button.lastClicks == 2) == next) {
+      return; // Echo des schon ausgewerteten Mehrfachklicks
     }
     await (next ? _doSkipNext() : _doSkipPrevious());
   }
@@ -271,6 +240,7 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
       case MediaButton.previous:
         await skipToPrevious();
       case MediaButton.media:
+        if (HeadsetSettings.instance.blocksPlay) return; // 1.30.0
         await _onMediaPress(_doToggle); // v181
     }
   }
@@ -699,15 +669,19 @@ Future<MuslyAudioHandler> initAudioService() async {
   if (!kIsWeb && (Platform.isIOS || Platform.isAndroid || Platform.isMacOS)) {
     return AudioService.init(
       builder: () => MuslyAudioHandler(),
-      config: const AudioServiceConfig(
+      config: AudioServiceConfig(
+        // Strenger Schutz vor ungewollter Wiedergabe: Tasten starten Musly
+        // nicht, solange es geschlossen ist.
+        androidResumeOnClick: !(HeadsetSettings.instance.preventAutoplay &&
+            HeadsetSettings.instance.preventStrict),
         androidNotificationChannelId: 'com.devid.musly.channel.audio',
         androidNotificationChannelName: 'Musly',
         androidNotificationOngoing: false,
         androidStopForegroundOnPause: false,
         androidNotificationIcon: 'mipmap/ic_launcher',
-        notificationColor: Color(0xFF1DB954),
+        notificationColor: const Color(0xFF1DB954),
         preloadArtwork: true,
-        androidBrowsableRootExtras: {
+        androidBrowsableRootExtras: const {
           'android.media.browse.SEARCH_SUPPORTED': true,
         },
       ),

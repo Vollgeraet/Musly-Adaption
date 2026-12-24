@@ -1,790 +1,328 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:provider/provider.dart';
-import 'package:musly/l10n/app_localizations.dart';
-import 'package:musly/providers/player_provider.dart';
-import 'package:musly/services/replay_gain_service.dart';
-import 'package:musly/services/auto_dj_service.dart';
-import 'package:musly/services/transcoding_service.dart';
-import 'package:musly/services/storage_service.dart';
-import 'package:musly/services/fade_settings_service.dart';
-import 'package:musly/services/subsonic_service.dart';
+import 'package:flutter/material.dart';
+import 'package:musly/services/headset_settings.dart';
 import 'package:musly/theme/app_theme.dart';
-import 'package:musly/widgets/settings/settings_section_card.dart';
-import 'package:musly/widgets/settings/settings_icon_badge.dart';
 import 'package:musly/utils/context_extensions.dart';
+import 'package:musly/widgets/settings/settings_icon_badge.dart';
+import 'package:musly/widgets/settings/settings_section_card.dart';
 
-import 'package:musly/services/crossfade_service.dart';
+import 'local_music/local_music_ui.dart';
 
-class SettingsPlaybackTab extends StatefulWidget {
+/// 1.30.0: Kopfhörer, Bluetooth und Lautsprecher (Vorbild Musicolet). Die
+/// früheren Inhalte dieses Tabs stehen im Tab "Audio".
+class SettingsPlaybackTab extends StatelessWidget {
   const SettingsPlaybackTab({super.key});
 
-  @override
-  State<SettingsPlaybackTab> createState() => _SettingsPlaybackTabState();
-}
-
-class _SettingsPlaybackTabState extends State<SettingsPlaybackTab> {
-  final _replayGainService = ReplayGainService();
-  final _fadeSettingsService = FadeSettingsService();
-  final _crossfadeService = CrossfadeService();
-
-  ReplayGainMode _replayGainMode = ReplayGainMode.off;
-  double _replayGainPreamp = 0.0;
-  bool _replayGainPreventClipping = true;
-  double _replayGainFallback = -6.0;
-  bool _lrcLibFallback = true;
-  AutoDjMode _autoDjMode = AutoDjMode.off;
-  int _autoDjSongsToAdd = 5;
-  bool _fadeEnabled = false;
-  int _fadeDurationMs = 300;
+  static const _blue = [Color(0xFF007AFF), Color(0xFF5AC8FA)];
+  static const _green = [Color(0xFF34C759), Color(0xFF30D158)];
+  static const _orange = [Color(0xFFFF9500), Color(0xFFFFCC00)];
+  static const _red = [Color(0xFFFF2D55), Color(0xFFFF6B6B)];
+  static const _purple = [Color(0xFF5856D6), Color(0xFFAF52DE)];
 
   @override
-  void initState() {
-    super.initState();
-    _loadSettings();
+  Widget build(BuildContext context) {
+    final s = HeadsetSettings.instance;
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) => ListView(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        children: [
+          SettingsSectionCard(
+            title: 'Pause beim Trennen',
+            children: [
+              _SwitchTile(
+                icon: CupertinoIcons.pause_fill,
+                colors: _red,
+                title: 'Pause beim Trennen',
+                subtitle: 'Wird die Verbindung zu Kopfhörern, Lautsprecher '
+                    'oder Bluetooth getrennt, pausiert die Wiedergabe sofort.',
+                value: s.pauseOnDisconnect,
+                onChanged: s.setPauseOnDisconnect,
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          SettingsSectionCard(
+            title: 'Wiedergabe fortsetzen, wenn verbunden',
+            children: [
+              _SwitchTile(
+                icon: CupertinoIcons.bluetooth,
+                colors: _blue,
+                title: 'Bei Bluetooth-Verbindung fortsetzen',
+                value: s.resumeOnBluetooth,
+                onChanged: s.setResumeOnBluetooth,
+              ),
+              const SettingsDivider(),
+              _SwitchTile(
+                icon: CupertinoIcons.headphones,
+                colors: _green,
+                title: 'Bei Kabel oder USB fortsetzen',
+                value: s.resumeOnWired,
+                onChanged: s.setResumeOnWired,
+              ),
+              const SettingsDivider(),
+              _SwitchTile(
+                icon: CupertinoIcons.link,
+                colors: _orange,
+                title: 'Nur, wenn durch Trennung pausiert',
+                subtitle: 'Hast du selbst pausiert, bleibt es beim Verbinden '
+                    'still.',
+                value: s.resumeOnlyIfDisconnected,
+                onChanged: s.resumeOnBluetooth || s.resumeOnWired
+                    ? s.setResumeOnlyIfDisconnected
+                    : null,
+              ),
+              const _Note('Funktioniert, solange Musly offen oder in der '
+                  'Benachrichtigungsleiste zu sehen ist.'),
+            ],
+          ),
+          const SizedBox(height: 24),
+          SettingsSectionCard(
+            title: 'Ungewollte automatische Wiedergabe',
+            children: [
+              _SwitchTile(
+                icon: CupertinoIcons.hand_raised_fill,
+                colors: _purple,
+                title: 'Ungewollte Wiedergabe verhindern',
+                subtitle: 'Manche Bluetooth-Geräte, USB-Geräte und Autos '
+                    'schicken beim Verbinden oder Trennen von selbst einen '
+                    'Play-Befehl. Musly ignoriert Play-Befehle von außen dann '
+                    'vier Sekunden lang.',
+                value: s.preventAutoplay,
+                onChanged: s.setPreventAutoplay,
+              ),
+              const SettingsDivider(),
+              _SwitchTile(
+                icon: CupertinoIcons.lock_fill,
+                colors: _purple,
+                title: 'Strenger',
+                subtitle: 'Ist Musly geschlossen, wird jeder Play-Befehl '
+                    'ignoriert. Per Kopfhörer lässt sich die Wiedergabe dann '
+                    'erst starten, wenn Musly läuft.',
+                value: s.preventStrict,
+                onChanged: s.preventAutoplay ? s.setPreventStrict : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          SettingsSectionCard(
+            title: 'Headset-Taste',
+            children: [
+              _ActionTile(
+                title: 'Doppelklick auf Kopfhörertaste',
+                value: s.doublePress,
+                onChanged: s.setDoublePress,
+              ),
+              const SettingsDivider(),
+              _ActionTile(
+                title: 'Dreifachklick auf Kopfhörertaste',
+                value: s.triplePress,
+                onChanged: s.setTriplePress,
+              ),
+              const SettingsDivider(),
+              const _InfoTile(
+                icon: CupertinoIcons.forward_fill,
+                title: 'Ab dem Vierfachklick wird vorgespult',
+                subtitle: 'Jeder weitere Klick springt 10 Sekunden weiter.',
+              ),
+              const SettingsDivider(),
+              _InfoTile(
+                icon: CupertinoIcons.info,
+                title: 'Erlaubte Pause zwischen zwei Klicks',
+                onTap: () => _showInfo(
+                  context,
+                  'Erlaubte Pause zwischen zwei Klicks',
+                  'Beim Doppel- und Dreifachklick dürfen zwischen zwei Klicks '
+                      'höchstens 700 Millisekunden liegen.\n\n'
+                      'Ab dem vierten Klick sind es 3 Sekunden, damit du '
+                      'bequem weiter vorspulen kannst.\n\n'
+                      'Das ist nur eine Information, die Zeiten lassen sich '
+                      'nicht ändern.',
+                ),
+              ),
+              const SettingsDivider(),
+              _InfoTile(
+                icon: CupertinoIcons.exclamationmark_triangle,
+                title: 'Die Taste macht etwas anderes?',
+                onTap: () => _showInfo(
+                  context,
+                  'Die Taste macht etwas anderes?',
+                  'Viele Bluetooth-Kopfhörer zählen die Klicks selbst und '
+                      'schicken nur das Ergebnis, zum Beispiel „nächster '
+                      'Titel“. Auch manche Handyhersteller fangen die Taste '
+                      'ab.\n\n'
+                      'Musly erfährt dann nichts von den einzelnen Klicks, und '
+                      'die Einstellungen hier haben keine Wirkung. Bei '
+                      'manchen Kopfhörern lässt sich die Belegung in der App '
+                      'des Herstellers ändern.',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 40),
+        ],
+      ),
+    );
   }
 
-  Future<void> _loadSettings() async {
-    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
-    await _replayGainService.initialize();
-    await _fadeSettingsService.initialize();
-    await _crossfadeService.initialize();
+  static void _showInfo(BuildContext context, String title, String text) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => LocalDialog(
+        title: title,
+        actions: [
+          LocalTextButton('OK', onPressed: () => Navigator.of(context).pop()),
+        ],
+        child: Text(text, style: LocalUi.of(context).style(15)),
+      ),
+    );
+  }
+}
 
-    final storageService = StorageService();
-    final lrcLibFallback = await storageService.getLrcLibFallback();
-    setState(() {
-      _replayGainMode = _replayGainService.getMode();
-      _replayGainPreamp = _replayGainService.getPreampGain();
-      _replayGainPreventClipping = _replayGainService.getPreventClipping();
-      _replayGainFallback = _replayGainService.getFallbackGain();
-      _lrcLibFallback = lrcLibFallback;
-      _autoDjMode = playerProvider.autoDjService.mode;
-      _autoDjSongsToAdd = playerProvider.autoDjService.songsToAdd;
-      _fadeEnabled = _fadeSettingsService.getFadeEnabled();
-      _fadeDurationMs = _fadeSettingsService.getFadeDurationMs();
-    });
+TextStyle _subtitleStyle(BuildContext context) => TextStyle(
+      fontSize: 13,
+      color: context.isDark
+          ? AppTheme.darkSecondaryText
+          : AppTheme.lightSecondaryText,
+    );
+
+const _tilePadding = EdgeInsets.symmetric(horizontal: 16, vertical: 4);
+
+class _SwitchTile extends StatelessWidget {
+  final IconData icon;
+  final List<Color> colors;
+  final String title;
+  final String? subtitle;
+  final bool value;
+
+  /// null = ausgegraut.
+  final ValueChanged<bool>? onChanged;
+
+  const _SwitchTile({
+    required this.icon,
+    required this.colors,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: onChanged == null ? 0.4 : 1,
+      child: ListTile(
+        contentPadding: _tilePadding,
+        leading: SettingsIconBadge(icon: icon, gradientColors: colors),
+        title: Text(title, style: const TextStyle(fontSize: 16)),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle!, style: _subtitleStyle(context)),
+        trailing: CupertinoSwitch(
+          value: value,
+          activeTrackColor: Theme.of(context).colorScheme.primary,
+          onChanged: onChanged,
+        ),
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+      ),
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  final String title;
+  final HeadsetAction value;
+  final ValueChanged<HeadsetAction> onChanged;
+
+  const _ActionTile({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+  });
+
+  Future<void> _choose(BuildContext context) async {
+    final action = await showDialog<HeadsetAction>(
+      context: context,
+      builder: (context) => LocalDialog(
+        title: title,
+        actions: [
+          LocalTextButton('Abbrechen',
+              onPressed: () => Navigator.of(context).pop()),
+        ],
+        child: Column(
+          children: [
+            for (final action in HeadsetAction.values)
+              LocalChoiceRow(
+                label: action.label,
+                selected: action == value,
+                radio: true,
+                onTap: () => Navigator.of(context).pop(action),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (action != null) onChanged(action);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isYoutube =
-        Provider.of<SubsonicService>(context, listen: false).isYoutube;
-
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      children: [
-        SettingsSectionCard(
-          title: AppLocalizations.of(context)!.sectionAutoDj,
-          children: [
-            _buildAutoDjModeSelector(),
-            if (_autoDjMode != AutoDjMode.off) ...[
-              const SettingsDivider(),
-              _buildAutoDjSongsSlider(),
-            ],
-          ],
-        ),
-        const SizedBox(height: 24),
-        _buildCrossfadeSection(),
-        const SizedBox(height: 24),
-        _buildGaplessSection(),
-        const SizedBox(height: 24),
-        _buildFadeSection(),
-        const SizedBox(height: 24),
-        _buildLrcLibSection(),
-        const SizedBox(height: 24),
-        SettingsSectionCard(
-          title: AppLocalizations.of(context)!.sectionVolumeNormalization,
-          children: [
-            _buildReplayGainModeSelector(),
-            if (_replayGainMode != ReplayGainMode.off) ...[
-              const SettingsDivider(),
-              _buildReplayGainPreampSlider(),
-              const SettingsDivider(),
-              _buildReplayGainClippingToggle(),
-              const SettingsDivider(),
-              _buildReplayGainFallbackSlider(),
-            ],
-          ],
-        ),
-        if (!isYoutube) ...[
-          const SizedBox(height: 24),
-          _buildTranscodingSection(),
-        ],
-        const SizedBox(height: 40),
-      ],
-    );
-  }
-
-  Widget _buildAutoDjModeSelector() {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFFFF2D55), Color(0xFFFF6B6B)],
-        icon: CupertinoIcons.wand_stars,
+      contentPadding: _tilePadding,
+      leading: const SettingsIconBadge(
+        icon: CupertinoIcons.headphones,
+        gradientColors: SettingsPlaybackTab._blue,
       ),
-      title: Text(
-        AppLocalizations.of(context)!.autoDjMode,
-        style: const TextStyle(fontSize: 16),
-      ),
-      trailing: DropdownButton<AutoDjMode>(
-        value: _autoDjMode,
-        underline: const SizedBox(),
-        items: AutoDjMode.values.map((mode) {
-          return DropdownMenuItem(
-            value: mode,
-            child: Text(_getAutoDjModeLabel(mode)),
-          );
-        }).toList(),
-        onChanged: (value) {
-          if (value != null) _setAutoDjMode(value);
-        },
-      ),
+      title: Text(title, style: const TextStyle(fontSize: 16)),
+      subtitle: Text(value.label, style: _subtitleStyle(context)),
+      trailing: const Icon(CupertinoIcons.chevron_right, size: 18),
+      onTap: () => _choose(context),
     );
   }
+}
 
-  String _getAutoDjModeLabel(AutoDjMode mode) {
-    return AutoDjService.getModeDisplayName(mode);
-  }
+class _InfoTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
 
-  void _setAutoDjMode(AutoDjMode mode) {
-    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
-    playerProvider.autoDjService.setMode(mode);
-    setState(() => _autoDjMode = mode);
-  }
+  const _InfoTile({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.onTap,
+  });
 
-  Widget _buildAutoDjSongsSlider() {
+  @override
+  Widget build(BuildContext context) {
+    final style = _subtitleStyle(context);
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFF5856D6), Color(0xFF7B68EE)],
-        icon: CupertinoIcons.music_note_list,
+      contentPadding: _tilePadding,
+      leading: SizedBox(
+        width: 32,
+        child: Icon(icon, size: 20, color: style.color),
       ),
-      title: Text(
-        AppLocalizations.of(context)!.autoDjSongsToAdd(_autoDjSongsToAdd),
-        style: const TextStyle(fontSize: 16),
-      ),
-      subtitle: Slider(
-        value: _autoDjSongsToAdd.toDouble(),
-        min: 1,
-        max: 20,
-        divisions: 19,
-        activeColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) {
-          final count = value.round();
-          final playerProvider = Provider.of<PlayerProvider>(
-            context,
-            listen: false,
-          );
-          playerProvider.autoDjService.setSongsToAdd(count);
-          setState(() => _autoDjSongsToAdd = count);
-        },
-      ),
+      title: Text(title, style: const TextStyle(fontSize: 15)),
+      subtitle: subtitle == null ? null : Text(subtitle!, style: style),
+      trailing: onTap == null
+          ? null
+          : const Icon(CupertinoIcons.chevron_right, size: 18),
+      onTap: onTap,
     );
   }
+}
 
-  Widget _buildReplayGainModeSelector() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFF34C759), Color(0xFF30D158)],
-        icon: CupertinoIcons.speaker_2,
-      ),
-      title: Text(AppLocalizations.of(context)!.replayGainMode,
-          style: const TextStyle(fontSize: 16)),
-      trailing: DropdownButton<ReplayGainMode>(
-        value: _replayGainMode,
-        underline: const SizedBox(),
-        items: ReplayGainMode.values.map((mode) {
-          return DropdownMenuItem(
-            value: mode,
-            child: Text(_getReplayGainModeLabel(mode)),
-          );
-        }).toList(),
-        onChanged: (value) {
-          if (value != null) _setReplayGainMode(value);
-        },
-      ),
-    );
-  }
+class _Note extends StatelessWidget {
+  final String text;
+  const _Note(this.text);
 
-  String _getReplayGainModeLabel(ReplayGainMode mode) {
-    final l10n = AppLocalizations.of(context)!;
-    switch (mode) {
-      case ReplayGainMode.off:
-        return l10n.replayGainModeOff;
-      case ReplayGainMode.track:
-        return l10n.replayGainModeTrack;
-      case ReplayGainMode.album:
-        return l10n.replayGainModeAlbum;
-    }
-  }
-
-  void _setReplayGainMode(ReplayGainMode mode) async {
-    await _replayGainService.setMode(mode);
-    setState(() => _replayGainMode = mode);
-  }
-
-  Widget _buildReplayGainPreampSlider() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      title: Text(AppLocalizations.of(context)!
-          .replayGainPreamp(_replayGainPreamp.toStringAsFixed(1))),
-      subtitle: Slider(
-        value: _replayGainPreamp,
-        min: -12,
-        max: 12,
-        divisions: 24,
-        activeColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          await _replayGainService.setPreampGain(value);
-          setState(() => _replayGainPreamp = value);
-        },
-      ),
-    );
-  }
-
-  Widget _buildReplayGainClippingToggle() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      title: Text(AppLocalizations.of(context)!.replayGainPreventClipping),
-      trailing: CupertinoSwitch(
-        value: _replayGainPreventClipping,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          await _replayGainService.setPreventClipping(value);
-          setState(() => _replayGainPreventClipping = value);
-        },
-      ),
-    );
-  }
-
-  Widget _buildReplayGainFallbackSlider() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      title: Text(
-        AppLocalizations.of(context)!
-            .replayGainFallbackGain(_replayGainFallback.toStringAsFixed(1)),
-      ),
-      subtitle: Slider(
-        value: _replayGainFallback,
-        min: -12,
-        max: 0,
-        divisions: 12,
-        activeColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          await _replayGainService.setFallbackGain(value);
-          setState(() => _replayGainFallback = value);
-        },
-      ),
-    );
-  }
-
-  Widget _buildLrcLibSection() {
-    final accent = Theme.of(context).colorScheme.primary;
-    final l10n = AppLocalizations.of(context)!;
-    return SettingsSectionCard(
-      title: l10n.sectionLyrics,
-      children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          leading: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [accent, accent.withValues(alpha: 0.6)],
-              ),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(
-              CupertinoIcons.text_quote,
-              color: Colors.white,
-              size: 18,
-            ),
-          ),
-          title: Text(
-            AppLocalizations.of(context)!.enableLrcLibFallback,
-            style: const TextStyle(fontSize: 16),
-          ),
-          subtitle: Text(
-            AppLocalizations.of(context)!.lrcLibFallbackSubtitle,
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white.withValues(alpha: 0.5)
-                  : Colors.black.withValues(alpha: 0.5),
-            ),
-          ),
-          trailing: CupertinoSwitch(
-            value: _lrcLibFallback,
-            activeTrackColor: accent,
-            onChanged: (v) async {
-              final storage = StorageService();
-              await storage.saveLrcLibFallback(v);
-              setState(() => _lrcLibFallback = v);
-            },
-          ),
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(text, style: _subtitleStyle(context)),
         ),
-      ],
-    );
-  }
-
-  Widget _buildCrossfadeSection() {
-    final accent = Theme.of(context).colorScheme.primary;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final l10n = AppLocalizations.of(context)!;
-    final crossfadeSec = _crossfadeService.getCrossfadeSeconds();
-
-    return SettingsSectionCard(
-      title: l10n.sectionSmartCrossfade,
-      children: [
-        ListTile(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          leading: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                  colors: [accent, accent.withValues(alpha: 0.6)]),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(CupertinoIcons.slider_horizontal_below_rectangle,
-                color: Colors.white, size: 18),
-          ),
-          title:
-              Text(l10n.trackCrossfade, style: const TextStyle(fontSize: 16)),
-          subtitle: Text(
-            crossfadeSec == 0
-                ? l10n.crossfadeOffSubtitle
-                : l10n.crossfadeDurationSubtitle(crossfadeSec),
-            style: TextStyle(
-              fontSize: 13,
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.5)
-                  : Colors.black.withValues(alpha: 0.5),
-            ),
-          ),
-          trailing: Text(
-            crossfadeSec == 0
-                ? l10n.replayGainModeOff
-                : l10n.crossfadeDurationBadge(crossfadeSec),
-            style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.bold, color: accent),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Slider(
-                value: crossfadeSec.toDouble(),
-                min: 0,
-                max: 12,
-                divisions: 12,
-                activeColor: accent,
-                onChanged: (value) async {
-                  final sec = value.round();
-                  await _crossfadeService.setCrossfadeSeconds(sec);
-                  setState(() {});
-                },
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(l10n.replayGainModeOff,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.white38 : Colors.black38)),
-                  Text(l10n.crossfadeDurationBadge(6),
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.white38 : Colors.black38)),
-                  Text(l10n.crossfadeDurationBadge(12),
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: isDark ? Colors.white38 : Colors.black38)),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildGaplessSection() {
-    return Consumer<PlayerProvider>(
-      builder: (context, player, _) {
-        final accent = Theme.of(context).colorScheme.primary;
-        final l10n = AppLocalizations.of(context)!;
-        return SettingsSectionCard(
-          title: l10n.sectionGaplessPlayback,
-          children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [accent, accent.withValues(alpha: 0.6)],
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(
-                  CupertinoIcons.link,
-                  color: Colors.white,
-                  size: 18,
-                ),
-              ),
-              title: Text(
-                l10n.gaplessPlayback,
-                style: const TextStyle(fontSize: 16),
-              ),
-              subtitle: Text(
-                l10n.gaplessPlaybackSubtitle,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? Colors.white.withValues(alpha: 0.5)
-                      : Colors.black.withValues(alpha: 0.5),
-                ),
-              ),
-              trailing: CupertinoSwitch(
-                value: player.gaplessEnabled,
-                activeTrackColor: accent,
-                onChanged: (_) => player.toggleGaplessPlayback(),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildFadeSection() {
-    final l10n = AppLocalizations.of(context)!;
-    return SettingsSectionCard(
-      title: l10n.sectionFadeInOut,
-      children: [
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 4,
-          ),
-          leading: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Theme.of(context).colorScheme.primary,
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.6),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(
-              CupertinoIcons.waveform,
-              color: Colors.white,
-              size: 18,
-            ),
-          ),
-          title: Text(
-            l10n.fadeInOutEnable,
-            style: const TextStyle(fontSize: 16),
-          ),
-          subtitle: Text(
-            l10n.fadeInOutSubtitle,
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? Colors.white.withValues(alpha: 0.5)
-                  : Colors.black.withValues(alpha: 0.5),
-            ),
-          ),
-          trailing: CupertinoSwitch(
-            value: _fadeEnabled,
-            activeTrackColor: Theme.of(context).colorScheme.primary,
-            onChanged: (v) async {
-              await _fadeSettingsService.setFadeEnabled(v);
-              setState(() => _fadeEnabled = v);
-            },
-          ),
-        ),
-        if (_fadeEnabled) ...[
-          const SettingsDivider(),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
-            ),
-            title: Text(
-              l10n.fadeDuration(_fadeDurationMs),
-              style: const TextStyle(fontSize: 16),
-            ),
-            subtitle: Slider(
-              value: _fadeDurationMs.toDouble(),
-              min: 100,
-              max: 1000,
-              divisions: 18,
-              activeColor: Theme.of(context).colorScheme.primary,
-              onChanged: (value) async {
-                final duration = value.round();
-                await _fadeSettingsService.setFadeDurationMs(duration);
-                setState(() => _fadeDurationMs = duration);
-              },
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildTranscodingSection() {
-    return Consumer<TranscodingService>(
-      builder: (context, ts, _) {
-        final accent = Theme.of(context).colorScheme.primary;
-        final secondaryText = context.isDark
-            ? AppTheme.darkSecondaryText
-            : AppTheme.lightSecondaryText;
-
-        Widget connectionBadge() {
-          final isWifi = ts.currentConnectionType == ConnectionType.wifi;
-          final l10n = AppLocalizations.of(context)!;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: (isWifi ? Colors.green : Colors.orange)
-                  .withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  isWifi ? Icons.wifi_rounded : Icons.signal_cellular_alt,
-                  size: 12,
-                  color: isWifi ? Colors.green : Colors.orange,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  isWifi ? l10n.networkWifi : l10n.networkMobile,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isWifi ? Colors.green : Colors.orange,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
-        return SettingsSectionCard(
-          title: AppLocalizations.of(context)!.sectionStreamingQuality,
-          children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: SettingsIconBadge(
-                gradientColors: const [Color(0xFFFF9500), Color(0xFFFF3B30)],
-                icon: CupertinoIcons.waveform,
-              ),
-              title: Text(
-                AppLocalizations.of(context)!.transcodingEnable,
-                style: const TextStyle(fontSize: 16),
-              ),
-              subtitle: Text(
-                AppLocalizations.of(context)!.transcodingEnableSubtitle,
-                style: TextStyle(fontSize: 13, color: secondaryText),
-              ),
-              trailing: CupertinoSwitch(
-                value: ts.enabled,
-                activeTrackColor: accent,
-                onChanged: (v) => ts.setEnabled(v),
-              ),
-            ),
-            if (ts.enabled) ...[
-              const SettingsDivider(),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                leading: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [accent, accent.withValues(alpha: 0.6)],
-                    ),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Icon(
-                    Icons.auto_fix_high_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                ),
-                title: Text(
-                  AppLocalizations.of(context)!.smartTranscoding,
-                  style: const TextStyle(fontSize: 16),
-                ),
-                subtitle: Text(
-                  AppLocalizations.of(context)!.smartTranscodingSubtitle,
-                  style: TextStyle(fontSize: 13, color: secondaryText),
-                ),
-                trailing: CupertinoSwitch(
-                  value: ts.smartEnabled,
-                  activeTrackColor: accent,
-                  onChanged: (v) => ts.setSmartEnabled(v),
-                ),
-              ),
-              if (ts.smartEnabled)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .smartTranscodingDetectedNetwork,
-                          style: TextStyle(fontSize: 12, color: secondaryText),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      connectionBadge(),
-                      const Spacer(),
-                      Flexible(
-                        child: Text(
-                          AppLocalizations.of(context)!
-                              .smartTranscodingActiveBitrate(
-                            ts.getCurrentBitrate() != null
-                                ? '${ts.getCurrentBitrate()} kbps'
-                                : AppLocalizations.of(context)!
-                                    .transcodingFormatOriginal,
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: secondaryText,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SettingsDivider(),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                leading: const Icon(Icons.wifi_rounded, size: 20),
-                title:
-                    Text(AppLocalizations.of(context)!.transcodingWifiQuality),
-                subtitle: Text(
-                  ts.smartEnabled
-                      ? AppLocalizations.of(context)!
-                          .transcodingWifiQualitySubtitleSmart
-                      : AppLocalizations.of(context)!
-                          .transcodingWifiQualitySubtitle,
-                  style: TextStyle(fontSize: 12, color: secondaryText),
-                ),
-                trailing: DropdownButton<int>(
-                  value: ts.wifiBitrate,
-                  underline: const SizedBox(),
-                  items: TranscodeBitrate.options.map((bitrate) {
-                    final label = bitrate == TranscodeBitrate.original
-                        ? AppLocalizations.of(context)!
-                            .transcodingBitrateOriginal
-                        : '$bitrate kbps';
-                    return DropdownMenuItem(value: bitrate, child: Text(label));
-                  }).toList(),
-                  onChanged: (v) {
-                    if (v != null) ts.setWifiBitrate(v);
-                  },
-                ),
-              ),
-              const SettingsDivider(),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                leading: const Icon(
-                  Icons.signal_cellular_alt_rounded,
-                  size: 20,
-                ),
-                title: Text(
-                    AppLocalizations.of(context)!.transcodingMobileQuality),
-                subtitle: Text(
-                  ts.smartEnabled
-                      ? AppLocalizations.of(context)!
-                          .transcodingMobileQualitySubtitleSmart
-                      : AppLocalizations.of(context)!
-                          .transcodingMobileQualitySubtitle,
-                  style: TextStyle(fontSize: 12, color: secondaryText),
-                ),
-                trailing: DropdownButton<int>(
-                  value: ts.mobileBitrate,
-                  underline: const SizedBox(),
-                  items: TranscodeBitrate.options.map((bitrate) {
-                    final label = bitrate == TranscodeBitrate.original
-                        ? AppLocalizations.of(context)!
-                            .transcodingBitrateOriginal
-                        : '$bitrate kbps';
-                    return DropdownMenuItem(value: bitrate, child: Text(label));
-                  }).toList(),
-                  onChanged: (v) {
-                    if (v != null) ts.setMobileBitrate(v);
-                  },
-                ),
-              ),
-              const SettingsDivider(),
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                leading: const Icon(Icons.audio_file_rounded, size: 20),
-                title: Text(AppLocalizations.of(context)!.transcodingFormat),
-                subtitle: Text(
-                  AppLocalizations.of(context)!.transcodingFormatSubtitle,
-                  style: TextStyle(fontSize: 12, color: secondaryText),
-                ),
-                trailing: DropdownButton<String>(
-                  value: ts.format,
-                  underline: const SizedBox(),
-                  items: TranscodeFormat.options.map((format) {
-                    final label = format == TranscodeFormat.original
-                        ? AppLocalizations.of(context)!
-                            .transcodingFormatOriginal
-                        : format.toUpperCase();
-                    return DropdownMenuItem(value: format, child: Text(label));
-                  }).toList(),
-                  onChanged: (v) {
-                    if (v != null) ts.setFormat(v);
-                  },
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
+      );
 }

@@ -13,6 +13,7 @@ import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'l10n/app_localizations.dart';
 import 'models/server_config.dart';
 import 'services/services.dart';
+import 'package:musly/services/headset_settings.dart';
 import 'services/audio_handler.dart';
 import 'services/transcoding_service.dart';
 import 'services/local_music_service.dart';
@@ -239,6 +240,12 @@ void main() async {
     await PlayerUiSettingsService().initialize();
   } catch (e) {
     debugPrint('Failed to initialize player UI settings: $e');
+  }
+
+  try {
+    await HeadsetSettings.instance.initialize();
+  } catch (e) {
+    debugPrint('Failed to initialize headset settings: $e');
   }
 
   final audioHandler = await initAudioService();
