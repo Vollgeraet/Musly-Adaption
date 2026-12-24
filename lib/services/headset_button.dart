@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'headset_settings.dart';
+import 'advanced_settings.dart';
 
 /// Zählt die Klicks auf die Kopfhörertaste. Aus dem Audio-Handler
 /// herausgelöst in 1.30.0.
@@ -19,7 +20,7 @@ class HeadsetButton {
   /// Mediensitzung). So kurz hintereinander klickt kein Mensch.
   static const sameEvent = Duration(milliseconds: 200);
 
-  static const seekStep = Duration(seconds: 10);
+  static Duration get seekStep => AdvancedSettings.instance.forwardStep;
 
   final bool Function() isPlaying;
   final Future<void> Function() play;

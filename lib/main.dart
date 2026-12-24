@@ -14,6 +14,8 @@ import 'l10n/app_localizations.dart';
 import 'models/server_config.dart';
 import 'services/services.dart';
 import 'package:musly/services/audio_focus_settings.dart';
+import 'package:musly/services/advanced_settings.dart';
+import 'package:musly/services/track_positions.dart';
 import 'package:musly/services/decoder_service.dart';
 import 'package:musly/services/headset_settings.dart';
 import 'package:musly/services/home_widget_service.dart';
@@ -261,6 +263,13 @@ void main() async {
     await DecoderService.instance.initialize();
   } catch (e) {
     debugPrint('Failed to initialize decoder: $e');
+  }
+
+  try {
+    await AdvancedSettings.instance.initialize();
+    await TrackPositions.instance.initialize();
+  } catch (e) {
+    debugPrint('Failed to initialize advanced settings: $e');
   }
 
   final audioHandler = await initAudioService();

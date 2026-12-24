@@ -27,6 +27,8 @@ import 'package:musly/models/artist.dart';
 import 'package:musly/models/song.dart';
 import 'package:musly/widgets/common/song_list_header.dart';
 import 'package:musly/utils/context_extensions.dart';
+import '../../services/advanced_settings.dart';
+import '../../utils/sort_text.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -389,7 +391,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     if (_selectedFilter == 'Albums') {
       var albums = libraryProvider.recentAlbums;
-      albums = _sortList(albums, (a) => a.name);
+      albums = _sortList(albums, (a) => a.name, SortField.album);
       for (final a in albums) {
         items.add(
           _LibraryItem(
@@ -405,7 +407,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     if (_selectedFilter == 'Artists') {
       var artists = libraryProvider.artists;
-      artists = _sortList(artists, (a) => a.name);
+      artists = _sortList(artists, (a) => a.name, SortField.artist);
       for (final art in artists) {
         items.add(
           _LibraryItem(
@@ -455,7 +457,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     if (_selectedFilter == 'Songs' && !isYoutube) {
       var allSongs = libraryProvider.cachedAllSongs;
-      allSongs = _sortList(allSongs, (s) => s.title);
+      allSongs = _sortList(allSongs, (s) => s.title, SortField.title);
       for (final song in allSongs) {
         items.add(
           _LibraryItem(
@@ -1363,13 +1365,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  List<T> _sortList<T>(List<T> items, String Function(T) nameSelector) {
+  List<T> _sortList<T>(List<T> items, String Function(T) nameSelector,
+      [SortField field = SortField.other]) {
     final list = List<T>.from(items);
     switch (_currentSort) {
       case _SortOption.alphabetical:
-        list.sort((a, b) => nameSelector(a)
-            .toLowerCase()
-            .compareTo(nameSelector(b).toLowerCase()));
+        list.sort((a, b) => SortText(nameSelector(a), field)
+            .compareTo(SortText(nameSelector(b), field)));
         break;
       case _SortOption.recents:
       case _SortOption.recentlyAdded:

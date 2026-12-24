@@ -1,6 +1,8 @@
 import 'package:path/path.dart' as p;
 import '../models/models.dart';
+import '../services/advanced_settings.dart';
 import '../services/recommendation_service.dart';
+import 'sort_text.dart';
 
 /// Sortieroptionen für Titellisten ("Alle Titel", Wiedergabelisten, ...).
 enum SongSortOption {
@@ -113,29 +115,29 @@ Comparable _sortKey(
   switch (option) {
     case SongSortOption.titleAsc:
     case SongSortOption.titleDesc:
-      return s.title.toLowerCase();
+      return SortText(s.title, SortField.title);
     case SongSortOption.filenameAsc:
     case SongSortOption.filenameDesc:
-      return (s.path != null && s.path!.isNotEmpty
-              ? p.basename(s.path!)
-              : s.title)
-          .toLowerCase();
+      return SortText(
+          s.path != null && s.path!.isNotEmpty ? p.basename(s.path!) : s.title,
+          SortField.other);
     case SongSortOption.filepathAsc:
     case SongSortOption.filepathDesc:
-      return (s.path ?? '').toLowerCase();
+      return SortText(s.path, SortField.other);
     case SongSortOption.folderNameAsc:
     case SongSortOption.folderNameDesc:
       final folder = _folderPath(s);
-      return folder.isEmpty ? '' : p.basename(folder).toLowerCase();
+      return SortText(
+          folder.isEmpty ? '' : p.basename(folder), SortField.folder);
     case SongSortOption.folderPathAsc:
     case SongSortOption.folderPathDesc:
-      return _folderPath(s).toLowerCase();
+      return SortText(_folderPath(s), SortField.other);
     case SongSortOption.albumAsc:
     case SongSortOption.albumDesc:
-      return (s.album ?? '').toLowerCase();
+      return SortText(s.album, SortField.album);
     case SongSortOption.artistAsc:
     case SongSortOption.artistDesc:
-      return (s.artist ?? '').toLowerCase();
+      return SortText(s.artist, SortField.artist);
     case SongSortOption.albumArtistAsc:
     case SongSortOption.albumArtistDesc:
     case SongSortOption.composerAsc:
@@ -143,7 +145,7 @@ Comparable _sortKey(
       return '';
     case SongSortOption.genreAsc:
     case SongSortOption.genreDesc:
-      return (s.genre ?? '').toLowerCase();
+      return SortText(s.genre, SortField.genre);
     case SongSortOption.trackAsc:
     case SongSortOption.trackDesc:
       return s.track ?? 0;
@@ -174,14 +176,14 @@ List<Song> sortSongs(
   SongSortOption option,
   Map<String, SongProfile> profiles,
 ) {
-  final result = List<Song>.from(songs);
   final descending = _descendingOptions.contains(option);
-  result.sort((a, b) {
-    final cmp = Comparable.compare(
-      _sortKey(a, option, profiles),
-      _sortKey(b, option, profiles),
-    );
+  // Schlüssel einmal je Titel bilden, nicht bei jedem Vergleich.
+  final keyed = [
+    for (final s in songs) (key: _sortKey(s, option, profiles), song: s),
+  ];
+  keyed.sort((a, b) {
+    final cmp = Comparable.compare(a.key, b.key);
     return descending ? -cmp : cmp;
   });
-  return result;
+  return [for (final k in keyed) k.song];
 }

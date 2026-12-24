@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -24,10 +25,12 @@ import '../services/storage_service.dart';
 import '../services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart';
 import '../services/upnp_service.dart';
+import '../services/advanced_settings.dart';
 import '../services/audio_focus_settings.dart';
 import '../services/headset_settings.dart';
 import '../services/jukebox_service.dart';
 import '../services/system_volume.dart';
+import '../services/track_positions.dart';
 import '../services/local_music_service.dart';
 import '../services/audio_handler.dart';
 import '../services/queue_manager.dart';
@@ -125,11 +128,14 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             ? Duration(seconds: song.duration!)
             : Duration.zero);
     if (duration <= Duration.zero) return played.inSeconds >= 30;
+    final percent = AdvancedSettings.instance.playedPercent; // 1.35.0
+    if (percent > 0) return played * 100 >= duration * percent;
     return played.inSeconds >= 240 ||
         played.inMilliseconds >= duration.inMilliseconds ~/ 2;
   }
 
   void _resetScrobbleTracking(Song song) {
+    TrackPositions.instance.commit(); // des vorigen Titels
     _songPlaybackStartTime = DateTime.now();
     _songAccumulatedPlayTime = Duration.zero;
     _scrobbleTrackedSongId = song.id;
@@ -218,8 +224,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (state != AppLifecycleState.detached) {
       HeadsetSettings.instance.markAppOpened();
     }
+    if (state != AppLifecycleState.inactive) {
+      _inBackground = state != AppLifecycleState.resumed;
+      _updateAutoClose();
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
+      TrackPositions.instance.commit();
       debugPrint(
           '[Player] App lifecycle state: $state - saving queue state immediately');
       _saveQueueStateImmediate();
@@ -228,6 +239,33 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         _queueMgr.persistActive(_queue, _currentIndex, _position);
       }
     }
+  }
+
+  // ── 1.35.0: Automatisch schließen ─────────────────────────────────────
+  bool _inBackground = false;
+  Timer? _autoCloseTimer;
+
+  /// Läuft nur, solange Musly im Hintergrund ist und nichts spielt.
+  void _updateAutoClose() {
+    _autoCloseTimer?.cancel();
+    final minutes = AdvancedSettings.instance.autoCloseMinutes;
+    if (minutes <= 0 || !_inBackground || _isPlaying) return;
+    final due = DateTime.now().add(Duration(minutes: minutes));
+    _autoCloseTimer = Timer(Duration(minutes: minutes), () async {
+      // Android friert Apps im Hintergrund ein und holt Verpasstes nach,
+      // sobald man sie wieder öffnet. Dann nicht mehr schließen.
+      if (!_inBackground ||
+          _isPlaying ||
+          _isRenderingRemotely ||
+          DateTime.now().difference(due) > const Duration(seconds: 30)) {
+        return;
+      }
+      debugPrint('[Player] Auto close after $minutes min');
+      await _audioHandler.onNotificationDeleted();
+      try {
+        await SystemNavigator.pop();
+      } catch (_) {}
+    });
   }
 
   // ── v182: Mehrere Warteschlangen (Musicolet-Stil) ─────────────────────
@@ -259,7 +297,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (id == _queueMgr.activeId) {
       if (index != null) {
         // Wird nur gesprungen, bleibt eine Pause bestehen. Sonst lädt und
-        // startet playSong den Titel und endet erst mit der nächsten Pause.
+        // startet playSong den Titel.
         final jumps = _concatenatingSource != null && !_isRenderingRemotely;
         await skipToIndex(index, openPlayer: false);
         if (jumps && !_isPlaying) await this.play();
@@ -1908,6 +1946,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
 
         if (wasPlaying != _isPlaying && !_reactivatingSession) {
+          if (!_isPlaying) TrackPositions.instance.commit();
+          _updateAutoClose();
           notifyListeners();
           _updateAndroidAuto();
         }
@@ -1924,6 +1964,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
         _position = position;
         _positionController.add(position);
+        final playing = _currentSong;
+        if (playing != null) {
+          TrackPositions.instance.note(playing, position, _duration);
+        }
         _checkAbRepeat(position); // v139
         _checkAndPreloadNextSong(position);
         _checkCrossfade(position);
@@ -2529,6 +2573,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     // die ursprüngliche Reihenfolge (IDs) dafür.
     bool forceNewQueue = false,
     List<String>? queueOrigin,
+    // 1.35.0: schon gemischte Liste auch bei Zufallswiedergabe so lassen.
+    bool keepOrder = false,
   }) async {
     // Jedes Antippen eines Songs zum Abspielen schickt auf den
     // Now-Playing-Tab (Position 2 in der Navigationsleiste),
@@ -2615,11 +2661,34 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         // v182: neue Liste = neue Warteschlange; die bisherige wird
         // abgelegt.
         final startsNewQueue = (!isSameQueue || forceNewQueue) && registerQueue;
-        if (startsNewQueue && _queue.isNotEmpty) {
+        // 1.35.0: Gibt es schon eine Warteschlange mit diesem Namen?
+        var sameName = SameNameQueue.keepBoth;
+        final twin = startsNewQueue && !forceNewQueue && queueName != null
+            ? _queueMgr.byName(queueName)
+            : null;
+        if (twin != null) {
+          sameName = AdvancedSettings.instance.sameNameQueue;
+          if (sameName == SameNameQueue.ask) {
+            sameName =
+                await onAskSameName?.call(twin.name) ?? SameNameQueue.keepBoth;
+          }
+        }
+        final replaceId =
+            sameName == SameNameQueue.keepBoth ? null : twin?.id;
+        final kept = sameName != SameNameQueue.merge || twin == null
+            ? const <Song>[]
+            : _queueMgr.isActive(twin) && _queue.isNotEmpty
+                ? List<Song>.of(_queue)
+                : await _queueMgr.ensureLoaded(twin);
+        if (startsNewQueue &&
+            _queue.isNotEmpty &&
+            replaceId != _queueMgr.activeId) {
           _queueMgr.archiveActive(_queue, _currentIndex, _position);
         }
-        final shuffleNow =
-            startsNewQueue && _shuffleEnabled && playlist.length > 1;
+        final shuffleNow = startsNewQueue &&
+            _shuffleEnabled &&
+            !keepOrder &&
+            playlist.length > 1;
         if (shuffleNow) {
           final rest = <Song>[
             for (var i = 0; i < playlist.length; i++)
@@ -2632,12 +2701,21 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           _currentIndex = tapped;
           if (_currentIndex == -1) _currentIndex = 0;
         }
+        if (kept.isNotEmpty) {
+          // Zusammenführen: die neuen Titel hinten anhängen.
+          final known = {for (final s in kept) s.id};
+          _queue = [...kept, ..._queue.where((s) => !known.contains(s.id))];
+          _currentIndex = _queue.indexWhere((s) => s.id == song.id);
+        }
         _shuffleHistory.clear();
         if (startsNewQueue) {
           _queueMgr.createActive(
             queueName ?? 'Warteschlange',
             originIds: queueOrigin ??
-                (shuffleNow ? playlist.map((s) => s.id).toList() : null),
+                (shuffleNow && kept.isEmpty
+                    ? playlist.map((s) => s.id).toList()
+                    : null),
+            replaceId: replaceId,
           );
         }
       } else if (_queue.isEmpty || !_queue.any((s) => s.id == song.id)) {
@@ -2657,6 +2735,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _position = Duration.zero;
 
       _resetScrobbleTracking(song);
+      if (initialPosition == null || initialPosition == Duration.zero) {
+        initialPosition = _resumePosition(song);
+      }
       notifyListeners();
       _saveQueueState();
 
@@ -2802,7 +2883,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           _concatenatingSource = null;
           await _audioPlayer.setAudioSource(youtubeSource);
           _applyReplayGain(song).catchError((_) {});
-          await _ensureAudioFocus(() => _audioPlayer.play());
+          await _startPlayback(initialPosition);
         } else if (_subsonicService.isYoutube) {
           _concatenatingSource = null;
           final String playUrl;
@@ -2818,7 +2899,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
           }
           await _audioPlayer.setUrl(playUrl);
           _applyReplayGain(song).catchError((_) {});
-          await _ensureAudioFocus(() => _audioPlayer.play());
+          await _startPlayback(initialPosition);
         } else if (_gaplessEnabled) {
           try {
             await _buildAndSetConcatenatingSource(initialIndex: _currentIndex);
@@ -2836,7 +2917,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             }
           }
           _applyReplayGain(song).catchError((_) {});
-          await _ensureAudioFocus(() => _audioPlayer.play());
+          await _startPlayback(initialPosition);
         } else {
           final String playUrl;
           if (song.isLocal == true && song.path != null) {
@@ -2857,11 +2938,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             await _audioPlayer.setAudioSource(await _streamSource(song));
           }
           await _applyReplayGain(song);
-          await _ensureAudioFocus(() => _audioPlayer.play());
-        }
-
-        if (initialPosition != null && initialPosition > Duration.zero) {
-          await _audioPlayer.seek(initialPosition);
+          await _startPlayback(initialPosition);
         }
       }
 
@@ -2899,6 +2976,36 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Startet die geladene Quelle, auf Wunsch mitten im Titel.
+  Future<void> _startPlayback(Duration? from) async {
+    if (from != null && from > Duration.zero) await _audioPlayer.seek(from);
+    await _ensureAudioFocus(() async {
+      // Nicht abwarten: play() ist erst fertig, wenn wieder pausiert wird.
+      unawaited(_audioPlayer.play().catchError((Object e) {
+        debugPrint('[Player] play: $e');
+      }));
+    });
+  }
+
+  // ── 1.35.0: Position einzelner Titel ──────────────────────────────────
+
+  /// Fragt, ob [song] an der gemerkten Stelle weitergehen soll. Setzt der
+  /// Hauptbildschirm.
+  void Function(Song song, Duration position)? onAskResume;
+
+  /// Fragt, was mit der vorhandenen Warteschlange gleichen Namens geschieht.
+  Future<SameNameQueue?> Function(String name)? onAskSameName;
+
+  /// Stelle, an der [song] sofort weitergehen soll. Soll erst gefragt werden,
+  /// kommt null und die Frage erscheint.
+  Duration? _resumePosition(Song song) {
+    final saved = TrackPositions.instance.of(song);
+    if (saved == null) return null;
+    if (!AdvancedSettings.instance.askToResume) return saved;
+    if (!_inBackground) onAskResume?.call(song, saved);
+    return null;
   }
 
   Future<void> playRadioStation(RadioStation station) async {
@@ -3343,12 +3450,17 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Weiter/Zurück über ein Widget: wie von der Benachrichtigung aus.
+  Future<void> skipFromOutside({required bool next}) =>
+      next ? _audioHandler.skipToNext() : _audioHandler.skipToPrevious();
+
   Future<void> skipPrevious() async {
     if (_jukeboxService.enabled) {
       await _jukeboxService.skipPrevious(_subsonicService);
       return;
     }
-    if (_position.inSeconds > 3) {
+    final restartAfter = AdvancedSettings.instance.restartAfterSeconds;
+    if (restartAfter > 0 && _position.inSeconds > restartAfter) {
       await seek(Duration.zero);
       return;
     }
@@ -3418,30 +3530,49 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _shuffleEnabled = forceValue ?? !_shuffleEnabled;
     _shuffleHistory.clear();
     if (_shuffleEnabled && _queue.length > 1 && _currentSong != null) {
-      // Nur die Titel NACH dem aktuellen mischen. Der laufende Song und alles
-      // davor bleiben unberührt, die Wiedergabe läuft ohne Unterbrechung
-      // weiter (ein kompletter Neuaufbau der Quelle ließ sie hörbar stocken).
-      final cur = _currentIndex.clamp(0, _queue.length - 1);
-      final tail = _queue.sublist(cur + 1)..shuffle();
-      _queue.replaceRange(cur + 1, _queue.length, tail);
-      final src = _concatenatingSource;
-      if (src != null && tail.isNotEmpty) {
-        _replaceSourceTail(src, cur, tail);
-      }
-      _saveQueueState();
+      _shuffleQueue(all: AdvancedSettings.instance.shuffleAll);
     }
     _storageService.saveShuffleMode(_shuffleEnabled);
     notifyListeners();
     _updateAllServices();
   }
 
+  /// Sortieren nach "Zufällig" (1.35.0).
+  void randomizeQueue() {
+    if (_queue.length < 2) return;
+    _shuffleQueue(all: AdvancedSettings.instance.randomizeAll);
+    notifyListeners();
+  }
+
+  /// Mischt nur die Titel NACH dem aktuellen; der laufende Song und alles
+  /// davor bleiben unberührt. Bei [all] kommt der laufende Titel nach vorn und
+  /// alle anderen gemischt dahinter. Die Wiedergabe läuft ohne Unterbrechung
+  /// weiter (ein kompletter Neuaufbau der Quelle ließ sie hörbar stocken).
+  void _shuffleQueue({required bool all}) {
+    final cur = _currentIndex.clamp(0, _queue.length - 1);
+    final before = _queue.sublist(0, cur);
+    final tail = [if (all) ...before, ..._queue.sublist(cur + 1)]..shuffle();
+    _queue = [if (!all) ...before, _queue[cur], ...tail];
+    _currentIndex = all ? 0 : cur;
+    final src = _concatenatingSource;
+    if (src != null && tail.isNotEmpty) {
+      _replaceSourceTail(src, cur, tail, dropBefore: all);
+    }
+    _saveQueueState();
+  }
+
   /// Ersetzt in der laufenden Quelle nur den Teil nach dem aktuellen Titel.
   Future<void> _replaceSourceTail(
     ConcatenatingAudioSource src,
     int cur,
-    List<Song> tail,
-  ) async {
+    List<Song> tail, {
+    bool dropBefore = false,
+  }) async {
     try {
+      if (dropBefore && cur > 0) {
+        await src.removeRange(0, cur);
+        cur = 0;
+      }
       // Erst bauen, dann tauschen: so ist die Lücke minimal.
       final children = await Future.wait(tail.map(_buildAudioSourceForSong));
       if (src.length > cur + 1) {
@@ -3959,6 +4090,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _resetScrobbleTracking(_currentSong!);
     notifyListeners();
     _saveQueueState();
+    final resumeAt = _resumePosition(_currentSong!);
+    if (resumeAt != null) unawaited(_audioPlayer.seek(resumeAt));
 
     if (_currentSong!.isLocal != true) {
       if (_offlineService.isOfflineMode) {
@@ -4140,6 +4273,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _connectTimer?.cancel();
     _callTimer?.cancel();
     _muteTimer?.cancel();
+    _autoCloseTimer?.cancel();
     _volumeSub?.cancel();
     AudioFocusSettings.instance.removeListener(_onFocusSettingsChanged);
     _jukeboxService.removeListener(_onJukeboxEnabledChanged);

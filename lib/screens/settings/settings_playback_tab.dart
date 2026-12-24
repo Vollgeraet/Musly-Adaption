@@ -122,7 +122,8 @@ class SettingsPlaybackTab extends StatelessWidget {
               const _InfoTile(
                 icon: CupertinoIcons.forward_fill,
                 title: 'Ab dem Vierfachklick wird vorgespult',
-                subtitle: 'Jeder weitere Klick springt 10 Sekunden weiter.',
+                subtitle: 'Jeder weitere Klick springt vor. Wie weit, steht '
+                    'im Tab „Erweitert“.',
               ),
               const SettingsDivider(),
               _InfoTile(

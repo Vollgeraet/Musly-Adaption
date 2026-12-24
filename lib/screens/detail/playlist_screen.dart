@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:provider/provider.dart';
 import 'package:musly/models/models.dart';
 import 'package:musly/providers/providers.dart';
+import 'package:musly/services/advanced_settings.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/services/offline_service.dart';
 import 'package:musly/services/favorite_playlists_service.dart';
@@ -400,23 +401,17 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   }
 
   /// Erweitertes Mischen: Gruppen (Alben, Interpreten, …) in zufälliger
-  /// Reihenfolge, innerhalb einer Gruppe in Listenreihenfolge.
+  /// Reihenfolge, innerhalb einer Gruppe laut Tab "Erweitert".
   void _showAdvancedShuffle(BuildContext context, List<Song> songs) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    String folderOf(Song s) {
-      final p = s.path ?? '';
-      final i = p.lastIndexOf('/');
-      return i > 0 ? p.substring(0, i) : '';
-    }
-
     showFloatingPanel(
       context,
       alignment: Alignment.center,
       builder: (panelContext) {
         // v135: nur Text, keine Symbole.
         Widget option(IconData icon, String title,
-            String? Function(Song)? key) {
-          final enabled = key != null;
+            ShuffleGroup? group) {
+          final enabled = group != null;
           return _PlMenuRow(
             iconColor: _menuIconColor,
             title: title,
@@ -425,7 +420,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 ? null
                 : () {
                     Navigator.pop(panelContext);
-                    _playGroupedShuffle(songs, key);
+                    _playGroupedShuffle(songs, group);
                   },
           );
         }
@@ -436,17 +431,19 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              option(Icons.album_outlined, 'Alben mischen', (s) => s.album),
+              option(Icons.album_outlined, 'Alben mischen',
+                  ShuffleGroup.album),
               option(Icons.person_outline_rounded, 'Künstler mischen',
-                  (s) => s.artist),
+                  ShuffleGroup.artist),
               // Album-Künstler und Komponist liefert der Server Musly
               // derzeit nicht – daher ausgegraut.
               option(Icons.people_outline_rounded, 'Alben-Künstler mischen',
                   null),
               option(Icons.piano_outlined, 'Komponisten mischen', null),
               option(Icons.category_outlined, 'Genres mischen',
-                  (s) => s.genre),
-              option(Icons.folder_outlined, 'Ordner mischen', folderOf),
+                  ShuffleGroup.genre),
+              option(Icons.folder_outlined, 'Ordner mischen',
+                  ShuffleGroup.folder),
             ],
           ),
         );
@@ -454,17 +451,41 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     );
   }
 
-  void _playGroupedShuffle(List<Song> songs, String? Function(Song) key) {
+  void _playGroupedShuffle(List<Song> songs, ShuffleGroup group) {
     if (songs.isEmpty) return;
+    String? key(Song s) {
+      switch (group) {
+        case ShuffleGroup.album:
+          return s.album;
+        case ShuffleGroup.artist:
+          return s.artist;
+        case ShuffleGroup.genre:
+          return s.genre;
+        case ShuffleGroup.folder:
+          final path = s.path ?? '';
+          final i = path.lastIndexOf('/');
+          return i > 0 ? path.substring(0, i) : '';
+      }
+    }
+
+    final by = AdvancedSettings.instance.groupOrder(group);
+    final profiles =
+        Provider.of<RecommendationService>(context, listen: false).profiles;
     final groups = <String, List<Song>>{};
     for (final s in songs) {
       groups.putIfAbsent((key(s) ?? '').toLowerCase(), () => []).add(s);
     }
     final order = groups.keys.toList()..shuffle();
-    final result = [for (final k in order) ...groups[k]!];
+    final result = [
+      for (final k in order)
+        ...by == null ? groups[k]! : sortSongs(groups[k]!, by, profiles),
+    ];
     Provider.of<PlayerProvider>(context, listen: false)
         .playSong(result.first,
-            playlist: result, startIndex: 0, queueName: _playlist?.name ?? widget.playlistName);
+            playlist: result,
+            startIndex: 0,
+            keepOrder: true,
+            queueName: _playlist?.name ?? widget.playlistName);
   }
 
   Future<void> _exportM3u(BuildContext context, List<Song> songs) async {

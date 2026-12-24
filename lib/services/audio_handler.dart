@@ -9,6 +9,7 @@ import 'package:rxdart/rxdart.dart';
 
 import 'headset_button.dart';
 import 'headset_settings.dart';
+import 'advanced_settings.dart';
 
 class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player = AudioPlayer(
@@ -180,8 +181,12 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> onTaskRemoved() async {
-    HeadsetSettings.instance.markAppClosed();
-    await stop();
+    if (AdvancedSettings.instance.stopOnSwipe) {
+      HeadsetSettings.instance.markAppClosed();
+      await stop();
+    } else if (!playbackState.value.playing) {
+      HeadsetSettings.instance.markAppClosed();
+    }
     await super.onTaskRemoved();
   }
 
@@ -219,7 +224,42 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
         (_button.lastClicks == 2) == next) {
       return; // Echo des schon ausgewerteten Mehrfachklicks
     }
-    await (next ? _doSkipNext() : _doSkipPrevious());
+    await _skipOrSeek(next);
+  }
+
+  // ── Weiter/Zurück als Spulen (1.35.0) ──────────────────────────────────
+  static const _twiceWindow = Duration(seconds: 2);
+  Timer? _delayedSkip;
+  bool _delayedNext = true;
+  final Stopwatch _sinceSeek = Stopwatch();
+
+  Future<void> _skipOrSeek(bool next) async {
+    final waiting = _delayedSkip?.isActive ?? false;
+    _delayedSkip?.cancel();
+    final settings = AdvancedSettings.instance;
+    Future<void> skip() => next ? _doSkipNext() : _doSkipPrevious();
+    Future<void> seek() async => onSeekBy
+        ?.call(next ? settings.forwardStep : -settings.rewindStep);
+
+    switch (settings.outsideSkip) {
+      case OutsideSkip.skip:
+        await skip();
+      case OutsideSkip.seek:
+        await seek();
+      case OutsideSkip.seekWhenTwice:
+        // Nach dem zweiten Druck spult jeder weitere sofort.
+        final seeking =
+            _sinceSeek.isRunning && _sinceSeek.elapsed < _twiceWindow;
+        if (seeking || (waiting && _delayedNext == next)) {
+          _sinceSeek
+            ..reset()
+            ..start();
+          await seek();
+        } else {
+          _delayedNext = next;
+          _delayedSkip = Timer(_twiceWindow, skip);
+        }
+    }
   }
 
   @override

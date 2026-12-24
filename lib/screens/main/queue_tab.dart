@@ -19,6 +19,8 @@ import '../../widgets/common/song_selection.dart';
 import '../../widgets/modals/playlist_picker_dialog.dart';
 import '../../widgets/modals/song_options_modal.dart';
 import 'package:musly/utils/context_extensions.dart';
+import '../../services/advanced_settings.dart';
+import '../../utils/sort_text.dart';
 
 const _miSansFallback = ['MiSans VF', 'mipro', 'miui', 'sans-serif'];
 const Color _menuColor = Color(0xFF323232);
@@ -434,6 +436,7 @@ class _QueueTabState extends State<QueueTab> {
             ['artist', 'Interpret'],
             ['album', 'Album'],
             ['duration', 'Dauer'],
+            ['random', 'Zufällig'], // 1.35.0
             ['reverse', 'Reihenfolge umkehren'],
           ])
             SimpleDialogOption(
@@ -446,18 +449,29 @@ class _QueueTabState extends State<QueueTab> {
     );
     if (choice == null || !mounted) return;
     final isActive = _mgr.isActive(entry);
+    if (choice == 'random' && isActive) {
+      p.randomizeQueue();
+      return;
+    }
     final list =
         List<Song>.of(isActive ? p.queue : (entry.songs ?? const <Song>[]));
-    String key(String? v) => (v ?? '').toLowerCase();
     switch (choice) {
       case 'title':
-        list.sort((a, b) => key(a.title).compareTo(key(b.title)));
+        list.sort((a, b) => SortText(a.title, SortField.title)
+            .compareTo(SortText(b.title, SortField.title)));
       case 'artist':
-        list.sort((a, b) => key(a.artist).compareTo(key(b.artist)));
+        list.sort((a, b) => SortText(a.artist, SortField.artist)
+            .compareTo(SortText(b.artist, SortField.artist)));
       case 'album':
-        list.sort((a, b) => key(a.album).compareTo(key(b.album)));
+        list.sort((a, b) => SortText(a.album, SortField.album)
+            .compareTo(SortText(b.album, SortField.album)));
       case 'duration':
         list.sort((a, b) => (a.duration ?? 0).compareTo(b.duration ?? 0));
+      case 'random':
+        final from = AdvancedSettings.instance.randomizeAll
+            ? 0
+            : (entry.index + 1).clamp(0, list.length);
+        list.replaceRange(from, list.length, list.sublist(from)..shuffle());
       case 'reverse':
         final r = list.reversed.toList();
         list

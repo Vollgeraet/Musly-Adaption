@@ -75,6 +75,14 @@ class QueueManager extends ChangeNotifier {
 
   QueueEntry? get active => byId(_activeId);
 
+  /// Die neueste Warteschlange mit diesem Namen.
+  QueueEntry? byName(String name) {
+    for (final e in _entries.reversed) {
+      if (e.name == name.trim()) return e;
+    }
+    return null;
+  }
+
   /// Die im Warteschlangen-Tab angezeigte Warteschlange (Radio-Knopf).
   QueueEntry? get viewed => byId(_viewedId) ?? active;
   int numberOf(QueueEntry e) => _entries.indexOf(e) + 1;
@@ -235,12 +243,19 @@ class QueueManager extends ChangeNotifier {
 
   /// Neue Warteschlange aus einer frisch gestarteten Liste; wird aktiv und
   /// angezeigt. Bei mehr als 20 fällt die älteste (nicht aktive) weg.
-  void createActive(String name, {List<String>? originIds}) {
+  /// Mit [replaceId] tritt sie an die Stelle einer vorhandenen.
+  void createActive(String name, {List<String>? originIds, String? replaceId}) {
     final e = QueueEntry(id: _newId(), name: name.trim().isEmpty
         ? 'Warteschlange'
         : name.trim());
     if (originIds != null && originIds.isNotEmpty) _saveOrigin(e.id, originIds);
-    _entries.add(e);
+    final old = replaceId == null ? -1 : indexOf(replaceId);
+    if (old >= 0) {
+      _entries[old] = e;
+      _deleteSongsFile(replaceId!);
+    } else {
+      _entries.add(e);
+    }
     _activeId = e.id;
     _viewedId = e.id;
     while (_entries.length > maxQueues) {

@@ -9,6 +9,7 @@ import 'settings_storage_tab.dart';
 import 'settings_server_tab.dart';
 import 'settings_display_tab.dart';
 import 'settings_about_tab.dart';
+import 'settings_advanced_tab.dart';
 import 'package:musly/theme/app_theme.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -33,7 +34,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
+    _tabController = TabController(length: 7, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         setState(() {
@@ -49,6 +50,29 @@ class _SettingsScreenState extends State<SettingsScreen>
     super.dispose();
   }
 
+  /// 1.34.1: Kein Reiter ist schmaler als [atLeast]. Dessen Schriftzug liegt
+  /// unsichtbar dahinter und hält die Breite, bei jeder Schriftgröße. Fett,
+  /// weil der gewählte Reiter fett ist und sonst doch etwas breiter wäre.
+  Widget _tabLabel(String text, {required String atLeast}) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Text(
+            atLeast,
+            softWrap: false,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+        Text(text, softWrap: false),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -59,6 +83,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       (icon: CupertinoIcons.folder, text: l10n.tabStorage),
       (icon: CupertinoIcons.play_circle, text: l10n.tabPlayback),
       (icon: CupertinoIcons.cloud, text: l10n.tabServer),
+      (icon: CupertinoIcons.slider_horizontal_3, text: 'Erweitert'),
       (icon: CupertinoIcons.info, text: l10n.tabAbout),
     ];
 
@@ -68,6 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       SettingsStorageTab(),
       SettingsPlaybackTab(),
       SettingsServerTab(),
+      SettingsAdvancedTab(),
       SettingsAboutTab(),
     ];
 
@@ -175,7 +201,10 @@ class _SettingsScreenState extends State<SettingsScreen>
             fontWeight: FontWeight.w400,
           ),
           tabs: tabs
-              .map((t) => Tab(icon: Icon(t.icon, size: 20), text: t.text))
+              .map((t) => Tab(
+                    icon: Icon(t.icon, size: 20),
+                    child: _tabLabel(t.text, atLeast: l10n.tabServer),
+                  ))
               .toList(),
         ),
       ),

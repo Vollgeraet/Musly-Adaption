@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../services/advanced_settings.dart';
 
 /// Größe des Play-Knopfs (dp). Wird auch von der Player-Ansicht gebraucht, um
 /// die Fortschrittsleiste auf die Knöpfe abzustimmen.
@@ -79,7 +80,7 @@ class PlaybackControls extends StatelessWidget {
             if (showFastSeek) ...[
               _FastSeekButton(
                 icon: Icons.fast_rewind_rounded,
-                onTap: () => onSeekBy?.call(const Duration(seconds: -10)),
+                onTap: () => onSeekBy?.call(-AdvancedSettings.instance.rewindStep),
               ),
               const SizedBox(width: 2),
             ],
@@ -93,7 +94,7 @@ class PlaybackControls extends StatelessWidget {
               const SizedBox(width: 2),
               _FastSeekButton(
                 icon: Icons.fast_forward_rounded,
-                onTap: () => onSeekBy?.call(const Duration(seconds: 10)),
+                onTap: () => onSeekBy?.call(AdvancedSettings.instance.forwardStep),
               ),
             ],
           ],

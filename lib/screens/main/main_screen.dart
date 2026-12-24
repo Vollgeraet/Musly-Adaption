@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +22,10 @@ import 'package:musly/widgets/common/floating_toast.dart';
 import 'package:musly/widgets/common/sleep_timer_dialog.dart';
 import 'package:musly/widgets/common/song_list_header.dart';
 import 'package:musly/screens/settings/settings_screen.dart';
+import 'package:musly/services/advanced_settings.dart';
 import 'package:musly/services/home_widget_service.dart';
+import 'package:musly/models/song.dart';
+import 'package:musly/screens/settings/local_music/local_music_ui.dart';
 import 'package:musly/widgets/modals/playlist_picker_dialog.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'all_songs_tab.dart';
@@ -96,8 +100,15 @@ class _MainScreenState extends State<MainScreen> {
     }
   }
 
+  /// 1.35.0: zuletzt geöffnete Tabs für die Zurück-Taste, neueste hinten.
+  final List<int> _tabHistory = [];
+  DateTime? _lastExitPress;
+
   void _goToTab(int index) {
     if (_currentIndex != index) {
+      _tabHistory
+        ..remove(_currentIndex)
+        ..add(_currentIndex);
       setState(() => _currentIndex = index);
     }
     _tabNotifier.value = index;
@@ -179,6 +190,11 @@ class _MainScreenState extends State<MainScreen> {
       playerProvider.setRecommendationService(recommendationService);
 
       HomeWidgetService.instance.listenForPages(_openWidgetPage);
+
+      playerProvider.onAskSameName = _askSameName;
+      playerProvider.onAskResume = (song, position) =>
+          unawaited(_askResume(playerProvider, song, position));
+      unawaited(_playOnStart(playerProvider));
 
       playerProvider.onNotice = (message) {
         if (mounted) FloatingToast.show(context, message);
@@ -728,12 +744,105 @@ class _MainScreenState extends State<MainScreen> {
       return;
     }
 
-    if (_currentIndex != 0) {
-      _goToTab(0);
-      return;
+    // 1.35.0: Tab "Erweitert"
+    final settings = AdvancedSettings.instance;
+    switch (settings.backAction) {
+      case BackAction.firstTab:
+        if (_currentIndex != 0) return _goToTab(0);
+      case BackAction.nowPlaying:
+        if (_currentIndex != 1) return _goToTab(1);
+      case BackAction.history:
+        _tabHistory.remove(_currentIndex);
+        if (_tabHistory.isNotEmpty) {
+          final previous = _tabHistory.removeLast();
+          _goToTab(previous);
+          // Der gerade verlassene Tab gehört nicht in den Verlauf, sonst
+          // ginge es ewig hin und her.
+          _tabHistory.removeLast();
+          return;
+        }
     }
 
+    final now = DateTime.now();
+    final last = _lastExitPress;
+    if (settings.confirmExit &&
+        (last == null || now.difference(last) > const Duration(seconds: 2))) {
+      _lastExitPress = now;
+      FloatingToast.show(context, 'Zum Beenden noch einmal Zurück drücken');
+      return;
+    }
+    _lastExitPress = null;
     SystemNavigator.pop();
+  }
+
+  static bool _startedOnce = false;
+
+  /// "Wiedergabe beim App-Start", einmal je Start der App.
+  Future<void> _playOnStart(PlayerProvider player) async {
+    if (_startedOnce) return;
+    _startedOnce = true;
+    if (!AdvancedSettings.instance.playOnStart) return;
+    await player.restored;
+    if (!mounted || player.currentSong == null || player.isPlaying) return;
+    await player.play();
+  }
+
+  Route<void>? _resumeDialog;
+
+  Future<void> _askResume(
+      PlayerProvider player, Song song, Duration position) async {
+    if (!mounted) return;
+    // Beim schnellen Überspringen soll sich nichts stapeln.
+    final old = _resumeDialog;
+    if (old != null && old.isActive) old.navigator?.removeRoute(old);
+
+    String two(int v) => v.toString().padLeft(2, '0');
+    final h = position.inHours, m = position.inMinutes % 60;
+    final time = h > 0
+        ? '$h:${two(m)}:${two(position.inSeconds % 60)}'
+        : '$m:${two(position.inSeconds % 60)}';
+    final route = DialogRoute<void>(
+      context: context,
+      builder: (context) => LocalDialog(
+        title: 'Bei $time weitermachen?',
+        actions: [
+          LocalTextButton('Von vorn',
+              onPressed: () => Navigator.of(context).pop()),
+          LocalTextButton('Weitermachen', onPressed: () {
+            Navigator.of(context).pop();
+            if (player.currentSong?.id == song.id) player.seek(position);
+          }),
+        ],
+        child: Text('„${song.title}“ hast du beim letzten Mal nicht zu Ende '
+            'gehört.', style: LocalUi.of(context).style(15)),
+      ),
+    );
+    _resumeDialog = route;
+    await Navigator.of(context, rootNavigator: true).push(route);
+    if (_resumeDialog == route) _resumeDialog = null;
+  }
+
+  Future<SameNameQueue?> _askSameName(String name) async {
+    if (!mounted) return null;
+    return showDialog<SameNameQueue>(
+      context: context,
+      builder: (context) => LocalDialog(
+        title: 'Es gibt schon eine Warteschlange „$name“',
+        actions: const [],
+        child: Column(
+          children: [
+            for (final action in SameNameQueue.values)
+              if (action != SameNameQueue.ask)
+                LocalChoiceRow(
+                  label: action.label,
+                  selected: false,
+                  radio: true,
+                  onTap: () => Navigator.of(context).pop(action),
+                ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Menü unten rechts (Drei-Punkte-Eintrag der Navigationsleiste).

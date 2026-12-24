@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/song.dart';
+import '../../services/advanced_settings.dart';
 import '../../services/player_ui_settings_service.dart';
 
 /// Selbst erstellte / bearbeitete Songtexte, lokal pro Song gespeichert.
@@ -250,21 +251,14 @@ Future<void> showLyricsAppearanceDialog(
   );
 }
 
-/// Suchmaschinen für die Songtext-Suche; die Auswahl wird jedes Mal abgefragt.
-const _searchEngines = <String, String>{
-  'Google': 'https://www.google.com/search?q=',
-  'DuckDuckGo': 'https://duckduckgo.com/?q=',
-  'Startpage': 'https://www.startpage.com/do/search?q=',
-  'Bing': 'https://www.bing.com/search?q=',
-  'Ecosia': 'https://www.ecosia.org/search?q=',
-};
-
+/// Suchmaschine und Suchtext stehen im Tab "Erweitert".
 Future<void> searchLyricsOnline(BuildContext context, Song song) async {
-  final engine = await showDialog<String>(
+  final settings = AdvancedSettings.instance;
+  final engine = settings.searchEngine ?? await showDialog<String>(
     context: context,
     builder: (ctx) => SimpleDialog(
       title: const Text('Suchmaschine wählen'),
-      children: _searchEngines.keys
+      children: searchEngines.keys
           .map((name) => SimpleDialogOption(
                 onPressed: () => Navigator.of(ctx).pop(name),
                 child: Padding(
@@ -276,8 +270,11 @@ Future<void> searchLyricsOnline(BuildContext context, Song song) async {
     ),
   );
   if (engine == null) return;
-  final query = '${song.artist ?? ''} ${song.title} lyrics'.trim();
-  final uri = Uri.parse(_searchEngines[engine]! + Uri.encodeQueryComponent(query));
+  final values = {'t': song.title, 'al': song.album, 'ar': song.artist};
+  final query = settings.lyricsQuery
+      .replaceAllMapped(RegExp('<(t|al|ar)>'), (m) => values[m[1]] ?? '')
+      .trim();
+  final uri = Uri.parse(searchEngines[engine]! + Uri.encodeQueryComponent(query));
   await launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 

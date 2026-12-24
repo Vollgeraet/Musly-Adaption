@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/player_provider.dart';
+import 'advanced_settings.dart';
 import 'queue_manager.dart';
 
 /// 1.33.0: Hält die Homescreen-Widgets aktuell und führt ihre Tasten aus.
@@ -15,9 +16,6 @@ class HomeWidgetService {
   HomeWidgetService._();
 
   static const _channel = MethodChannel('com.devid.musly/widgets');
-
-  /// So weit springen die Tasten zum Spulen.
-  static const _seekStep = Duration(seconds: 10);
 
   static bool get supported => !kIsWeb && Platform.isAndroid;
 
@@ -190,13 +188,13 @@ class HomeWidgetService {
       case 'playPause':
         unawaited(_player.togglePlayPause());
       case 'next':
-        unawaited(_player.skipNext());
+        unawaited(_player.skipFromOutside(next: true));
       case 'previous':
-        unawaited(_player.skipPrevious());
+        unawaited(_player.skipFromOutside(next: false));
       case 'forward':
-        unawaited(_player.seekBy(_seekStep));
+        unawaited(_player.seekBy(AdvancedSettings.instance.forwardStep));
       case 'rewind':
-        unawaited(_player.seekBy(-_seekStep));
+        unawaited(_player.seekBy(-AdvancedSettings.instance.rewindStep));
       case 'favorite':
         unawaited(_player.toggleFavorite());
       case 'jump':
