@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:musly/theme/app_theme.dart';
 import 'package:path/path.dart' as p;
+import 'package:musly/widgets/settings/settings_search_entry.dart';
 
 /// 1.29.0: Gemeinsames Aussehen der Seiten und Fenster für lokale Musik
 /// (Vorbild Musicolet, Farben aus dem Design der App).
@@ -150,34 +151,38 @@ class LocalCheckRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ui = LocalUi.of(context);
-    return InkWell(
-      onTap: onChanged == null ? null : () => onChanged!(!value),
-      child: Opacity(
-        opacity: onChanged == null ? 0.4 : 1,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 14, 12, 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title != null) Text(title!, style: ui.style(16.5)),
-                    Text(description, style: ui.style(14, color: ui.muted)),
-                  ],
+    return SettingsSearchEntry(
+      title: title ?? description,
+      hint: title == null ? null : description,
+      child: InkWell(
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: Opacity(
+          opacity: onChanged == null ? 0.4 : 1,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 14, 12, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (title != null) Text(title!, style: ui.style(16.5)),
+                      Text(description, style: ui.style(14, color: ui.muted)),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              IgnorePointer(
-                child: Checkbox(
-                  value: value,
-                  onChanged: (_) {},
-                  activeColor: ui.accent,
-                  checkColor: AppTheme.onAccent(ui.accent),
-                  side: BorderSide(color: ui.muted, width: 2),
+                const SizedBox(width: 12),
+                IgnorePointer(
+                  child: Checkbox(
+                    value: value,
+                    onChanged: (_) {},
+                    activeColor: ui.accent,
+                    checkColor: AppTheme.onAccent(ui.accent),
+                    side: BorderSide(color: ui.muted, width: 2),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

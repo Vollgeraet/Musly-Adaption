@@ -574,7 +574,10 @@ class _MainScreenState extends State<MainScreen> {
                 : AppTheme.lightBackground,
             resizeToAvoidBottomInset: false,
             body: Column(
-              children: [
+              // 1.37.0: von unten nach oben zeichnen, damit die Auswahl-Leiste
+              // beim Hereinfahren über der Navigationsleiste liegt.
+              verticalDirection: VerticalDirection.up,
+              children: <Widget>[
                 if (widget.isOfflineMode || isLocalMode)
                   Container(
                     width: double.infinity,
@@ -669,6 +672,7 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                 Expanded(
                   child: Stack(
+                    clipBehavior: Clip.none,
                     children: [
                       Navigator(
                     key: NavigationHelper.mobileNavigatorKey,
@@ -692,13 +696,10 @@ class _MainScreenState extends State<MainScreen> {
                         bottom: 18, // v166
                         child: AnimatedBuilder(
                           animation: SongSelectionController.instance,
-                          builder: (context, _) {
-                            if (!SongSelectionController.instance.active ||
-                                _currentIndex == 1) {
-                              return const SizedBox.shrink();
-                            }
-                            return const SongSelectionBar();
-                          },
+                          builder: (context, _) => SongSelectionBarHost(
+                            visible: SongSelectionController.instance.active &&
+                                _currentIndex != 1,
+                          ),
                         ),
                       ),
                     ],
@@ -720,7 +721,7 @@ class _MainScreenState extends State<MainScreen> {
                     ],
                   ),
                 ),
-              ],
+              ].reversed.toList(),
             ),
           ),
         );

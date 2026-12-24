@@ -270,7 +270,7 @@ class SettingsAdvancedTab extends StatelessWidget {
           subtitle: 'Reihenfolge innerhalb von Alben, Interpreten, Genres '
               'und Ordnern',
           onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const _GroupOrderPage())),
+              MaterialPageRoute(builder: (_) => const GroupOrderPage())),
         ),
       ),
       _TextTile(
@@ -341,8 +341,8 @@ class SettingsAdvancedTab extends StatelessWidget {
 }
 
 /// Reihenfolge innerhalb der Gruppen beim erweiterten Mischen.
-class _GroupOrderPage extends StatelessWidget {
-  const _GroupOrderPage();
+class GroupOrderPage extends StatelessWidget {
+  const GroupOrderPage({super.key});
 
   static const _orders = <SongSortOption?>[
     null,

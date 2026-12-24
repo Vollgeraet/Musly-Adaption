@@ -20,6 +20,7 @@ import 'package:musly/services/home_widget_service.dart';
 import 'package:musly/widgets/settings/settings_switch_tile.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:musly/widgets/common/musicolet_switch.dart';
+import 'package:musly/widgets/settings/settings_search_entry.dart';
 
 
 class SettingsDisplayTab extends StatefulWidget {
@@ -272,36 +273,39 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     required Widget child,
     Widget? trailing,
   }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(6),
+    return SettingsSearchEntry(
+      title: label,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Icon(icon, color: iconColor, size: 16),
               ),
-              child: Icon(icon, color: iconColor, size: 16),
-            ),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                label,
-                style:
-                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  label,
+                  style:
+                      const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            if (trailing != null) ...[const Spacer(), trailing],
-          ],
-        ),
-        const SizedBox(height: 8),
-        child,
-      ],
+              if (trailing != null) ...[const Spacer(), trailing],
+            ],
+          ),
+          const SizedBox(height: 8),
+          child,
+        ],
+      ),
     );
   }
 

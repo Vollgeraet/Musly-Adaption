@@ -21,6 +21,8 @@ import '../../widgets/modals/song_options_modal.dart';
 import 'package:musly/utils/context_extensions.dart';
 import '../../services/advanced_settings.dart';
 import '../../utils/sort_text.dart';
+import '../../widgets/common/row_ripple.dart';
+import '../../widgets/common/selection_cover.dart';
 
 const _miSansFallback = ['MiSans VF', 'mipro', 'miui', 'sans-serif'];
 const Color _menuColor = Color(0xFF323232);
@@ -885,6 +887,9 @@ class _QueueRow extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
+          splashFactory: RowRipple.factory,
+          splashColor: RowRipple.colorOf(context),
+          highlightColor: Colors.transparent,
           onTap: onTap,
           onLongPress: onLongPress,
           child: Row(
@@ -901,25 +906,11 @@ class _QueueRow extends StatelessWidget {
               ),
               // 1.23.16: Maße wie SongTile in den Playlists (Zeile 68,
               // Cover 44, Abstand 10, Schrift 15/12).
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    AlbumArtwork(
-                        coverArt: song.coverArt,
-                        size: 44,
-                        borderRadius: selected ? 0 : 6),
-                    if (selected)
-                      Container(
-                        color: Colors.black54,
-                        child: const Icon(Icons.check_box_rounded,
-                            color: Colors.white, size: 28),
-                      ),
-                  ],
-                ),
-              ),
+              if (selMode)
+                SelectionCover(coverArt: song.coverArt, selected: selected)
+              else
+                AlbumArtwork(
+                    coverArt: song.coverArt, size: 44, borderRadius: 6),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

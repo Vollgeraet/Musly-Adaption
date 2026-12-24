@@ -5,6 +5,8 @@ import '../../models/song.dart';
 import '../../providers/player_provider.dart';
 import '../../utils/formatters.dart';
 import 'album_artwork.dart';
+import 'row_ripple.dart';
+import 'selection_cover.dart';
 import 'song_more_icon.dart';
 import 'song_selection.dart' show SongSelectionController, selectedRowColor;
 import 'animated_equalizer.dart';
@@ -66,15 +68,21 @@ class SongTile extends StatelessWidget {
         // v160: globale Mehrfachauswahl (gedrückt halten).
         final selMode = selected != null || sel.active;
         final isSel = selected ?? sel.isSelected(song.id);
-        final tile = ListTile(
+        final tile = Theme(
+          data: RowRipple.themeOf(context),
+          child: ListTile(
           tileColor: isSel ? selectedRowColor(context) : null,
           dense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           // v178: 10 px zwischen Cover und Text.
           horizontalTitleGap: showArtwork ? 10 : null,
-          leading: isSel
-              ? _buildSelectedLeading()
+          // 1.37.0: Während der Auswahl zeigt jede Zeile ein Kästchen.
+          leading: selMode
+              ? SelectionCover(
+                  coverArt: song.coverArt,
+                  selected: isSel,
+                  showArtwork: showArtwork)
               : _buildLeading(context, isPlaying),
           title: Text(
             song.title,
@@ -99,6 +107,7 @@ class SongTile extends StatelessWidget {
           onTap: onTap ??
               (sel.active ? () => sel.toggle(song) : () => _playSong(context)),
           onLongPress: onLongPress ?? () => sel.startOrToggle(song),
+          ),
         );
 
         if (!enableSwipeToQueue || selMode) return tile;
@@ -133,25 +142,6 @@ class SongTile extends StatelessWidget {
           child: tile,
         );
       },
-      ),
-    );
-  }
-
-  /// v159: Cover abgedunkelt mit weißem Haken.
-  Widget _buildSelectedLeading() {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (showArtwork)
-            AlbumArtwork(coverArt: song.coverArt, size: 44, borderRadius: 0),
-          const ColoredBox(color: Colors.black54),
-          const Center(
-            child: Icon(Icons.check_box_rounded, color: Colors.white, size: 28),
-          ),
-        ],
       ),
     );
   }

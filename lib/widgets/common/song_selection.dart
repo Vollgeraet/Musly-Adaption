@@ -129,11 +129,17 @@ class SongSelectionController extends ChangeNotifier {
 
   void toggle(Song s) {
     _ids.contains(s.id) ? _remove(s.id) : _add(s);
-    notifyListeners();
+    _removed();
   }
 
   void deselectId(String id) {
     _remove(id);
+    _removed();
+  }
+
+  /// 1.37.0: Mit dem letzten abgewählten Titel endet die Auswahl.
+  void _removed() {
+    if (_selected.isEmpty) _active = false;
     notifyListeners();
   }
 
@@ -155,7 +161,7 @@ class SongSelectionController extends ChangeNotifier {
     for (final s in list) {
       _remove(s.id);
     }
-    notifyListeners();
+    _removed();
   }
 
   /// Alles zwischen dem zuerst und dem zuletzt ausgewählten Titel.
@@ -179,7 +185,7 @@ class SongSelectionController extends ChangeNotifier {
     for (final s in toAdd) {
       _add(s);
     }
-    notifyListeners();
+    _removed();
   }
 
   void registerHost(SelectionHost h) {
@@ -205,6 +211,62 @@ const TextStyle _selFont = TextStyle(
   letterSpacing: 0,
   color: Colors.white,
 );
+
+/// 1.37.0: Lässt die Leiste von unten hereinfahren und beim Ende der Auswahl
+/// wieder hinaus.
+class SongSelectionBarHost extends StatefulWidget {
+  final bool visible;
+  const SongSelectionBarHost({super.key, required this.visible});
+
+  @override
+  State<SongSelectionBarHost> createState() => _SongSelectionBarHostState();
+}
+
+class _SongSelectionBarHostState extends State<SongSelectionBarHost>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 340),
+    reverseDuration: const Duration(milliseconds: 220),
+    value: widget.visible ? 1 : 0,
+  );
+
+  /// Die Leiste kommt einen Moment nach den Kästchen.
+  late final _shown = CurvedAnimation(
+    parent: _controller,
+    curve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
+    reverseCurve: Curves.easeOut,
+  );
+
+  @override
+  void didUpdateWidget(SongSelectionBarHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible == oldWidget.visible) return;
+    widget.visible ? _controller.forward() : _controller.reverse();
+  }
+
+  @override
+  void dispose() {
+    _shown.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _shown,
+        builder: (context, child) => _controller.isDismissed
+            ? const SizedBox.shrink()
+            : IgnorePointer(
+                ignoring: !widget.visible,
+                child: Transform.translate(
+                  offset: Offset(0, 170 * (1 - _shown.value)),
+                  child: Opacity(opacity: _shown.value, child: child),
+                ),
+              ),
+        child: const SongSelectionBar(),
+      );
+}
 
 class SongSelectionBar extends StatefulWidget {
   const SongSelectionBar({super.key});

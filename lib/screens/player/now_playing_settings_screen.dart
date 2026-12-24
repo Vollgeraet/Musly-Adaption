@@ -4,6 +4,7 @@ import '../../services/player_ui_settings_service.dart';
 import '../../widgets/common/musicolet_switch.dart';
 import '../../widgets/now_playing/lyrics_tools.dart';
 import 'package:musly/utils/context_extensions.dart';
+import 'package:musly/widgets/settings/settings_search_entry.dart';
 
 /// v146: Einstellungen "Aktuelle Wiedergabe" (Musicolet-Vorbild), geöffnet
 /// über "Anzeigen/verstecken/anpassen" im Player-Menü.
@@ -230,25 +231,28 @@ class _SwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => onChanged(!value),
-      child: Padding(
-        // v149: Einrückung wie Musicolet (Text ab 72, Schalter 14 vom Rand).
-        padding: const EdgeInsets.fromLTRB(72, 12, 14, 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(
-                  fontSize: muted ? 15 : 17,
-                  color: muted ? Colors.white70 : Colors.white,
+    return SettingsSearchEntry(
+      title: text,
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: Padding(
+          // v149: Einrückung wie Musicolet (Text ab 72, Schalter 14 vom Rand).
+          padding: const EdgeInsets.fromLTRB(72, 12, 14, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: muted ? 15 : 17,
+                    color: muted ? Colors.white70 : Colors.white,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 16),
-            MusicoletSwitch(value: value, onChanged: onChanged),
-          ],
+              const SizedBox(width: 16),
+              MusicoletSwitch(value: value, onChanged: onChanged),
+            ],
+          ),
         ),
       ),
     );
@@ -263,21 +267,25 @@ class _TapRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(72, 16, 24, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title,
-                style: const TextStyle(fontSize: 17, color: Colors.white)),
-            if (subtitle != null) ...[
-              const SizedBox(height: 2),
-              Text(subtitle!,
-                  style: const TextStyle(fontSize: 15, color: Colors.white70)),
+    return SettingsSearchEntry(
+      title: title,
+      hint: subtitle,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(72, 16, 24, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: const TextStyle(fontSize: 17, color: Colors.white)),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!,
+                    style: const TextStyle(fontSize: 15, color: Colors.white70)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -293,24 +301,27 @@ class _BlurRow extends StatelessWidget {
   Widget build(BuildContext context) {
     // v149: Maße aus dem Musicolet-Screenshot: Leiste ab 81 dp, 172 dp lang,
     // 1,5 dp dick; Wert "3x" bei 320 dp.
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(72, 14, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Unscharfer Hintergrund',
-              style: TextStyle(fontSize: 17, color: Colors.white)),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              const SizedBox(width: 9),
-              _StepSlider(value: value, steps: 4, onChanged: onChanged),
-              const SizedBox(width: 62),
-              Text('${value}x',
-                  style: const TextStyle(fontSize: 15, color: Colors.white70)),
-            ],
-          ),
-        ],
+    return SettingsSearchEntry(
+      title: 'Unscharfer Hintergrund',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(72, 14, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Unscharfer Hintergrund',
+                style: TextStyle(fontSize: 17, color: Colors.white)),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const SizedBox(width: 9),
+                _StepSlider(value: value, steps: 4, onChanged: onChanged),
+                const SizedBox(width: 62),
+                Text('${value}x',
+                    style: const TextStyle(fontSize: 15, color: Colors.white70)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
