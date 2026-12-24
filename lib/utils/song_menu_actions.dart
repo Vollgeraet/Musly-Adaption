@@ -10,6 +10,7 @@ import '../services/local_music_service.dart';
 import '../services/offline_service.dart';
 import '../widgets/common/floating_toast.dart';
 import '../widgets/modals/playlist_picker_dialog.dart';
+import '../services/usb_dac_service.dart';
 
 /// Aktionen, die sowohl aus dem Song-Optionsmenü (drei Punkte bei einem
 /// Titel) als auch aus dem "..."-Menü der Now-Playing-Ansicht heraus
@@ -19,6 +20,15 @@ class SongMenuActions {
 
   static void showSpeedPitchDialog(
       BuildContext context, PlayerProvider playerProvider) {
+    if (UsbDacService.instance.direct) {
+      FloatingToast.show(
+        context,
+        'Bei bitgenauer Wiedergabe über den USB-DAC sind Geschwindigkeit und '
+        'Tonhöhe nicht verfügbar.',
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(

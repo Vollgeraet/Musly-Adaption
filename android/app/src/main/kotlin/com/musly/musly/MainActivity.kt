@@ -24,6 +24,8 @@ class MainActivity : AudioServiceFragmentActivity() {
 
         // 1.24.0: Equalizer (EqualizerPlugin.kt)
         EqualizerPlugin.register(this, flutterEngine.dartExecutor.binaryMessenger)
+        // 1.26.0: USB-DAC (UsbDacPlugin.kt)
+        UsbDacPlugin.register(this, flutterEngine.dartExecutor.binaryMessenger)
 
         // Native Android TV & TV Box detection
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, TV_CHANNEL).setMethodCallHandler { call, result ->

@@ -35,6 +35,7 @@ import '../services/transcoding_service.dart';
 import '../providers/library_provider.dart';
 import '../utils/navigation_helper.dart';
 import '../services/equalizer_service.dart';
+import '../services/usb_dac_service.dart';
 
 enum RepeatMode { off, all, one }
 
@@ -1759,9 +1760,23 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  bool _wasUsbDirect = false;
+
+  /// 1.26.0: Bitgenau läuft immer mit Tempo 1; danach gilt wieder das
+  /// eingestellte Tempo.
+  void _onUsbDacChanged() {
+    final direct = UsbDacService.instance.direct;
+    if (_wasUsbDirect && !direct && _playbackSpeed != 1.0) {
+      setPlaybackSpeed(_playbackSpeed);
+    }
+    _wasUsbDirect = direct;
+  }
+
   void _initializePlayer() {
     _configureAudioSession();
     EqualizerService.instance.attach(_audioPlayer); // 1.24.0
+    UsbDacService.instance.attach(_audioPlayer); // 1.26.0
+    UsbDacService.instance.addListener(_onUsbDacChanged);
 
     _storageService.getVolume().then((savedVolume) {
       _volume = savedVolume;
@@ -2850,7 +2865,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _fadeIn() async {
     _stopFade();
 
-    if (!_fadeSettingsService.getFadeEnabled()) {
+    if (!_fadeSettingsService.getFadeEnabled() ||
+        UsbDacService.instance.direct) {
       await _audioPlayer.setVolume(_volume);
       return;
     }
@@ -2880,7 +2896,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _fadeOut({Future<void> Function()? onComplete}) async {
     _stopFade();
 
-    if (!_fadeSettingsService.getFadeEnabled()) {
+    if (!_fadeSettingsService.getFadeEnabled() ||
+        UsbDacService.instance.direct) {
       if (onComplete != null) await onComplete();
       return;
     }
@@ -3729,6 +3746,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _checkCrossfade(Duration position) {
     if (!_crossfadeService.isEnabled ||
+        UsbDacService.instance.direct ||
         _duration == Duration.zero ||
         _isRenderingRemotely) {
       return;

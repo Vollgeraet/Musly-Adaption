@@ -260,6 +260,8 @@ class EqualizerService extends ChangeNotifier {
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'routeChanged') _onRoute(call.arguments);
       if (call.method == 'monoChanged') _setMono(call.arguments as bool?);
+      // 1.26.0: Ausgabe gewechselt (USB-DAC bitgenau an oder aus).
+      if (call.method == 'reapply') _scheduleApply();
     });
     try {
       final ok = await _channel.invokeMethod<bool>('supported') ?? false;

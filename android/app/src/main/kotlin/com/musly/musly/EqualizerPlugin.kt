@@ -15,6 +15,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.ryanheise.just_audio.MuslyOutput
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -29,11 +30,16 @@ import kotlin.math.abs
  * - Liest den Mono-Schalter der Bedienungshilfen (1.24.1). Umlegen darf ihn
  *   nur das System, deshalb wird dafuer die Einstellungsseite geoeffnet.
  *
+ * Bei bitgenauer Ausgabe ueber einen USB-DAC (1.26.0) sperrt Android solche
+ * Effekte. Dann rechnet der Player dieselbe Kurve selbst ein, siehe
+ * MuslyDspProcessor in packages/just_audio.
+ *
  * Die Effekte haengen an der Audio-Session des Players und werden hier
  * gehalten, nicht in der Activity: Sie laufen weiter, wenn die App-Ansicht
  * geschlossen ist und nur noch die Wiedergabe laeuft.
  */
-class EqualizerPlugin private constructor(private val context: Context) : MethodChannel.MethodCallHandler {
+class EqualizerPlugin private constructor(private val context: Context) :
+    MethodChannel.MethodCallHandler, MuslyOutput.Listener {
 
     companion object {
         private const val TAG = "MuslyEqualizer"
@@ -52,6 +58,9 @@ class EqualizerPlugin private constructor(private val context: Context) : Method
     private val main = Handler(Looper.getMainLooper())
     private var channel: MethodChannel? = null
 
+    /** Die bitgenaue Ausgabe meldet sich vom Wiedergabe-Thread. */
+    private val effectLock = Any()
+
     private var sessionId = 0
     private var dsp: Dsp? = null
     private var virtualizer: Virtualizer? = null
@@ -65,6 +74,7 @@ class EqualizerPlugin private constructor(private val context: Context) : Method
 
     init {
         audioManager.registerAudioDeviceCallback(deviceCallback, main)
+        MuslyOutput.addListener(this)
         try {
             context.contentResolver.registerContentObserver(
                 Settings.System.getUriFor(MONO_KEY), false,
@@ -102,7 +112,33 @@ class EqualizerPlugin private constructor(private val context: Context) : Method
 
     // -- Effekte ------------------------------------------------------------
 
-    private fun apply(call: MethodCall): Map<String, Any> {
+    override fun onDirectChanged(direct: Boolean) {
+        if (direct) {
+            // Muss vor dem Oeffnen des AudioTracks erledigt sein.
+            synchronized(effectLock) {
+                releaseDsp()
+                releaseVirtualizer()
+            }
+        }
+        // Die App schickt daraufhin die aktuellen Einstellungen noch einmal.
+        main.post { channel?.invokeMethod("reapply", null) }
+    }
+
+    override fun onStateChanged() = Unit
+
+    private fun apply(call: MethodCall): Map<String, Any> = synchronized(effectLock) {
+        MuslyOutput.setEqualizer(
+            call.argument<Boolean>("dsp") == true,
+            call.argument<DoubleArray>("gains") ?: DoubleArray(0),
+            call.argument<Double>("left") ?: 0.0,
+            call.argument<Double>("right") ?: 0.0,
+            call.argument<Boolean>("limiter") == true,
+        )
+        if (MuslyOutput.isDirect()) {
+            releaseDsp()
+            releaseVirtualizer()
+            return mapOf("dsp" to true, "surround" to false)
+        }
         val session = call.argument<Int>("session") ?: 0
         if (session != sessionId) {
             releaseDsp()

@@ -13,6 +13,7 @@ import '../common/floating_panel.dart';
 import '../common/musicolet_menu.dart';
 import '../common/menu_icons.dart';
 import '../modals/queue_picker_dialog.dart';
+import 'usb_dac_dialog.dart';
 
 /// Das "..."-Menü der Player-Ansicht.
 /// v139: Aufbau und Optik wie die Einstellungen einer Wiedergabeliste.
@@ -156,6 +157,14 @@ class NowPlayingMoreOverlay extends StatelessWidget {
               },
             ),
             const MusicoletThinDivider(), // v143
+            MusicoletMenuRow(
+              icon: Icons.usb_rounded, // 1.26.0
+              title: 'Bitgenaue Audiowiedergabe über USB-DAC',
+              onTap: () {
+                close();
+                UsbDacDialog.show(context);
+              },
+            ),
             MusicoletMenuRow(
               icon: Icons.tune_rounded,
               title: 'Anzeigen/verstecken/anpassen',
