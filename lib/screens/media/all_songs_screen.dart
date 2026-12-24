@@ -10,6 +10,8 @@ import '../../utils/song_sorting.dart';
 import '../../widgets/common/floating_panel.dart';
 import '../../widgets/common/song_list_header.dart';
 import '../../widgets/widgets.dart';
+import '../../widgets/common/menu_icons.dart';
+import '../../widgets/modals/queue_picker_dialog.dart';
 
 /// Zeigt eine feste Liste von Songs (aktuell für "Alle Titel" und
 /// "Zuletzt hinzugefügt" aus der Bibliothek) mit demselben Layout wie
@@ -139,7 +141,7 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
                           endIndent: 16,
                           color: dividerColor),
                       ListMenuTile(
-                        icon: Icons.playlist_play_rounded,
+                        icon: Icons.skip_next, // 1.25.0
                         title: 'Nach dem aktuellen Titel spielen',
                         onTap: () async {
                           Navigator.pop(sheetContext);
@@ -149,15 +151,24 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
                         },
                       ),
                       ListMenuTile(
-                        icon: Icons.queue_music_rounded,
-                        title: 'Zur Warteschlange hinzufügen',
+                        iconWidget: const QueueAppendIcon(),
+                        title: 'Zur aktuellen Warteschlange hinzufügen',
                         onTap: () {
                           Navigator.pop(sheetContext);
                           player.addAllToQueue(songs);
                         },
                       ),
                       ListMenuTile(
-                        icon: Icons.library_add_rounded,
+                        icon: Icons.queue_music,
+                        title: 'Zu Warteschlange hinzufügen',
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          QueuePickerDialog.show(context, songs,
+                              newName: 'Alle Titel');
+                        },
+                      ),
+                      ListMenuTile(
+                        icon: Icons.playlist_add,
                         title: 'Zu Wiedergabelisten hinzufügen',
                         enabled: false,
                       ),

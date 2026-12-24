@@ -14,6 +14,8 @@ import '../../widgets/common/floating_panel.dart';
 import '../../widgets/common/song_list_header.dart';
 import '../../widgets/widgets.dart';
 import '../../widgets/common/queue_source_name.dart';
+import '../../widgets/common/menu_icons.dart';
+import '../../widgets/modals/queue_picker_dialog.dart';
 
 enum SongCollectionType {
   allSongs,
@@ -377,7 +379,7 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
                           endIndent: 16,
                           color: dividerColor),
                       _MenuTile(
-                        icon: Icons.playlist_play_rounded,
+                        icon: Icons.skip_next, // 1.25.0
                         title: 'Nach dem aktuellen Titel spielen',
                         onTap: () async {
                           Navigator.pop(sheetContext);
@@ -387,15 +389,24 @@ class _SongCollectionScreenState extends State<SongCollectionScreen> {
                         },
                       ),
                       _MenuTile(
-                        icon: Icons.queue_music_rounded,
-                        title: 'Zur Warteschlange hinzufügen',
+                        iconWidget: const QueueAppendIcon(),
+                        title: 'Zur aktuellen Warteschlange hinzufügen',
                         onTap: () {
                           Navigator.pop(sheetContext);
                           player.addAllToQueue(_filteredSongs);
                         },
                       ),
                       _MenuTile(
-                        icon: Icons.library_add_rounded,
+                        icon: Icons.queue_music,
+                        title: 'Zu Warteschlange hinzufügen',
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          QueuePickerDialog.show(context, _filteredSongs,
+                              newName: 'Alle Titel');
+                        },
+                      ),
+                      _MenuTile(
+                        icon: Icons.playlist_add,
                         title: 'Zu Wiedergabelisten hinzufügen',
                         enabled: false,
                       ),
@@ -699,13 +710,15 @@ class HistoryScreen extends StatelessWidget {
 }
 
 class _MenuTile extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final String title;
   final VoidCallback? onTap;
   final bool enabled;
 
   const _MenuTile({
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.title,
     this.onTap,
     this.enabled = true,
@@ -718,7 +731,12 @@ class _MenuTile extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1.0 : 0.4,
       child: ListTile(
-        leading: Icon(icon, color: enabled ? theme.colorScheme.primary : disabledColor),
+        leading: IconTheme.merge(
+          data: IconThemeData(
+              size: 24,
+              color: enabled ? theme.colorScheme.primary : disabledColor),
+          child: iconWidget ?? Icon(icon),
+        ),
         title: Text(title, style: TextStyle(color: enabled ? null : disabledColor)),
         onTap: enabled ? onTap : null,
       ),

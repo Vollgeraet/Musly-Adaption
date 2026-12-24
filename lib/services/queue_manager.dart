@@ -252,6 +252,27 @@ class QueueManager extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 1.25.0: Neue Warteschlange, ohne die laufende Wiedergabe oder die
+  /// Anzeige zu wechseln.
+  QueueEntry createInactive(String name, List<Song> songs) {
+    final e = QueueEntry(
+      id: _newId(),
+      name: name.trim().isEmpty ? 'Warteschlange' : name.trim(),
+      songs: List<Song>.of(songs),
+    );
+    _entries.add(e);
+    while (_entries.length > maxQueues) {
+      final victim =
+          _entries.firstWhere((x) => x.id != _activeId && x.id != e.id);
+      _entries.remove(victim);
+      _deleteSongsFile(victim.id);
+    }
+    _saveSongs(e);
+    _saveMeta();
+    notifyListeners();
+    return e;
+  }
+
   /// Macht [id] zur aktiven Warteschlange. Die bisher aktive wird vorher
   /// abgelegt (falls [currentSongs] übergeben). Liefert die Ziel-Einträge
   /// mit geladenen Titeln.

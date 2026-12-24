@@ -24,6 +24,8 @@ import 'package:musly/widgets/common/song_selection.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/utils/screen_helper.dart';
 import '../../widgets/common/queue_source_name.dart';
+import '../../widgets/common/menu_icons.dart';
+import '../../widgets/modals/queue_picker_dialog.dart';
 
 class PlaylistScreen extends StatefulWidget {
   final String playlistId;
@@ -301,7 +303,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 _menuThinDivider(isDark),
                 _PlMenuRow(
                   iconColor: _menuIconColor,
-                  icon: Icons.skip_next_sharp, // v136: wie „Nächster“ im Player
+                  icon: Icons.skip_next,
                   title: 'Nach dem aktuellen Titel spielen',
                   enabled: hasSongs,
                   onTap: () async {
@@ -313,8 +315,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 ),
                 _PlMenuRow(
                   iconColor: _menuIconColor,
-                  icon: Icons.queue_music_rounded,
-                  title: 'Zur Warteschlange hinzufügen',
+                  iconWidget: const QueueAppendIcon(), // 1.25.0
+                  title: 'Zur aktuellen Warteschlange hinzufügen',
                   enabled: hasSongs,
                   onTap: () {
                     close();
@@ -323,7 +325,18 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                 ),
                 _PlMenuRow(
                   iconColor: _menuIconColor,
-                  icon: Icons.playlist_add_rounded, // v136: Listen + Plus
+                  icon: Icons.queue_music,
+                  title: 'Zu Warteschlange hinzufügen',
+                  enabled: hasSongs,
+                  onTap: () {
+                    close();
+                    QueuePickerDialog.show(context, songs,
+                        newName: _playlist?.name ?? widget.playlistName);
+                  },
+                ),
+                _PlMenuRow(
+                  iconColor: _menuIconColor,
+                  icon: Icons.playlist_add, // v136: Listen + Plus
                   title: 'Zu Wiedergabelisten hinzufügen',
                   enabled: hasSongs,
                   onTap: () {

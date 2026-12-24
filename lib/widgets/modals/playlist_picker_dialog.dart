@@ -261,7 +261,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
                     children: [
                       Expanded(
                         child: _ModeButton(
-                          icon: Icons.playlist_add_rounded,
+                          icon: Icons.playlist_add,
                           label: 'Zu Wiedergabelisten\nhinzufügen',
                           selected: !_removeMode,
                           enabled: true,
@@ -272,7 +272,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
                       ),
                       Expanded(
                         child: _ModeButton(
-                          icon: Icons.playlist_remove_rounded,
+                          icon: Icons.playlist_remove,
                           label: 'Von Wiedergabelisten\nentfernen',
                           selected: _removeMode,
                           enabled: _canRemove,

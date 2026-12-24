@@ -11,6 +11,8 @@ import '../../theme/app_theme.dart';
 import '../../utils/song_menu_actions.dart';
 import '../common/floating_panel.dart';
 import '../common/musicolet_menu.dart';
+import '../common/menu_icons.dart';
+import '../modals/queue_picker_dialog.dart';
 
 /// Das "..."-Menü der Player-Ansicht.
 /// v139: Aufbau und Optik wie die Einstellungen einer Wiedergabeliste.
@@ -83,15 +85,23 @@ class NowPlayingMoreOverlay extends StatelessWidget {
             ),
             const MusicoletThinDivider(),
             MusicoletMenuRow(
-              icon: Icons.queue_music_rounded,
-              title: 'Zur Warteschlange hinzufügen',
+              iconWidget: const QueueAppendIcon(), // 1.25.0
+              title: 'Zur aktuellen Warteschlange hinzufügen',
               onTap: () {
                 close();
-                playerProvider.addToQueue(song);
+                playerProvider.addAllToQueue([song]);
               },
             ),
             MusicoletMenuRow(
-              icon: Icons.playlist_add_rounded,
+              icon: Icons.queue_music,
+              title: 'Zu Warteschlange hinzufügen',
+              onTap: () {
+                close();
+                QueuePickerDialog.show(context, [song]);
+              },
+            ),
+            MusicoletMenuRow(
+              icon: Icons.playlist_add,
               title: 'Zu Wiedergabelisten hinzufügen',
               onTap: () {
                 close();
@@ -119,7 +129,7 @@ class NowPlayingMoreOverlay extends StatelessWidget {
               },
             ),
             MusicoletMenuRow(
-              icon: Icons.content_cut_rounded,
+              iconWidget: const AudioCutterIcon(),
               title: 'Audio-Cutter',
               enabled: !song.isLocal, // v145
               onTap: () {

@@ -16,6 +16,8 @@ import '../../widgets/widgets.dart';
 import '../../l10n/app_localizations.dart';
 import '../detail/album_screen.dart';
 import 'package:flutter/cupertino.dart';
+import '../../widgets/common/menu_icons.dart';
+import '../../widgets/modals/queue_picker_dialog.dart';
 
 class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
@@ -161,7 +163,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           endIndent: 16,
                           color: dividerColor),
                       ListMenuTile(
-                        icon: Icons.playlist_play_rounded,
+                        icon: Icons.skip_next, // 1.25.0
                         title: 'Nach dem aktuellen Titel spielen',
                         onTap: () async {
                           Navigator.pop(sheetContext);
@@ -171,15 +173,24 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                         },
                       ),
                       ListMenuTile(
-                        icon: Icons.queue_music_rounded,
-                        title: 'Zur Warteschlange hinzufügen',
+                        iconWidget: const QueueAppendIcon(),
+                        title: 'Zur aktuellen Warteschlange hinzufügen',
                         onTap: () {
                           Navigator.pop(sheetContext);
                           player.addAllToQueue(songs);
                         },
                       ),
                       ListMenuTile(
-                        icon: Icons.library_add_rounded,
+                        icon: Icons.queue_music,
+                        title: 'Zu Warteschlange hinzufügen',
+                        onTap: () {
+                          Navigator.pop(sheetContext);
+                          QueuePickerDialog.show(context, songs,
+                              newName: 'Favoriten');
+                        },
+                      ),
+                      ListMenuTile(
+                        icon: Icons.playlist_add,
                         title: 'Zu Wiedergabelisten hinzufügen',
                         enabled: false,
                       ),

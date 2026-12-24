@@ -546,7 +546,8 @@ Future<void> showSongSortPanel(
 
 /// Menüeintrag für die "..."-Menüs; ausgegraut, wenn [enabled] false ist.
 class ListMenuTile extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final String title;
   final VoidCallback? onTap;
   final bool enabled;
@@ -556,7 +557,8 @@ class ListMenuTile extends StatelessWidget {
 
   const ListMenuTile({
     super.key,
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.title,
     this.onTap,
     this.enabled = true,
@@ -569,11 +571,14 @@ class ListMenuTile extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1.0 : 0.4,
       child: ListTile(
-        leading: Icon(
-          icon,
-          color: enabled
-              ? (iconColor ?? theme.colorScheme.primary)
-              : theme.disabledColor,
+        leading: IconTheme.merge(
+          data: IconThemeData(
+            size: 24,
+            color: enabled
+                ? (iconColor ?? theme.colorScheme.primary)
+                : theme.disabledColor,
+          ),
+          child: iconWidget ?? Icon(icon),
         ),
         title: Text(
           title,

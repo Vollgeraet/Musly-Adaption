@@ -14,6 +14,8 @@ import '../now_playing/now_playing_more_overlay.dart' show ServerFileActions;
 import '../common/floating_panel.dart';
 import 'song_info_modal.dart';
 import 'song_preview_panel.dart';
+import '../common/menu_icons.dart';
+import 'queue_picker_dialog.dart';
 
 class SongOptionsModal extends StatefulWidget {
   /// v182: [onRemoveFromQueue] gesetzt = Menü im Warteschlangen-Tab
@@ -124,7 +126,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                       ),
                     Divider(height: 17, indent: 16, endIndent: 16, color: dividerColor),
                     _OptionTile(
-                      icon: Icons.playlist_play_rounded,
+                      icon: Icons.skip_next, // 1.25.0
                       title: 'Nach dem aktuellen Titel spielen',
                       onTap: () {
                         playerProvider.addToQueueNext(widget.song);
@@ -132,15 +134,23 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                       },
                     ),
                     _OptionTile(
-                      icon: Icons.queue_music_rounded,
-                      title: 'Zur Warteschlange hinzufügen',
+                      iconWidget: const QueueAppendIcon(),
+                      title: 'Zur aktuellen Warteschlange hinzufügen',
                       onTap: () {
-                        playerProvider.addToQueue(widget.song);
+                        playerProvider.addAllToQueue([widget.song]);
                         Navigator.pop(context);
                       },
                     ),
                     _OptionTile(
-                      icon: Icons.library_add_rounded,
+                      icon: Icons.queue_music,
+                      title: 'Zu Warteschlange hinzufügen',
+                      onTap: () {
+                        Navigator.pop(context);
+                        QueuePickerDialog.show(context, [widget.song]);
+                      },
+                    ),
+                    _OptionTile(
+                      icon: Icons.playlist_add,
                       title: 'Zu Wiedergabelisten hinzufügen',
                       onTap: () {
                         Navigator.pop(context);
@@ -197,7 +207,7 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
                             },
                     ),
                     _OptionTile(
-                      icon: Icons.content_cut_rounded,
+                      iconWidget: const AudioCutterIcon(),
                       title: 'Audio-Cutter',
                       enabled: !widget.song.isLocal,
                       onTap: widget.song.isLocal
@@ -299,14 +309,16 @@ class _SongOptionsModalState extends State<SongOptionsModal> {
 }
 
 class _OptionTile extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
+  final Widget? iconWidget;
   final String title;
   final VoidCallback? onTap;
   final Color? iconColor;
   final bool enabled;
 
   const _OptionTile({
-    required this.icon,
+    this.icon,
+    this.iconWidget,
     required this.title,
     this.onTap,
     this.iconColor,
@@ -324,12 +336,15 @@ class _OptionTile extends StatelessWidget {
       opacity: enabled ? 1.0 : 0.4,
       child: ListTile(
         minTileHeight: 49, // v155: Zeile 2 px niedriger (Standard 56)
-        leading: Icon(
-          icon,
-          // v156: Symbole wieder im ursprünglichen Weiß (onSurface).
-          color: enabled
-              ? (iconColor ?? theme.colorScheme.onSurface)
-              : disabledColor,
+        leading: IconTheme.merge(
+          data: IconThemeData(
+            size: 24,
+            // v156: Symbole wieder im ursprünglichen Weiß (onSurface).
+            color: enabled
+                ? (iconColor ?? theme.colorScheme.onSurface)
+                : disabledColor,
+          ),
+          child: iconWidget ?? Icon(icon),
         ),
         title: Text(title,
             style: TextStyle(

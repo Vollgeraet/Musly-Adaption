@@ -520,7 +520,7 @@ class _QueueTabState extends State<QueueTab> {
         PopupMenuItem(
           value: 'add',
           child:
-              _menuRow(Icons.playlist_add_rounded, 'Zu Wiedergabelisten hinzufügen'),
+              _menuRow(Icons.playlist_add, 'Zu Wiedergabelisten hinzufügen'),
         ),
       ],
     );

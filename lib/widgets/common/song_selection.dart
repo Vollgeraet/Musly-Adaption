@@ -15,6 +15,8 @@ import '../now_playing/now_playing_more_overlay.dart' show ServerFileActions;
 import 'floating_panel.dart';
 import 'floating_toast.dart';
 import 'song_more_icon.dart';
+import 'menu_icons.dart';
+import '../modals/queue_picker_dialog.dart';
 
 /// v159: Mehrfachauswahl von Titeln (Musicolet-Vorbild): schwebende Leiste,
 /// "Erweiterte Auswahl"-Menü und das Optionen-Menü für die Auswahl.
@@ -958,7 +960,7 @@ class _SelectionOptionsModalState extends State<SelectionOptionsModal> {
                                 fontSize: 14, color: Colors.white54)),
                       ),
                     _Row(
-                      icon: Icons.skip_next_rounded,
+                      icon: Icons.skip_next, // 1.25.0
                       title: 'Nach dem aktuellen Titel spielen',
                       onTap: () => _run(() async {
                         for (final s in _queueSongs.reversed) {
@@ -967,13 +969,20 @@ class _SelectionOptionsModalState extends State<SelectionOptionsModal> {
                       }),
                     ),
                     _Row(
-                      icon: Icons.queue_music_rounded,
-                      title: 'Zur Warteschlange hinzufügen',
+                      icon: Icons.queue_music,
+                      leading: const QueueAppendIcon(),
+                      title: 'Zur aktuellen Warteschlange hinzufügen',
                       onTap: () =>
                           _run(() => player.addAllToQueue(_queueSongs)),
                     ),
                     _Row(
-                      icon: Icons.playlist_add_rounded,
+                      icon: Icons.queue_music,
+                      title: 'Zu Warteschlange hinzufügen',
+                      onTap: () => _run(() =>
+                          QueuePickerDialog.show(ctx, List.of(_queueSongs))),
+                    ),
+                    _Row(
+                      icon: Icons.playlist_add,
                       title: 'Zu Wiedergabelisten hinzufügen',
                       onTap: () => _run(() => PlaylistPickerDialog.showMany(
                           ctx, List.of(_songs))),
