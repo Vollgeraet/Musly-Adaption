@@ -162,6 +162,10 @@ class _MainScreenState extends State<MainScreen> {
       playerProvider.setLibraryProvider(libraryProvider);
       playerProvider.setRecommendationService(recommendationService);
 
+      playerProvider.onNotice = (message) {
+        if (mounted) FloatingToast.show(context, message);
+      };
+
       playerProvider.onAudioFocusDenied = () {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

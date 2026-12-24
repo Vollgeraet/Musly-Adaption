@@ -24,8 +24,10 @@ import '../services/storage_service.dart';
 import '../services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart';
 import '../services/upnp_service.dart';
+import '../services/audio_focus_settings.dart';
 import '../services/headset_settings.dart';
 import '../services/jukebox_service.dart';
+import '../services/system_volume.dart';
 import '../services/local_music_service.dart';
 import '../services/audio_handler.dart';
 import '../services/queue_manager.dart';
@@ -1963,6 +1965,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _fadeOutAndPause() async {
     try {
       if (!_isPlaying) return;
+      _stopFade();
       final currentVol =
           _audioPlayer.volume > 0 ? _audioPlayer.volume : _volume;
 
@@ -1984,29 +1987,19 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _fadeInAndResume() async {
-    if (_currentSong == null) return;
-    try {
-      if (!kIsWeb) {
-        final session = await AudioSession.instance;
-        await session.setActive(true);
-      }
-      await _applyReplayGain(_currentSong);
-      await _audioPlayer.play();
-      _isPlaying = true;
-      notifyListeners();
-      _updateAndroidAuto();
-    } catch (e) {
+    if (_currentSong == null || !await _prepareOutput()) return;
+    await _applyReplayGain(_currentSong);
+    _isPlaying = true;
+    notifyListeners();
+    _updateAndroidAuto();
+    // Nicht abwarten: play() ist erst fertig, wenn wieder pausiert wird.
+    unawaited(_audioPlayer.play().catchError((Object e) {
       debugPrint('[Player] Resume error: $e');
-      try {
-        await _applyReplayGain(_currentSong);
-        await _audioPlayer.play();
-        _isPlaying = true;
-        notifyListeners();
-      } catch (_) {}
-    }
+    }));
   }
 
   Future<void> _configureAudioSession() async {
+    unawaited(_replayGainService.initialize());
     if (kIsWeb) return;
     try {
       final session = await AudioSession.instance;
@@ -2017,32 +2010,184 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         debugPrint(
             '[Player AudioSession] Interruption: begin=${event.begin}, type=${event.type}');
         if (event.begin) {
-          if (_isPlaying) {
-            _wasPlayingBeforeInterruption = true;
-            await _fadeOutAndPause();
-          }
+          await _onInterruptionBegin(event.type);
         } else {
-          if (_wasPlayingBeforeInterruption && !_isManuallyPaused) {
-            _wasPlayingBeforeInterruption = false;
-            await _fadeInAndResume();
-          }
+          await _onInterruptionEnd();
         }
       });
 
-      session.becomingNoisyEventStream.listen((_) async {
-        if (_isPlaying &&
-            !_isRenderingRemotely &&
-            HeadsetSettings.instance.pauseOnDisconnect) {
-          _wasPlayingBeforeInterruption = false;
-          _isManuallyPaused = true;
-          await _pauseForDisconnect();
-        }
-      });
+      session.becomingNoisyEventStream.listen((_) => _onOutputDisconnected());
 
       session.devicesChangedEventStream.listen(_onAudioDevicesChanged);
+      AudioFocusSettings.instance.addListener(_onFocusSettingsChanged);
+      if (Platform.isAndroid) {
+        _volumeSub = SystemVolume.instance.changes.listen(_onSystemVolume);
+      }
     } catch (e) {
       debugPrint('[Player] AudioSession configuration failed: $e');
     }
+  }
+
+  // ── 1.31.0: Audiofokus und Stummschaltung ──────────────────────────────
+
+  /// Kurze Hinweise an den Nutzer.
+  void Function(String message)? onNotice;
+
+  FocusLevel _focusLevel = AudioFocusSettings.instance.level;
+  bool _ducked = false;
+  bool _pausedByCall = false;
+  bool _inCall = false;
+  Timer? _callTimer;
+  Timer? _muteTimer;
+  StreamSubscription<double>? _volumeSub;
+
+  Future<void> _onInterruptionBegin(AudioInterruptionType type) async {
+    if (!_isPlaying || _isRenderingRemotely || _jukeboxService.enabled) return;
+    if (type == AudioInterruptionType.duck) {
+      if (_focusLevel == FocusLevel.duck) {
+        // Meist macht Android das selbst und meldet sich hier gar nicht.
+        _ducked = true;
+        await _applyReplayGain(_currentSong);
+        return;
+      }
+      if (_focusLevel != FocusLevel.pauseAlways) return;
+    }
+    _ducked = false;
+    _wasPlayingBeforeInterruption = true;
+    await _fadeOutAndPause();
+    if (await _isInCall()) {
+      _pausedByCall = true;
+    } else {
+      // Der Fokus geht manchmal kurz vor dem Anruf verloren.
+      await Future.delayed(const Duration(seconds: 1));
+      if (_wasPlayingBeforeInterruption && await _isInCall()) {
+        _pausedByCall = true;
+      }
+    }
+  }
+
+  Future<void> _onInterruptionEnd() async {
+    if (_ducked) {
+      _ducked = false;
+      await _applyReplayGain(_currentSong);
+    }
+    final afterCall = _pausedByCall;
+    _pausedByCall = false;
+    if (!_wasPlayingBeforeInterruption || _isManuallyPaused) return;
+    _wasPlayingBeforeInterruption = false;
+    if (afterCall && !AudioFocusSettings.instance.resumeAfterCall) return;
+    await _fadeInAndResume();
+  }
+
+  Future<bool> _isInCall() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      final mode = await AndroidAudioManager().getMode();
+      return mode == AndroidAudioHardwareMode.ringtone ||
+          mode == AndroidAudioHardwareMode.inCall ||
+          mode == AndroidAudioHardwareMode.inCommunication;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Stufe "Nur Anrufe": Ohne angemeldeten Fokus meldet Android den Anruf
+  /// nicht, daher sieht Musly während der Wiedergabe jede Sekunde nach.
+  Future<void> _watchCalls() async {
+    if (_callTimer != null) return;
+    _callTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      if (_focusLevel != FocusLevel.calls || (!_isPlaying && !_pausedByCall)) {
+        timer.cancel();
+        _callTimer = null;
+        return;
+      }
+      final inCall = await _isInCall();
+      if (inCall == _inCall) return;
+      _inCall = inCall;
+      if (!inCall) {
+        if (_pausedByCall) await _onInterruptionEnd();
+      } else if (_isPlaying && !_isRenderingRemotely) {
+        _pausedByCall = true;
+        _wasPlayingBeforeInterruption = true;
+        await _fadeOutAndPause();
+      }
+    });
+    // Wer während eines Anrufs auf Play drückt, will das so.
+    _inCall = await _isInCall();
+  }
+
+  Future<void> _onFocusSettingsChanged() async {
+    final level = AudioFocusSettings.instance.level;
+    if (level == _focusLevel) return;
+    _focusLevel = level;
+    try {
+      // Neu anmelden, damit Android die neue Stufe kennt.
+      final session = await AudioSession.instance;
+      await session.setActive(false);
+      if (_isPlaying && !_isRenderingRemotely) await _requestFocus();
+    } catch (e) {
+      debugPrint('[Player] focus change error: $e');
+    }
+  }
+
+  Future<void> _requestFocus() async {
+    if (kIsWeb) return;
+    if (Platform.isAndroid && !_focusLevel.requestsFocus) {
+      if (_focusLevel == FocusLevel.calls) unawaited(_watchCalls());
+      return;
+    }
+    try {
+      final session = await AudioSession.instance;
+      // Nur auf der Stufe "leiser" darf Android selbst leiser drehen, sonst
+      // entscheidet Musly.
+      await session.setActive(true,
+          androidWillPauseWhenDucked: _focusLevel != FocusLevel.duck);
+    } catch (e) {
+      debugPrint('[Player] setActive error: $e');
+    }
+  }
+
+  /// Vor jedem Abspielen. false = es darf gerade nicht gespielt werden.
+  Future<bool> _prepareOutput() async {
+    if (AudioFocusSettings.instance.blockWhenMuted && await _isMuted()) {
+      await _audioPlayer.pause();
+      _isPlaying = false;
+      notifyListeners();
+      _updateAndroidAuto();
+      onNotice?.call('Die Lautstärke ist 0.');
+      return false;
+    }
+    await _requestFocus();
+    return true;
+  }
+
+  Future<bool> _isMuted() async {
+    if (kIsWeb || !Platform.isAndroid || UsbDacService.instance.direct) {
+      return false;
+    }
+    try {
+      return await SystemVolume.instance.get() <= 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _onSystemVolume(double volume) {
+    _muteTimer?.cancel();
+    if (volume > 0) return;
+    // Kurz abwarten: Beim Ziehen am Regler oder beim Gerätewechsel steht die
+    // Lautstärke manchmal nur einen Augenblick auf 0.
+    _muteTimer = Timer(const Duration(milliseconds: 400), () async {
+      if (!AudioFocusSettings.instance.pauseWhenMuted ||
+          !_isPlaying ||
+          _isRenderingRemotely ||
+          _jukeboxService.enabled ||
+          !await _isMuted()) {
+        return;
+      }
+      await pause();
+      onNotice?.call('Pausiert, weil der Ton aus ist.');
+    });
   }
 
   // ── 1.30.0: Kopfhörer und Lautsprecher ─────────────────────────────────
@@ -2063,7 +2208,23 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     await _applyReplayGain(_currentSong);
   }
 
+  Future<void> _onOutputDisconnected() async {
+    if (!_isPlaying ||
+        _isRenderingRemotely ||
+        !HeadsetSettings.instance.pauseOnDisconnect) {
+      return;
+    }
+    _wasPlayingBeforeInterruption = false;
+    _isManuallyPaused = true;
+    await _pauseForDisconnect();
+  }
+
   void _onAudioDevicesChanged(AudioDevicesChangedEvent event) {
+    // Ohne angemeldeten Audiofokus kommt das schnellere Signal
+    // "becomingNoisy" nicht an.
+    if (!_focusLevel.requestsFocus && HeadsetSettings.isDisconnect(event)) {
+      unawaited(_onOutputDisconnected());
+    }
     final connected = HeadsetSettings.instance.onDevicesChanged(event);
     if (event.devicesRemoved.isNotEmpty) _connectTimer?.cancel();
     if (connected == null) return;
@@ -2102,15 +2263,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   VoidCallback? onAudioFocusDenied;
 
   Future<void> _ensureAudioFocus(Future<void> Function() onGranted) async {
-    if (!kIsWeb) {
-      try {
-        final session = await AudioSession.instance;
-        await session.setActive(true);
-      } catch (e) {
-        debugPrint('[Player] setActive error: $e');
-      }
-    }
-    await onGranted();
+    if (await _prepareOutput()) await onGranted();
   }
 
   Future<void> _onSongComplete() async {
@@ -2810,6 +2963,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _isManuallyPaused = false;
     _wasPlayingBeforeInterruption = false;
     _pausedByDisconnect = false;
+    _pausedByCall = false;
     HeadsetSettings.instance.markAppOpened();
 
     if (_jukeboxService.enabled) {
@@ -2848,14 +3002,13 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       await _ensureAudioFocus(() async {
         try {
-          await _audioPlayer.play();
-          await _fadeIn();
+          // Zusammen starten: play() ist erst fertig, wenn pausiert wird.
+          await Future.wait([_fadeIn(), _audioPlayer.play()]);
         } catch (e) {
           debugPrint('Error playing audio: $e, attempting recovery...');
           if (_currentSong != null) {
             await _prepareCurrentSong();
-            await _audioPlayer.play();
-            await _fadeIn();
+            await Future.wait([_fadeIn(), _audioPlayer.play()]);
           }
         }
       });
@@ -2869,6 +3022,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _isManuallyPaused = true;
     _wasPlayingBeforeInterruption = false;
     _pausedByDisconnect = false;
+    _pausedByCall = false;
     _connectTimer?.cancel();
 
     if (_jukeboxService.enabled) {
@@ -2941,17 +3095,18 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _fadeIn() async {
     _stopFade();
+    final target = _targetVolume(_currentSong);
 
     if (!_fadeSettingsService.getFadeEnabled() ||
         UsbDacService.instance.direct) {
-      await _audioPlayer.setVolume(_volume);
+      await _audioPlayer.setVolume(target);
       return;
     }
 
     final fadeDurationMs = _fadeSettingsService.getFadeDurationMs();
     final steps = 20;
     final stepDurationMs = fadeDurationMs ~/ steps;
-    final volumeStep = _volume / steps;
+    final volumeStep = target / steps;
 
     _isFading = true;
     await _audioPlayer.setVolume(0.0);
@@ -2966,7 +3121,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       }
       currentStep++;
       final newVolume = volumeStep * currentStep;
-      await _audioPlayer.setVolume(newVolume.clamp(0.0, _volume));
+      await _audioPlayer.setVolume(newVolume.clamp(0.0, target));
     });
   }
 
@@ -3814,18 +3969,20 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _updateAndroidAuto();
   }
 
-  Future<void> _applyReplayGain(Song? song) async {
-    await _replayGainService.initialize();
-
-    final replayGainMultiplier = _replayGainService.calculateVolumeMultiplier(
+  /// Lautstärke des Players samt Angleichung (ReplayGain).
+  double _targetVolume(Song? song) {
+    final gain = _replayGainService.calculateVolumeMultiplier(
       trackGain: song?.replayGainTrackGain,
       albumGain: song?.replayGainAlbumGain,
       trackPeak: song?.replayGainTrackPeak,
       albumPeak: song?.replayGainAlbumPeak,
     );
+    return _volume * gain * (_ducked ? 0.3 : 1.0);
+  }
 
-    final effectiveVolume = _volume * replayGainMultiplier;
-    await _audioPlayer.setVolume(effectiveVolume);
+  Future<void> _applyReplayGain(Song? song) async {
+    await _replayGainService.initialize();
+    await _audioPlayer.setVolume(_targetVolume(song));
   }
 
   Future<void> refreshReplayGain() async {
@@ -3969,6 +4126,10 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _persistDebounceTimer?.cancel();
     _jukeboxPollTimer?.cancel();
     _connectTimer?.cancel();
+    _callTimer?.cancel();
+    _muteTimer?.cancel();
+    _volumeSub?.cancel();
+    AudioFocusSettings.instance.removeListener(_onFocusSettingsChanged);
     _jukeboxService.removeListener(_onJukeboxEnabledChanged);
 
     _windowsPositionTimer?.cancel();

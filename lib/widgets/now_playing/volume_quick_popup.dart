@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:volume_controller/volume_controller.dart';
 import '../../providers/player_provider.dart';
+import '../../services/system_volume.dart';
 
 /// Kompakte Lautstärkeanzeige, die kurzzeitig anstelle der
 /// Fortschrittsleiste eingeblendet wird, wenn das Lautstärke-Icon in
@@ -22,6 +25,7 @@ class _VolumeQuickPopupState extends State<VolumeQuickPopup> {
   bool _isDragging = false;
   double _dragValue = 0.0;
   double _systemVolume = 0.0;
+  StreamSubscription<double>? _volumeSub;
 
   static const int _steps = 15;
 
@@ -32,7 +36,7 @@ class _VolumeQuickPopupState extends State<VolumeQuickPopup> {
     VolumeController.instance.getVolume().then((volume) {
       if (mounted) setState(() => _systemVolume = volume);
     });
-    VolumeController.instance.addListener((volume) {
+    _volumeSub = SystemVolume.instance.changes.listen((volume) {
       if (mounted && !_isDragging) {
         setState(() => _systemVolume = volume);
       }
@@ -41,7 +45,7 @@ class _VolumeQuickPopupState extends State<VolumeQuickPopup> {
 
   @override
   void dispose() {
-    VolumeController.instance.removeListener();
+    _volumeSub?.cancel();
     super.dispose();
   }
 

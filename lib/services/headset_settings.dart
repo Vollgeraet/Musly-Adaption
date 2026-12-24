@@ -126,6 +126,10 @@ class HeadsetSettings extends ChangeNotifier {
     }
   }
 
+  /// Wurde ein Kopfhörer oder Lautsprecher getrennt?
+  static bool isDisconnect(AudioDevicesChangedEvent event) =>
+      event.devicesRemoved.any((d) => _connectionOf(d) != null);
+
   /// Wertet eine Geräteänderung aus. Rückgabe: wie ein neues Gerät verbunden
   /// wurde, oder null.
   HeadsetConnection? onDevicesChanged(AudioDevicesChangedEvent event) {

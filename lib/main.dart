@@ -13,6 +13,7 @@ import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'l10n/app_localizations.dart';
 import 'models/server_config.dart';
 import 'services/services.dart';
+import 'package:musly/services/audio_focus_settings.dart';
 import 'package:musly/services/headset_settings.dart';
 import 'services/audio_handler.dart';
 import 'services/transcoding_service.dart';
@@ -246,6 +247,12 @@ void main() async {
     await HeadsetSettings.instance.initialize();
   } catch (e) {
     debugPrint('Failed to initialize headset settings: $e');
+  }
+
+  try {
+    await AudioFocusSettings.instance.initialize();
+  } catch (e) {
+    debugPrint('Failed to initialize audio focus settings: $e');
   }
 
   final audioHandler = await initAudioService();

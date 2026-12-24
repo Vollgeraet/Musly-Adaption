@@ -16,6 +16,8 @@ import 'package:musly/utils/context_extensions.dart';
 
 import 'package:musly/services/crossfade_service.dart';
 
+import 'audio_focus_sections.dart';
+
 class SettingsAudioTab extends StatefulWidget {
   const SettingsAudioTab({super.key});
 
@@ -73,6 +75,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 16),
       children: [
+        const AudioFocusSection(),
+        const SizedBox(height: 24),
         SettingsSectionCard(
           title: AppLocalizations.of(context)!.sectionAutoDj,
           children: [
@@ -83,6 +87,8 @@ class _SettingsAudioTabState extends State<SettingsAudioTab> {
             ],
           ],
         ),
+        const SizedBox(height: 24),
+        const MutedSection(),
         const SizedBox(height: 24),
         _buildCrossfadeSection(),
         const SizedBox(height: 24),

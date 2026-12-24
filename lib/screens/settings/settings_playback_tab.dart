@@ -1,10 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:musly/services/headset_settings.dart';
-import 'package:musly/theme/app_theme.dart';
-import 'package:musly/utils/context_extensions.dart';
 import 'package:musly/widgets/settings/settings_icon_badge.dart';
 import 'package:musly/widgets/settings/settings_section_card.dart';
+import 'package:musly/widgets/settings/settings_switch_tile.dart';
 
 import 'local_music/local_music_ui.dart';
 
@@ -30,7 +29,7 @@ class SettingsPlaybackTab extends StatelessWidget {
           SettingsSectionCard(
             title: 'Pause beim Trennen',
             children: [
-              _SwitchTile(
+              SettingsSwitchTile(
                 icon: CupertinoIcons.pause_fill,
                 colors: _red,
                 title: 'Pause beim Trennen',
@@ -45,7 +44,7 @@ class SettingsPlaybackTab extends StatelessWidget {
           SettingsSectionCard(
             title: 'Wiedergabe fortsetzen, wenn verbunden',
             children: [
-              _SwitchTile(
+              SettingsSwitchTile(
                 icon: CupertinoIcons.bluetooth,
                 colors: _blue,
                 title: 'Bei Bluetooth-Verbindung fortsetzen',
@@ -53,7 +52,7 @@ class SettingsPlaybackTab extends StatelessWidget {
                 onChanged: s.setResumeOnBluetooth,
               ),
               const SettingsDivider(),
-              _SwitchTile(
+              SettingsSwitchTile(
                 icon: CupertinoIcons.headphones,
                 colors: _green,
                 title: 'Bei Kabel oder USB fortsetzen',
@@ -61,7 +60,7 @@ class SettingsPlaybackTab extends StatelessWidget {
                 onChanged: s.setResumeOnWired,
               ),
               const SettingsDivider(),
-              _SwitchTile(
+              SettingsSwitchTile(
                 icon: CupertinoIcons.link,
                 colors: _orange,
                 title: 'Nur, wenn durch Trennung pausiert',
@@ -80,7 +79,7 @@ class SettingsPlaybackTab extends StatelessWidget {
           SettingsSectionCard(
             title: 'Ungewollte automatische Wiedergabe',
             children: [
-              _SwitchTile(
+              SettingsSwitchTile(
                 icon: CupertinoIcons.hand_raised_fill,
                 colors: _purple,
                 title: 'Ungewollte Wiedergabe verhindern',
@@ -92,7 +91,7 @@ class SettingsPlaybackTab extends StatelessWidget {
                 onChanged: s.setPreventAutoplay,
               ),
               const SettingsDivider(),
-              _SwitchTile(
+              SettingsSwitchTile(
                 icon: CupertinoIcons.lock_fill,
                 colors: _purple,
                 title: 'Strenger',
@@ -179,56 +178,6 @@ class SettingsPlaybackTab extends StatelessWidget {
   }
 }
 
-TextStyle _subtitleStyle(BuildContext context) => TextStyle(
-      fontSize: 13,
-      color: context.isDark
-          ? AppTheme.darkSecondaryText
-          : AppTheme.lightSecondaryText,
-    );
-
-const _tilePadding = EdgeInsets.symmetric(horizontal: 16, vertical: 4);
-
-class _SwitchTile extends StatelessWidget {
-  final IconData icon;
-  final List<Color> colors;
-  final String title;
-  final String? subtitle;
-  final bool value;
-
-  /// null = ausgegraut.
-  final ValueChanged<bool>? onChanged;
-
-  const _SwitchTile({
-    required this.icon,
-    required this.colors,
-    required this.title,
-    this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: onChanged == null ? 0.4 : 1,
-      child: ListTile(
-        contentPadding: _tilePadding,
-        leading: SettingsIconBadge(icon: icon, gradientColors: colors),
-        title: Text(title, style: const TextStyle(fontSize: 16)),
-        subtitle: subtitle == null
-            ? null
-            : Text(subtitle!, style: _subtitleStyle(context)),
-        trailing: CupertinoSwitch(
-          value: value,
-          activeTrackColor: Theme.of(context).colorScheme.primary,
-          onChanged: onChanged,
-        ),
-        onTap: onChanged == null ? null : () => onChanged!(!value),
-      ),
-    );
-  }
-}
-
 class _ActionTile extends StatelessWidget {
   final String title;
   final HeadsetAction value;
@@ -268,13 +217,13 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      contentPadding: _tilePadding,
+      contentPadding: settingsTilePadding,
       leading: const SettingsIconBadge(
         icon: CupertinoIcons.headphones,
         gradientColors: SettingsPlaybackTab._blue,
       ),
       title: Text(title, style: const TextStyle(fontSize: 16)),
-      subtitle: Text(value.label, style: _subtitleStyle(context)),
+      subtitle: Text(value.label, style: settingsSubtitleStyle(context)),
       trailing: const Icon(CupertinoIcons.chevron_right, size: 18),
       onTap: () => _choose(context),
     );
@@ -296,9 +245,9 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _subtitleStyle(context);
+    final style = settingsSubtitleStyle(context);
     return ListTile(
-      contentPadding: _tilePadding,
+      contentPadding: settingsTilePadding,
       leading: SizedBox(
         width: 32,
         child: Icon(icon, size: 20, color: style.color),
@@ -322,7 +271,7 @@ class _Note extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
         child: Align(
           alignment: Alignment.centerLeft,
-          child: Text(text, style: _subtitleStyle(context)),
+          child: Text(text, style: settingsSubtitleStyle(context)),
         ),
       );
 }

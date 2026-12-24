@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:volume_controller/volume_controller.dart';
 import '../../providers/player_provider.dart';
+import '../../services/system_volume.dart';
 
 class VolumeSlider extends StatefulWidget {
   const VolumeSlider({super.key});
@@ -14,6 +17,7 @@ class _VolumeSliderState extends State<VolumeSlider> {
   bool _isDragging = false;
   double _dragValue = 0.0;
   double _systemVolume = 0.0;
+  StreamSubscription<double>? _volumeSub;
 
   @override
   void initState() {
@@ -22,7 +26,7 @@ class _VolumeSliderState extends State<VolumeSlider> {
     VolumeController.instance.getVolume().then((volume) {
       if (mounted) setState(() => _systemVolume = volume);
     });
-    VolumeController.instance.addListener((volume) {
+    _volumeSub = SystemVolume.instance.changes.listen((volume) {
       if (mounted && !_isDragging) {
         setState(() => _systemVolume = volume);
       }
@@ -31,7 +35,7 @@ class _VolumeSliderState extends State<VolumeSlider> {
 
   @override
   void dispose() {
-    VolumeController.instance.removeListener();
+    _volumeSub?.cancel();
     super.dispose();
   }
 
