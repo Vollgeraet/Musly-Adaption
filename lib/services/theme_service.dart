@@ -86,10 +86,55 @@ class ThemeService extends ChangeNotifier {
 
   ThemeMode _themeMode = ThemeMode.system;
   AccentColor _accentColor = AccentColor.red;
+  Color? _customAccent;
   bool _liquidGlass = false;
 
   ThemeMode get themeMode => _themeMode;
   AccentColor get accentColor => _accentColor;
+
+  /// 1.27.0: Farbe aus der Musicolet-Palette oder dem Farbkreis. Hat Vorrang
+  /// vor [accentColor]; null = eine der ursprünglichen Musly-Farben.
+  Color? get customAccent => _customAccent;
+  Color get accentValue => _customAccent ?? _accentColor.color;
+  bool get accentIsDynamic => _customAccent == null && _accentColor.isDynamic;
+
+  /// Akzentfarben aus Musicolet, in derselben Reihenfolge.
+  static const List<Color> accentPalette = [
+    Color(0xFF65FFA0),
+    Color(0xFFFF5252),
+    Color(0xFFD50000),
+    Color(0xFFFF4081),
+    Color(0xFFC51162),
+    Color(0xFFE040FB),
+    Color(0xFFAA00FF),
+    Color(0xFF7C4DFF),
+    Color(0xFF6200EA),
+    Color(0xFF536DFE),
+    Color(0xFF304FFE),
+    Color(0xFF448AFF),
+    Color(0xFF2962FF),
+    Color(0xFF40C4FF),
+    Color(0xFF18FFFF),
+    Color(0xFF64FFDA),
+    Color(0xFF76FF03),
+    Color(0xFFAEEA00),
+    Color(0xFFFFFF00),
+    Color(0xFFFFD740),
+    Color(0xFFFF8C40),
+    Color(0xFFFF6D00),
+    Color(0xFFFF5D2A),
+    Color(0xFFDD2C00),
+  ];
+
+  /// '#RRGGBB'
+  static String accentToKey(Color color) =>
+      '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+
+  static Color? accentFromKey(String key) {
+    if (!RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(key)) return null;
+    return Color(0xFF000000 | int.parse(key.substring(1), radix: 16));
+  }
+
   bool get liquidGlass => _liquidGlass;
 
   Future<void> initialize() async {
@@ -99,6 +144,7 @@ class ThemeService extends ChangeNotifier {
     _themeMode = _themeModeFromKey(modeKey);
 
     final colorKey = prefs.getString(_keyAccentColor) ?? 'red';
+    _customAccent = accentFromKey(colorKey);
     _accentColor = AccentColorExt.fromKey(colorKey);
 
     _liquidGlass = prefs.getBool(_keyLiquidGlass) ?? false;
@@ -113,9 +159,17 @@ class ThemeService extends ChangeNotifier {
 
   Future<void> setAccentColor(AccentColor color) async {
     _accentColor = color;
+    _customAccent = null;
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAccentColor, color.persistKey);
+  }
+
+  Future<void> setCustomAccent(Color color) async {
+    _customAccent = color;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyAccentColor, accentToKey(color));
   }
 
   Future<void> setLiquidGlass(bool enabled) async {

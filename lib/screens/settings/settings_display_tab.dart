@@ -11,9 +11,9 @@ import 'package:musly/services/locale_service.dart';
 import 'package:musly/providers/player_provider.dart';
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/l10n/app_localizations.dart';
-import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/widgets/settings/settings_section_card.dart';
 import 'package:musly/widgets/settings/settings_icon_badge.dart';
+import 'package:musly/widgets/settings/accent_color_dialog.dart';
 import 'package:musly/utils/context_extensions.dart';
 import 'package:musly/services/storage_service.dart';
 import 'package:window_manager/window_manager.dart';
@@ -28,10 +28,7 @@ class SettingsDisplayTab extends StatefulWidget {
 class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
   final _playerUiSettings = PlayerUiSettingsService();
   bool _showVolumeSlider = true;
-  bool _showStarRatings = false;
   bool _showMiniPlayerHeart = false;
-  bool _showMiniPlayerRepeat = false;
-  bool _showMiniPlayerShuffle = false;
   bool _showLiveLyricUnderArtwork = false;
   bool _liveSearch = true;
   bool _lyricsBlurUnfocused = false;
@@ -40,7 +37,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
   bool _hideWindowTitlebar = false;
 
   ThemeMode _themeMode = ThemeMode.system;
-  AccentColor _accentColor = AccentColor.red;
   bool _liquidGlass = false;
 
   bool get _isDesktop {
@@ -62,10 +58,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
 
     setState(() {
       _showVolumeSlider = _playerUiSettings.getShowVolumeSlider();
-      _showStarRatings = _playerUiSettings.getShowStarRatings();
       _showMiniPlayerHeart = _playerUiSettings.getShowMiniPlayerHeart();
-      _showMiniPlayerRepeat = _playerUiSettings.getShowMiniPlayerRepeat();
-      _showMiniPlayerShuffle = _playerUiSettings.getShowMiniPlayerShuffle();
       _showLiveLyricUnderArtwork =
           _playerUiSettings.getShowLiveLyricUnderArtwork();
       _liveSearch = _playerUiSettings.getLiveSearch();
@@ -73,7 +66,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
       _lyricsAlignment = _playerUiSettings.getLyricsAlignment();
       _lyricsGlowEffect = _playerUiSettings.getLyricsGlowEffect();
       _themeMode = themeService.themeMode;
-      _accentColor = themeService.accentColor;
       _liquidGlass = themeService.liquidGlass;
     });
 
@@ -85,9 +77,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
 
   @override
   Widget build(BuildContext context) {
-    final isYoutube =
-        Provider.of<SubsonicService>(context, listen: false).isYoutube;
-
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 16),
       children: [
@@ -111,18 +100,10 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
           title: AppLocalizations.of(context)!.playerInterface.toUpperCase(),
           children: [
             _buildVolumeSliderToggle(),
-            if (!isYoutube) ...[
-              const SettingsDivider(),
-              _buildStarRatingsToggle(),
-            ],
             const SettingsDivider(),
             _buildLiveLyricUnderArtworkToggle(),
             const SettingsDivider(),
             _buildMiniPlayerHeartToggle(),
-            const SettingsDivider(),
-            _buildMiniPlayerRepeatToggle(),
-            const SettingsDivider(),
-            _buildMiniPlayerShuffleToggle(),
             if (_isDesktop) ...[
               const SettingsDivider(),
               _buildDiscordRpcToggle(),
@@ -199,13 +180,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
             icon: Icons.palette_rounded,
             iconColor: const Color(0xFFFF9500),
             label: AppLocalizations.of(context)!.accentColorLabel,
-            child: _AccentColorPicker(
-              selected: _accentColor,
-              onChanged: (color) async {
-                setState(() => _accentColor = color);
-                await themeService.setAccentColor(color);
-              },
-            ),
+            child: const _AccentColorPicker(),
           ),
           if (!_isDesktop) ...[
             const SizedBox(height: 20),
@@ -279,37 +254,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     );
   }
 
-  Widget _buildStarRatingsToggle() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFFFFD700), Color(0xFFFFA500)],
-        icon: CupertinoIcons.star_fill,
-      ),
-      title: Text(
-        AppLocalizations.of(context)!.showStarRatings,
-        style: const TextStyle(fontSize: 16),
-      ),
-      subtitle: Text(
-        AppLocalizations.of(context)!.showStarRatingsSubtitle,
-        style: TextStyle(
-          fontSize: 13,
-          color: context.isDark
-              ? AppTheme.darkSecondaryText
-              : AppTheme.lightSecondaryText,
-        ),
-      ),
-      trailing: CupertinoSwitch(
-        value: _showStarRatings,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          setState(() => _showStarRatings = value);
-          await _playerUiSettings.setShowStarRatings(value);
-        },
-      ),
-    );
-  }
-
   Widget _buildMiniPlayerHeartToggle() {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -336,68 +280,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         onChanged: (value) async {
           setState(() => _showMiniPlayerHeart = value);
           await _playerUiSettings.setShowMiniPlayerHeart(value);
-        },
-      ),
-    );
-  }
-
-  Widget _buildMiniPlayerRepeatToggle() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFF34C759), Color(0xFF30D158)],
-        icon: CupertinoIcons.repeat,
-      ),
-      title: Text(
-        AppLocalizations.of(context)!.showMiniPlayerRepeat,
-        style: const TextStyle(fontSize: 16),
-      ),
-      subtitle: Text(
-        AppLocalizations.of(context)!.showMiniPlayerRepeatSubtitle,
-        style: TextStyle(
-          fontSize: 13,
-          color: context.isDark
-              ? AppTheme.darkSecondaryText
-              : AppTheme.lightSecondaryText,
-        ),
-      ),
-      trailing: CupertinoSwitch(
-        value: _showMiniPlayerRepeat,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          setState(() => _showMiniPlayerRepeat = value);
-          await _playerUiSettings.setShowMiniPlayerRepeat(value);
-        },
-      ),
-    );
-  }
-
-  Widget _buildMiniPlayerShuffleToggle() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFF5856D6), Color(0xFF7B68EE)],
-        icon: CupertinoIcons.shuffle,
-      ),
-      title: Text(
-        AppLocalizations.of(context)!.showMiniPlayerShuffle,
-        style: const TextStyle(fontSize: 16),
-      ),
-      subtitle: Text(
-        AppLocalizations.of(context)!.showMiniPlayerShuffleSubtitle,
-        style: TextStyle(
-          fontSize: 13,
-          color: context.isDark
-              ? AppTheme.darkSecondaryText
-              : AppTheme.lightSecondaryText,
-        ),
-      ),
-      trailing: CupertinoSwitch(
-        value: _showMiniPlayerShuffle,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          setState(() => _showMiniPlayerShuffle = value);
-          await _playerUiSettings.setShowMiniPlayerShuffle(value);
         },
       ),
     );
@@ -1130,6 +1012,7 @@ class _ThemeModeSelector extends StatelessWidget {
     ];
 
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = AppTheme.onAccent(accent);
 
     return Row(
       children: options.map((opt) {
@@ -1156,7 +1039,7 @@ class _ThemeModeSelector extends StatelessWidget {
                     opt.icon,
                     size: 18,
                     color: selected
-                        ? Colors.white
+                        ? onAccent
                         : (isDark ? Colors.white70 : Colors.black54),
                   ),
                   const SizedBox(height: 4),
@@ -1166,7 +1049,7 @@ class _ThemeModeSelector extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       color: selected
-                          ? Colors.white
+                          ? onAccent
                           : (isDark ? Colors.white70 : Colors.black54),
                     ),
                   ),
@@ -1180,85 +1063,66 @@ class _ThemeModeSelector extends StatelessWidget {
   }
 }
 
+/// Die Musly-Farben in einer Reihe. Der letzte Kreis öffnet seit 1.27.0 das
+/// Popup mit allen Farben und zeigt eine dort gewählte Farbe an.
 class _AccentColorPicker extends StatelessWidget {
-  const _AccentColorPicker({
-    required this.selected,
-    required this.onChanged,
-  });
-
-  final AccentColor selected;
-  final ValueChanged<AccentColor> onChanged;
+  const _AccentColorPicker();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final service = context.watch<ThemeService>();
+    final custom = service.customAccent;
+    final l10n = AppLocalizations.of(context);
+
     return Wrap(
       spacing: 10,
       runSpacing: 10,
-      children: AccentColor.values.map((color) {
-        final isSelected = selected == color;
-        final isDynamic = color.isDynamic;
+      children: AccentColor.values.map((accent) {
+        final isMore = accent.isDynamic;
+        final isSelected =
+            isMore && custom != null ||
+                custom == null && service.accentColor == accent;
+        // null = Material-You-Verlauf
+        final color = isMore ? custom : accent.color;
+        final glow = color ?? Theme.of(context).colorScheme.primary;
 
-        final decoration = isDynamic
-            ? BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const SweepGradient(
-                  colors: [
-                    Color(0xFF6750A4),
-                    Color(0xFF006C50),
-                    Color(0xFF7D5260),
-                    Color(0xFF00639B),
-                    Color(0xFF6750A4),
-                  ],
-                ),
-                border: Border.all(
-                  color: isSelected ? Colors.white : Colors.transparent,
-                  width: 2.5,
-                ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color:
-                              theme.colorScheme.primary.withValues(alpha: 0.6),
-                          blurRadius: 8,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : null,
-              )
-            : BoxDecoration(
-                color: color.color,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? Colors.white : Colors.transparent,
-                  width: 2.5,
-                ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: color.color.withValues(alpha: 0.6),
-                          blurRadius: 8,
-                          spreadRadius: 1,
-                        ),
-                      ]
-                    : null,
-              );
-
-        final l10n = AppLocalizations.of(context);
         return Tooltip(
-          message: isDynamic
+          message: isMore
               ? (l10n?.dynamicColor ?? 'Material You (Dynamic Color)')
               : '',
           child: GestureDetector(
-            onTap: () => onChanged(color),
+            onTap: () => isMore
+                ? showAccentColorDialog(context)
+                : service.setAccentColor(accent),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               width: 32,
               height: 32,
-              decoration: decoration,
+              decoration: BoxDecoration(
+                color: color,
+                gradient: color == null ? accentDynamicGradient : null,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? Colors.white : Colors.transparent,
+                  width: 2.5,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: glow.withValues(alpha: 0.6),
+                          blurRadius: 8,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : null,
+              ),
               child: isSelected
-                  ? const Icon(Icons.check, color: Colors.white, size: 16)
-                  : (isDynamic
+                  ? Icon(Icons.check,
+                      color: color == null
+                          ? Colors.white
+                          : AppTheme.onAccent(color),
+                      size: 16)
+                  : (isMore
                       ? const Icon(Icons.auto_awesome,
                           color: Colors.white, size: 14)
                       : null),

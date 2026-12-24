@@ -33,6 +33,10 @@ class AppTheme {
   static const Color playerBarLight = Color(0xFFF8F8F8);
   static const Color playerBarBorder = Color(0xFF282828);
 
+  /// 1.27.0: Schwarz auf hellen, Weiß auf dunklen Akzentfarben.
+  static Color onAccent(Color accent) =>
+      accent.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+
   static ThemeData lightThemeWith(Color accent) => _buildLightTheme(accent);
 
   static ThemeData darkThemeWith(Color accent) => _buildDarkTheme(accent);

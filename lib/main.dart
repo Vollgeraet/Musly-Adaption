@@ -312,24 +312,30 @@ class MuslyApp extends StatelessWidget {
         final ThemeData light;
         final ThemeData dark;
 
-        if (themeService.accentColor.isDynamic) {
+        if (themeService.accentIsDynamic) {
           if (lightDynamic != null && darkDynamic != null) {
             light = AppTheme.lightThemeFromScheme(lightDynamic.harmonized());
             dark = AppTheme.darkThemeFromScheme(darkDynamic.harmonized());
           } else {
-            final fallbackAccent = themeService.accentColor.color;
+            final fallbackAccent = themeService.accentValue;
             light = AppTheme.lightThemeWith(fallbackAccent);
             dark = AppTheme.darkThemeWith(fallbackAccent);
           }
         } else {
-          final accent = themeService.accentColor.color;
+          final accent = themeService.accentValue;
+          // 1.27.0: lesbare Schrift auf den neuen, teils sehr hellen Farben.
+          final onAccent = themeService.customAccent == null
+              ? null
+              : AppTheme.onAccent(accent);
           if (lightDynamic != null && darkDynamic != null) {
             final harmonisedLight = lightDynamic.harmonized().copyWith(
                   primary: accent,
+                  onPrimary: onAccent,
                   secondary: accent.withAlpha(200),
                 );
             final harmonisedDark = darkDynamic.harmonized().copyWith(
                   primary: accent,
+                  onPrimary: onAccent,
                   secondary: accent.withAlpha(200),
                 );
             light = AppTheme.lightThemeFromScheme(harmonisedLight);
