@@ -12,6 +12,10 @@ import 'package:musly/theme/app_theme.dart';
 import 'package:musly/screens/media/download_playlist_status_screen.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:musly/widgets/settings/settings_section_card.dart';
+import 'local_music/local_music_dialogs.dart';
+import 'local_music/local_music_folders.dart';
+import 'local_music/local_music_pages.dart';
+import 'local_music/local_music_ui.dart';
 import 'package:musly/widgets/settings/settings_icon_badge.dart';
 import 'package:musly/utils/context_extensions.dart';
 
@@ -222,7 +226,6 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
     return Consumer<LocalMusicService>(
       builder: (context, localMusic, _) {
         final l10n = AppLocalizations.of(context)!;
-        final customPaths = localMusic.customScanPaths;
 
         return SettingsSectionCard(
           title: l10n.localMusicLibrary,
@@ -296,139 +299,139 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
                       style: const TextStyle(fontSize: 12))
                   : null,
             ),
-            const SettingsDivider(),
-            ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF007AFF), Color(0xFF5AC8FA)],
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(CupertinoIcons.plus,
-                    color: Colors.white, size: 18),
-              ),
-              title: Text(l10n.addMusicFolder,
-                  style: const TextStyle(fontSize: 16)),
-              onTap: () => _addMusicFolder(context, localMusic),
-            ),
-            if (customPaths.isNotEmpty) ...[
-              const SettingsDivider(),
-              ...customPaths.map((path) => ListTile(
-                    contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    leading: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFFF9500), Color(0xFFFFB340)],
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: const Icon(CupertinoIcons.folder_fill,
-                          color: Colors.white, size: 18),
-                    ),
-                    title: Text(
-                      path.split('/').last,
-                      style: const TextStyle(fontSize: 16),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      path,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.isDark
-                            ? AppTheme.darkSecondaryText
-                            : AppTheme.lightSecondaryText,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: IconButton(
-                      icon: const Icon(CupertinoIcons.delete,
-                          color: Colors.red, size: 20),
-                      onPressed: () =>
-                          _removeMusicFolder(context, localMusic, path),
-                    ),
-                  )),
-            ],
-            const SettingsDivider(),
-            ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF5856D6), Color(0xFF7B68EE)],
-                  ),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Icon(CupertinoIcons.refresh,
-                    color: Colors.white, size: 18),
-              ),
-              title: Text(l10n.rescanLocalMusic,
-                  style: const TextStyle(fontSize: 16)),
-              enabled: !localMusic.isScanning,
-              onTap: () => _rescanLocalMusic(context, localMusic),
-            ),
+            ..._buildScanOptions(context, localMusic),
           ],
         );
       },
     );
   }
 
-  Future<void> _addMusicFolder(
-      BuildContext context, LocalMusicService service) async {
-    final path = await service.pickMusicDirectory();
-    if (path == null) return;
-    if (!context.mounted) return;
-    final l10n = AppLocalizations.of(context)!;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.folderAdded(path))),
-    );
+  /// 1.29.0: Optionen für lokale Musik nach dem Vorbild von Musicolet.
+  List<Widget> _buildScanOptions(
+      BuildContext context, LocalMusicService local) {
+    void open(Widget page) => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => page));
 
-    final libraryProvider = context.read<LibraryProvider>();
-    if (libraryProvider.mergeLocalLibrary) {
-      service.scanForMusic();
+    final minutes = local.minSeconds ~/ 60;
+    final seconds = (local.minSeconds % 60).toString().padLeft(2, '0');
+    final merge = [
+      'Albumname',
+      for (final field in local.albumMergeFields) field.label,
+    ].join(', ');
+
+    Widget tile(IconData icon, List<Color> colors, String title,
+        String? subtitle, VoidCallback onTap) {
+      return ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: SettingsIconBadge(icon: icon, gradientColors: colors),
+        title: Text(title, style: const TextStyle(fontSize: 16)),
+        subtitle: subtitle == null ? null : _optionSubtitle(subtitle),
+        onTap: onTap,
+      );
     }
-  }
 
-  Future<void> _removeMusicFolder(
-      BuildContext context, LocalMusicService service, String path) async {
-    final l10n = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.removeFolderTitle),
-        content: Text(l10n.removeFolderConfirm(path)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.remove, style: const TextStyle(color: Colors.red)),
-          ),
-        ],
+    const blue = [Color(0xFF007AFF), Color(0xFF5AC8FA)];
+    const red = [Color(0xFFFF3B30), Color(0xFFFF453A)];
+    const orange = [Color(0xFFFF9500), Color(0xFFFFB340)];
+    const grey = [Color(0xFF6E6E73), Color(0xFF8E8E93)];
+    const violet = [Color(0xFF5856D6), Color(0xFF7B68EE)];
+    const pink = [Color(0xFFFF2D55), Color(0xFFFF6B6B)];
+    const teal = [Color(0xFF30B0C7), Color(0xFF64D2FF)];
+
+    final options = <Widget>[
+      tile(
+          CupertinoIcons.folder_fill,
+          blue,
+          'Zu scannende Ordner',
+          local.scanAllFolders
+              ? 'Alle Ordner'
+              : local.scanFolders.isEmpty
+                  ? 'Kein Ordner gewählt'
+                  : local.scanFolders.map(folderLabel).join('\n'),
+          () => open(const ScanFoldersScreen())),
+      tile(
+          CupertinoIcons.folder_badge_minus,
+          red,
+          'Ausgeschlossene Ordner',
+          local.excludedFolders.isEmpty
+              ? 'Keine'
+              : '${local.excludedFolders.length}',
+          () => open(const ExcludedFoldersScreen())),
+      tile(
+          CupertinoIcons.timer,
+          orange,
+          'Kurze Titel ausschließen',
+          local.minSeconds == 0 ? 'Aus' : 'Kürzer als $minutes:$seconds',
+          () => showMinDurationDialog(context)),
+      tile(CupertinoIcons.slider_horizontal_3, grey, 'Erweitert', null,
+          () => open(const LocalAdvancedScreen())),
+      tile(
+          CupertinoIcons.refresh,
+          violet,
+          'Scan',
+          local.isScanning ? local.scanStatus : null,
+          () => showScanDialog(context)),
+      ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: const SettingsIconBadge(
+            icon: CupertinoIcons.arrow_2_circlepath, gradientColors: violet),
+        title:
+            const Text('Automatisch scannen', style: TextStyle(fontSize: 16)),
+        subtitle: _optionSubtitle('Beim Start der App nach neuen und geänderten '
+            'Titeln suchen, wenn die lokale Musik zusammengeführt ist'),
+        trailing: CupertinoSwitch(
+          value: local.autoScan,
+          activeTrackColor: Theme.of(context).colorScheme.primary,
+          onChanged: local.setAutoScan,
+        ),
       ),
-    );
-
-    if (confirmed != true) return;
-    await service.removeCustomScanPath(path);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(l10n.folderRemoved)),
-    );
+      tile(
+          CupertinoIcons.square_stack_fill,
+          pink,
+          'Vorgehen beim Zusammenführen von Alben',
+          'Gleich, wenn übereinstimmt: $merge',
+          () => showAlbumMergeDialog(context)),
+      tile(
+          CupertinoIcons.photo,
+          teal,
+          'Benutze Dateien wie folder.jpg, cover.jpg',
+          local.folderArtMode.label,
+          () => showFolderArtDialog(context)),
+      tile(
+          CupertinoIcons.text_quote,
+          orange,
+          'Bevorzugte Songtext-Quelle',
+          local.preferLrcFile ? '.LRC-Datei' : 'Eingebetteter Songtext',
+          () => showLyricsSourceDialog(context)),
+      tile(
+          CupertinoIcons.eye_slash,
+          grey,
+          'Extra-Infos in den Tags verstecken',
+          local.hideExtrasAll
+              ? 'Für alle Titel'
+              : local.hideExtrasCurrent
+                  ? 'Für den aktuellen Titel'
+                  : 'Aus',
+          () => open(const HideTagExtrasScreen())),
+      tile(CupertinoIcons.doc_text, blue, 'Unterstützte Dateitypen', null,
+          () => showFileTypesDialog(context)),
+      tile(CupertinoIcons.device_phone_portrait, grey, 'Speichergeräte', null,
+          () => showStorageSheet(context)),
+    ];
+    return [
+      for (final option in options) ...[const SettingsDivider(), option],
+    ];
   }
+
+  Widget _optionSubtitle(String text) => Text(
+        text,
+        style: TextStyle(
+          fontSize: 13,
+          color: context.isDark
+              ? AppTheme.darkSecondaryText
+              : AppTheme.lightSecondaryText,
+        ),
+      );
 
   Widget _buildKeepScreenOnTile() {
     final l10n = AppLocalizations.of(context)!;
@@ -622,24 +625,6 @@ class _SettingsStorageTabState extends State<SettingsStorageTab> {
         _parallelDownloads = selected;
       });
     }
-  }
-
-  Future<void> _rescanLocalMusic(
-      BuildContext context, LocalMusicService service) async {
-    if (service.isScanning) return;
-
-    final hasPermission = await service.requestPermission();
-    if (!hasPermission) {
-      if (context.mounted) {
-        final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.storagePermissionRequired)),
-        );
-      }
-      return;
-    }
-
-    await service.scanForMusic();
   }
 
   Widget _buildAudioCacheRow() {

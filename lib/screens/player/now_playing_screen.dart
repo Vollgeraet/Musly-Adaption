@@ -18,6 +18,7 @@ import 'package:musly/models/song.dart';
 import 'package:musly/services/palette_service.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/services/offline_service.dart';
+import 'package:musly/services/local_music_service.dart';
 import 'package:musly/services/lrc_ttml_parser.dart';
 import 'package:musly/widgets/now_playing/queue_view.dart';
 import 'package:musly/utils/song_menu_actions.dart';
@@ -138,6 +139,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
       if (custom != null) {
         setState(() {
           _fetchedLyrics = LrcParser.parseLrc(custom);
+          _isLoadingLyrics = false;
+        });
+        return;
+      }
+
+      // 1.29.0: Lokale Titel: Songtext aus der Datei oder der .lrc-Datei.
+      final fromFile = await LocalMusicService().loadLyrics(_lastSong!);
+      if (!mounted || _lastSong?.id != songId) return;
+      if (fromFile != null) {
+        setState(() {
+          _fetchedLyrics = LrcParser.parseLrc(fromFile);
           _isLoadingLyrics = false;
         });
         return;

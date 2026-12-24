@@ -183,11 +183,14 @@ class _MainScreenState extends State<MainScreen> {
           localMusicService.scanForMusic();
         } else if (!localMusicService.isScanning) {
           libraryProvider.initialize();
+          localMusicService.scanOnStart();
         }
       } else {
         libraryProvider.setLocalOnlyMode(false);
         libraryProvider.setServerOfflineMode(widget.isOfflineMode);
         libraryProvider.initialize();
+        // 1.29.0: zusammengeführte lokale Musik samt automatischem Scan.
+        libraryProvider.restoreLocalMerge(LocalMusicService());
       }
 
       UsageTimeService().initialize();

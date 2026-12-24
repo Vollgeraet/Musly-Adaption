@@ -435,6 +435,17 @@ class LibraryDatabaseService {
     });
   }
 
+  /// 1.29.0: Entfernt alle lokalen Einträge, bevor ein Scan die neuen
+  /// schreibt. Sonst blieben gelöschte und ausgeschlossene Titel erhalten.
+  Future<void> clearLocalData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('songs', where: 'isLocal = 1');
+      await txn.delete('albums', where: 'isLocal = 1');
+      await txn.delete('artists', where: 'isLocal = 1');
+    });
+  }
+
   Future<List<Song>> getLocalSongs() async {
     final db = await database;
     final maps = await db.query('songs', where: 'isLocal = ?', whereArgs: [1]);

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:musly/models/lyric_line.dart';
 import 'package:musly/providers/player_provider.dart';
+import 'package:musly/services/local_music_service.dart';
 import 'package:musly/services/lrc_ttml_parser.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/widgets/common/album_artwork.dart';
@@ -70,12 +71,15 @@ class _DesktopLyricsPanelState extends State<DesktopLyricsPanel> {
 
     try {
       final subsonic = Provider.of<SubsonicService>(context, listen: false);
-      final rawLyrics = await subsonic.getLyrics(
-        id: song.id,
-        artist: song.artist,
-        title: song.title,
-        duration: song.duration,
-      );
+      final fromFile = await LocalMusicService().loadLyrics(song);
+      final Map<String, dynamic>? rawLyrics = fromFile != null
+          ? {'value': fromFile}
+          : await subsonic.getLyrics(
+              id: song.id,
+              artist: song.artist,
+              title: song.title,
+              duration: song.duration,
+            );
 
       if (!mounted || _currentSongId != song.id) return;
 

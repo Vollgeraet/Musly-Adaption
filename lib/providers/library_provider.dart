@@ -55,6 +55,29 @@ class LibraryProvider extends ChangeNotifier {
   bool get isLocalOnlyMode => _localOnlyMode;
   bool get isServerOfflineMode => _serverOfflineMode;
   bool get mergeLocalLibrary => _mergeLocalLibrary;
+
+  static const _mergeKey = 'merge_local_library';
+
+  /// 1.29.0: Wird gespeichert; vorher war der Schalter nach jedem Start aus.
+  void _saveMerge() {
+    final value = _mergeLocalLibrary;
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setBool(_mergeKey, value))
+        .catchError((_) => false);
+  }
+
+  /// Stellt "Lokale Musik zusammenführen" beim Start wieder her.
+  Future<void> restoreLocalMerge(LocalMusicService service) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_localOnlyMode || _mergeLocalLibrary) return;
+    if (prefs.getBool(_mergeKey) != true) return;
+    _localMusicService?.removeListener(_onLocalMusicServiceChanged);
+    _localMusicService = service;
+    _mergeLocalLibrary = true;
+    service.addListener(_onLocalMusicServiceChanged);
+    notifyListeners();
+    await service.scanOnStart();
+  }
   List<Album> get recentAlbums => _recentAlbums;
   List<Album> get frequentAlbums => _frequentAlbums;
   List<Album> get newestAlbums => _newestAlbums;
@@ -79,6 +102,7 @@ class LibraryProvider extends ChangeNotifier {
     _isInitialized = false;
     service.addListener(_onLocalMusicServiceChanged);
     if (mergeWithServer) {
+      _saveMerge();
       _onLocalMusicServiceChanged();
     }
   }
@@ -96,6 +120,7 @@ class LibraryProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     } else if (_mergeLocalLibrary) {
+      _songsRevision++;
       notifyListeners();
     }
   }
@@ -103,6 +128,7 @@ class LibraryProvider extends ChangeNotifier {
   void setMergeLocalLibrary(bool enabled) {
     if (_mergeLocalLibrary == enabled) return;
     _mergeLocalLibrary = enabled;
+    _saveMerge();
     notifyListeners();
   }
 
@@ -138,13 +164,7 @@ class LibraryProvider extends ChangeNotifier {
       return _cachedAllAlbums;
     }
     final localAlbums = _localMusicService!.albums;
-    final merged = [..._cachedAllAlbums];
-    for (final localAlbum in localAlbums) {
-      if (!merged.any((album) => album.id == localAlbum.id)) {
-        merged.add(localAlbum);
-      }
-    }
-    return merged;
+    return [..._cachedAllAlbums, ...localAlbums];
   }
 
   List<Song> get cachedAllSongs {
@@ -154,13 +174,7 @@ class LibraryProvider extends ChangeNotifier {
       return _cachedAllSongs;
     }
     final localSongs = _localMusicService!.songs;
-    final merged = [..._cachedAllSongs];
-    for (final localSong in localSongs) {
-      if (!merged.any((song) => song.id == localSong.id)) {
-        merged.add(localSong);
-      }
-    }
-    return merged;
+    return [..._cachedAllSongs, ...localSongs];
   }
 
   List<Artist> get artists {
@@ -272,6 +286,9 @@ class LibraryProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<Song>> _serverSongsFromDb() async =>
+      (await _db.getAllSongs()).where((s) => !s.isLocal).toList();
+
   Future<void> _loadCachedData({bool loadFullLibrary = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -288,7 +305,7 @@ class LibraryProvider extends ChangeNotifier {
 
       if (_subsonicService.isYoutube) {
         _cachedAllAlbums = [];
-        _cachedAllSongs = await _db.getAllSongs();
+        _cachedAllSongs = await _serverSongsFromDb();
         _cachedPlaylists = await _subsonicService.getPlaylists();
         _playlists = _cachedPlaylists;
 
@@ -333,8 +350,11 @@ class LibraryProvider extends ChangeNotifier {
 
       if (loadFullLibrary) {
         try {
-          _cachedAllAlbums = await _db.getAllAlbums();
-          _cachedAllSongs = await _db.getAllSongs();
+          // Lokale Titel kommen über [cachedAllSongs] dazu, nicht von hier.
+          _cachedAllAlbums = (await _db.getAllAlbums())
+              .where((a) => !a.isLocal)
+              .toList();
+          _cachedAllSongs = await _serverSongsFromDb();
         } catch (_) {}
       }
 
@@ -467,7 +487,7 @@ class LibraryProvider extends ChangeNotifier {
       await _db.insertSongsBatch(songsById.values.toList());
 
       _cachedAllAlbums = allAlbums;
-      _cachedAllSongs = await _db.getAllSongs();
+      _cachedAllSongs = await _serverSongsFromDb();
       _lastCacheUpdate = DateTime.now();
       await _saveCachedData();
 

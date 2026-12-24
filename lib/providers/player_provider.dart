@@ -25,6 +25,7 @@ import '../services/cast_service.dart';
 import 'package:flutter_chrome_cast/flutter_chrome_cast.dart';
 import '../services/upnp_service.dart';
 import '../services/jukebox_service.dart';
+import '../services/local_music_service.dart';
 import '../services/audio_handler.dart';
 import '../services/queue_manager.dart';
 import '../services/fade_settings_service.dart';
@@ -1199,9 +1200,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     _audioHandler.updateNowPlaying(
       id: _currentSong!.id,
-      title: _currentSong!.title,
-      artist: _currentSong!.artist,
-      album: _currentSong!.album,
+      title: currentSong!.title,
+      artist: currentSong!.artist,
+      album: currentSong!.album,
       artworkUrl: artworkUrl,
       duration: effectiveDuration,
     );
@@ -1227,13 +1228,19 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         : Duration(seconds: _currentSong!.duration ?? 0);
 
     _windowsService.updatePlaybackState(
-      song: _currentSong!,
+      song: currentSong!,
       artworkUrl: artworkUrl,
       duration: effectiveDuration,
       position: _position,
       isPlaying: _isPlaying,
     );
     _updateDiscordRpc();
+  }
+
+  /// 1.29.0: "Extra-Infos in den Tags verstecken" wurde umgeschaltet.
+  void tagDisplayChanged() {
+    notifyListeners();
+    _updateAndroidAuto();
   }
 
   List<Song> get queue => _queue;
@@ -1497,7 +1504,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
   Duration get position => _position;
   Duration get duration => _duration;
-  Song? get currentSong => _currentSong;
+  Song? get currentSong => LocalMusicService().forPlayer(_currentSong);
   bool get hasNext =>
       _queue.isNotEmpty &&
       (_currentIndex < _queue.length - 1 ||
