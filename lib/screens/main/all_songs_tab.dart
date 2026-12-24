@@ -14,4 +14,3 @@ class AllSongsTab extends StatelessWidget {
     return const SongCollectionScreen.allSongs();
   }
 }
-
