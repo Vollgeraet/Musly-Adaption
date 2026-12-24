@@ -303,30 +303,6 @@ class SettingsAdvancedTab extends StatelessWidget {
           icon: CupertinoIcons.doc_text_fill,
           title: 'Dateinamen statt Titel anzeigen',
         ),
-        _MissingTile(
-          icon: CupertinoIcons.photo_on_rectangle,
-          title: 'Album-Cover laden',
-          subtitle: 'Cover ganz abschalten',
-        ),
-        _MissingTile(
-          icon: CupertinoIcons.tv_fill,
-          title: 'Cast',
-          subtitle: 'In der Handyansicht gibt es noch keinen Cast-Knopf.',
-        ),
-        _MissingTile(
-          icon: CupertinoIcons.rectangle_on_rectangle,
-          title: 'Screencast ohne Bildschirmspiegelung',
-        ),
-        _MissingTile(
-          icon: CupertinoIcons.antenna_radiowaves_left_right,
-          title: 'Steuerung durch andere Apps',
-          subtitle: 'Einzelne Funktionen für andere Apps sperren',
-        ),
-        _MissingTile(
-          icon: CupertinoIcons.table_fill,
-          title: 'Meistgespielte Titel als CSV exportieren',
-          subtitle: 'Automatisch jede Woche, jeden Monat und jedes Jahr',
-        ),
       ]);
 }
 
