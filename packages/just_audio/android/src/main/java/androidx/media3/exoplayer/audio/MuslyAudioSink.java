@@ -74,7 +74,6 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink.AudioOffloadSupportProvi
 import androidx.media3.exoplayer.audio.DefaultAudioSink.AudioTrackBufferSizeProvider;
 import androidx.media3.exoplayer.audio.DefaultAudioSink.OutputMode;
 import com.google.common.collect.ImmutableList;
-import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import com.ryanheise.just_audio.MuslyDspProcessor;
 import com.ryanheise.just_audio.MuslyOutput;
 import java.lang.annotation.Documented;
@@ -85,8 +84,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.concurrent.ExecutorService;
-import org.checkerframework.checker.nullness.qual.MonotonicNonNull;
-import org.checkerframework.checker.nullness.qual.RequiresNonNull;
 
 /**
  * Musly-Adaption 1.26.0: Kopie von DefaultAudioSink (media3 1.4.1), ergaenzt um die bitgenaue
@@ -220,12 +217,11 @@ public final class MuslyAudioSink implements AudioSink {
 
     private boolean buildCalled;
     private AudioTrackBufferSizeProvider audioTrackBufferSizeProvider;
-    private @MonotonicNonNull AudioOffloadSupportProvider audioOffloadSupportProvider;
+    private AudioOffloadSupportProvider audioOffloadSupportProvider;
     @Nullable private AudioOffloadListener audioOffloadListener;
     @Nullable private String outputId;
 
     /** Musly: Kennung des Players, siehe {@link MuslyOutput#setMainPlayer}. */
-    @CanIgnoreReturnValue
     public Builder setOutputId(String outputId) {
       this.outputId = outputId;
       return this;
@@ -259,7 +255,6 @@ public final class MuslyAudioSink implements AudioSink {
      *     capabilities (no encoded audio passthrough support) should be assumed.
      */
     @Deprecated
-    @CanIgnoreReturnValue
     public Builder setAudioCapabilities(AudioCapabilities audioCapabilities) {
       checkNotNull(audioCapabilities);
       this.audioCapabilities = audioCapabilities;
@@ -273,7 +268,6 @@ public final class MuslyAudioSink implements AudioSink {
      *
      * <p>The default value is an empty array.
      */
-    @CanIgnoreReturnValue
     public Builder setAudioProcessors(AudioProcessor[] audioProcessors) {
       checkNotNull(audioProcessors);
       return setAudioProcessorChain(new DefaultAudioProcessorChain(audioProcessors));
@@ -286,7 +280,6 @@ public final class MuslyAudioSink implements AudioSink {
      *
      * <p>By default, no processing will be applied.
      */
-    @CanIgnoreReturnValue
     public Builder setAudioProcessorChain(
         androidx.media3.common.audio.AudioProcessorChain audioProcessorChain) {
       checkNotNull(audioProcessorChain);
@@ -302,7 +295,6 @@ public final class MuslyAudioSink implements AudioSink {
      *
      * <p>The default value is {@code false}.
      */
-    @CanIgnoreReturnValue
     public Builder setEnableFloatOutput(boolean enableFloatOutput) {
       this.enableFloatOutput = enableFloatOutput;
       return this;
@@ -316,7 +308,6 @@ public final class MuslyAudioSink implements AudioSink {
      *
      * <p>The default value is {@code false}.
      */
-    @CanIgnoreReturnValue
     public Builder setEnableAudioTrackPlaybackParams(boolean enableAudioTrackPlaybackParams) {
       this.enableAudioTrackPlaybackParams = enableAudioTrackPlaybackParams;
       return this;
@@ -328,7 +319,6 @@ public final class MuslyAudioSink implements AudioSink {
      *
      * <p>The default value is {@link AudioTrackBufferSizeProvider#DEFAULT}.
      */
-    @CanIgnoreReturnValue
     public Builder setAudioTrackBufferSizeProvider(
         AudioTrackBufferSizeProvider audioTrackBufferSizeProvider) {
       this.audioTrackBufferSizeProvider = audioTrackBufferSizeProvider;
@@ -343,7 +333,6 @@ public final class MuslyAudioSink implements AudioSink {
      * <p>If this setter is not called, then the {@link MuslyAudioSink} uses an instance of {@link
      * DefaultAudioOffloadSupportProvider}.
      */
-    @CanIgnoreReturnValue
     public Builder setAudioOffloadSupportProvider(
         AudioOffloadSupportProvider audioOffloadSupportProvider) {
       this.audioOffloadSupportProvider = audioOffloadSupportProvider;
@@ -356,7 +345,6 @@ public final class MuslyAudioSink implements AudioSink {
      *
      * <p>The default value is null.
      */
-    @CanIgnoreReturnValue
     public Builder setExperimentalAudioOffloadListener(
         @Nullable AudioOffloadListener audioOffloadListener) {
       this.audioOffloadListener = audioOffloadListener;
@@ -453,7 +441,7 @@ public final class MuslyAudioSink implements AudioSink {
   private final ArrayDeque<MediaPositionParameters> mediaPositionParametersCheckpoints;
   private final boolean preferAudioTrackPlaybackParams;
   private @OffloadMode int offloadMode;
-  private @MonotonicNonNull StreamEventCallbackV29 offloadStreamEventCallbackV29;
+  private StreamEventCallbackV29 offloadStreamEventCallbackV29;
   private final PendingExceptionHolder<InitializationException>
       initializationExceptionPendingExceptionHolder;
   private final PendingExceptionHolder<WriteException> writeExceptionPendingExceptionHolder;
@@ -464,11 +452,11 @@ public final class MuslyAudioSink implements AudioSink {
   @Nullable private PlayerId playerId;
   @Nullable private Listener listener;
   @Nullable private Configuration pendingConfiguration;
-  private @MonotonicNonNull Configuration configuration;
-  private @MonotonicNonNull AudioProcessingPipeline audioProcessingPipeline;
+  private Configuration configuration;
+  private AudioProcessingPipeline audioProcessingPipeline;
   @Nullable private AudioTrack audioTrack;
   private AudioCapabilities audioCapabilities;
-  private @MonotonicNonNull AudioCapabilitiesReceiver audioCapabilitiesReceiver;
+  private AudioCapabilitiesReceiver audioCapabilitiesReceiver;
   @Nullable private OnRoutingChangedListenerApi24 onRoutingChangedListener;
 
   private AudioAttributes audioAttributes;
@@ -493,7 +481,7 @@ public final class MuslyAudioSink implements AudioSink {
   @Nullable private ByteBuffer inputBuffer;
   private int inputBufferAccessUnitCount;
   @Nullable private ByteBuffer outputBuffer;
-  private byte @MonotonicNonNull [] preV21OutputBuffer;
+  private byte[] preV21OutputBuffer;
   private int preV21OutputBufferOffset;
   private boolean handledEndOfStream;
   private boolean stoppedAudioTrack;
@@ -512,9 +500,8 @@ public final class MuslyAudioSink implements AudioSink {
   @Nullable private Looper playbackLooper;
   private long skippedOutputFrameCountAtLastPosition;
   private long accumulatedSkippedSilenceDurationUs;
-  private @MonotonicNonNull Handler reportSkippedSilenceHandler;
+  private Handler reportSkippedSilenceHandler;
 
-  @RequiresNonNull("#1.audioProcessorChain")
   private MuslyAudioSink(Builder builder) {
     context = builder.context;
     outputId = builder.outputId;
