@@ -7,7 +7,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 class PlayerUiSettingsService {
   static const String _keyShowVolumeSlider = 'player_show_volume_slider';
   static const String _keyShowStarRatings = 'player_show_star_ratings';
-  static const String _keyShowMiniPlayerHeart = 'mini_player_show_heart';
   static const String _keyShowMiniPlayerRepeat = 'mini_player_show_repeat';
   static const String _keyShowMiniPlayerShuffle = 'mini_player_show_shuffle';
   static const String _keyAlbumArtCornerRadius = 'artwork_corner_radius';
@@ -33,7 +32,6 @@ class PlayerUiSettingsService {
 
   final ValueNotifier<bool> showVolumeSliderNotifier = ValueNotifier(true);
   final ValueNotifier<bool> showStarRatingsNotifier = ValueNotifier(false);
-  final ValueNotifier<bool> showMiniPlayerHeartNotifier = ValueNotifier(false);
   final ValueNotifier<bool> showMiniPlayerRepeatNotifier = ValueNotifier(false);
   final ValueNotifier<bool> showMiniPlayerShuffleNotifier =
       ValueNotifier(false);
@@ -204,7 +202,6 @@ class PlayerUiSettingsService {
     _loadStartTab();
     showVolumeSliderNotifier.value = getShowVolumeSlider();
     showStarRatingsNotifier.value = getShowStarRatings();
-    showMiniPlayerHeartNotifier.value = getShowMiniPlayerHeart();
     showMiniPlayerRepeatNotifier.value = getShowMiniPlayerRepeat();
     showMiniPlayerShuffleNotifier.value = getShowMiniPlayerShuffle();
     albumArtCornerRadiusNotifier.value = getAlbumArtCornerRadius();
@@ -258,16 +255,6 @@ class PlayerUiSettingsService {
 
   bool getShowStarRatings() {
     return _prefs?.getBool(_keyShowStarRatings) ?? false;
-  }
-
-  Future<void> setShowMiniPlayerHeart(bool show) async {
-    await initialize();
-    await _prefs!.setBool(_keyShowMiniPlayerHeart, show);
-    showMiniPlayerHeartNotifier.value = show;
-  }
-
-  bool getShowMiniPlayerHeart() {
-    return _prefs?.getBool(_keyShowMiniPlayerHeart) ?? false;
   }
 
   Future<void> setShowMiniPlayerRepeat(bool show) async {
@@ -395,7 +382,6 @@ class PlayerUiSettingsService {
 
   void dispose() {
     showStarRatingsNotifier.dispose();
-    showMiniPlayerHeartNotifier.dispose();
     showMiniPlayerRepeatNotifier.dispose();
     showMiniPlayerShuffleNotifier.dispose();
     liveSearchNotifier.dispose();

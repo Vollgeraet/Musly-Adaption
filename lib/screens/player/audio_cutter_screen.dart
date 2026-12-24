@@ -12,6 +12,7 @@ import '../../providers/player_provider.dart';
 import '../../services/subsonic_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common/floating_toast.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 /// v145: Audio-Cutter (Musicolet-Vorbild). Tonspur, Start/Ende per roter
 /// Griffe oder ±-Knöpfe, weißer Abspielknopf, Formatwahl. Schneiden und
@@ -30,7 +31,6 @@ class AudioCutterScreen extends StatefulWidget {
   State<AudioCutterScreen> createState() => _AudioCutterScreenState();
 }
 
-const _red = AppTheme.musicoletRed;
 const _border = Color(0xFF3D3D3D);
 const _steps = [0.01, 0.1, 0.25, 1.0, 5.0];
 const _formats = [
@@ -580,7 +580,7 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
               child: Text(
                 'Originaldatei ersetzen\n$_fileName',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _red, fontSize: 16),
+                style: TextStyle(color: context.accentColor, fontSize: 16),
               ),
             ),
           ],
@@ -622,6 +622,8 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
               start: _duration > 0 ? _start / _duration : 0,
               end: _duration > 0 ? _end / _duration : 1,
               pos: _duration > 0 ? _pos / _duration : 0,
+              accent: context.accentColor,
+              tint: context.accentTint(0.34, const Color(0xFF151515)),
             ),
           ),
         ),
@@ -713,7 +715,7 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
               width: 104,
               padding: const EdgeInsets.symmetric(vertical: 6),
               decoration: BoxDecoration(
-                border: Border.all(color: _format == f.$1 ? _red : _border),
+                border: Border.all(color: _format == f.$1 ? context.accentColor : _border),
                 borderRadius: BorderRadius.circular(2),
               ),
               child: Column(
@@ -722,12 +724,12 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
                       style: TextStyle(
                           fontSize: 16,
                           letterSpacing: 0.8,
-                          color: _format == f.$1 ? _red : Colors.white60)),
+                          color: _format == f.$1 ? context.accentColor : Colors.white60)),
                   Text(f.$3,
                       style: TextStyle(
                           fontSize: 16,
                           letterSpacing: 0.8,
-                          color: _format == f.$1 ? _red : Colors.white60)),
+                          color: _format == f.$1 ? context.accentColor : Colors.white60)),
                 ],
               ),
             ),
@@ -749,7 +751,7 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
               _prepPlaying
                   ? Icons.pause_circle_outline_rounded
                   : Icons.play_circle_outline_rounded,
-              color: _red,
+              color: context.accentColor,
               size: 30),
           const SizedBox(width: 22),
           Column(
@@ -767,8 +769,10 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
   }
 
   Widget _filledButton({required VoidCallback? onTap, required Widget child}) {
+    final accent = context.accentColor;
+    final onAccent = AppTheme.onAccent(accent);
     return Material(
-      color: onTap == null ? _red.withValues(alpha: 0.6) : _red,
+      color: onTap == null ? accent.withValues(alpha: 0.6) : accent,
       borderRadius: BorderRadius.circular(3),
       child: InkWell(
         onTap: onTap,
@@ -778,9 +782,9 @@ class _AudioCutterScreenState extends State<AudioCutterScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           alignment: Alignment.center,
           child: DefaultTextStyle.merge(
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: onAccent),
             child: IconTheme.merge(
-              data: const IconThemeData(color: Colors.white),
+              data: IconThemeData(color: onAccent),
               child: child,
             ),
           ),
@@ -903,11 +907,14 @@ class _TimeBox extends StatelessWidget {
 class _WavePainter extends CustomPainter {
   final List<double> peaks;
   final double start, end, pos;
+  final Color accent, tint;
   _WavePainter({
     required this.peaks,
     required this.start,
     required this.end,
     required this.pos,
+    required this.accent,
+    required this.tint,
   });
 
   @override
@@ -924,13 +931,13 @@ class _WavePainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTRB(0, top, w, bottom),
         Paint()..color = const Color(0xFF3C3C3C));
     canvas.drawRect(Rect.fromLTRB(sx, top, ex, bottom),
-        Paint()..color = const Color(0xFF4A1512));
+        Paint()..color = tint);
 
     // Tonspur
     if (peaks.isNotEmpty) {
       final n = peaks.length;
       final bar = w / n;
-      final inside = Paint()..color = const Color(0xFFB3201A);
+      final inside = Paint()..color = accent;
       final outside = Paint()..color = const Color(0xFF8E8E8E);
       for (var i = 0; i < n; i++) {
         final x = i * bar;
@@ -941,14 +948,14 @@ class _WavePainter extends CustomPainter {
       }
     }
 
-    // Grenzen + rote Griffe oben
-    final red = Paint()
-      ..color = AppTheme.musicoletRed
+    // Grenzen + Griffe oben
+    final line = Paint()
+      ..color = accent
       ..strokeWidth = 1.2;
-    canvas.drawLine(Offset(sx, top), Offset(sx, bottom), red);
-    canvas.drawLine(Offset(ex, top), Offset(ex, bottom), red);
-    canvas.drawCircle(Offset(sx, top), knob, Paint()..color = AppTheme.musicoletRed);
-    canvas.drawCircle(Offset(ex, top), knob, Paint()..color = AppTheme.musicoletRed);
+    canvas.drawLine(Offset(sx, top), Offset(sx, bottom), line);
+    canvas.drawLine(Offset(ex, top), Offset(ex, bottom), line);
+    canvas.drawCircle(Offset(sx, top), knob, Paint()..color = accent);
+    canvas.drawCircle(Offset(ex, top), knob, Paint()..color = accent);
 
     // Abspielposition: weiße Linie + Knopf unten
     final px = pos * w;
@@ -961,6 +968,7 @@ class _WavePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WavePainter old) =>
+      old.accent != accent ||
       old.peaks != peaks ||
       old.start != start ||
       old.end != end ||

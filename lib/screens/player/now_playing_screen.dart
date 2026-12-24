@@ -30,6 +30,16 @@ import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/widgets/now_playing/lyrics_tools.dart';
 import 'package:musly/widgets/modals/song_info_modal.dart';
 import 'equalizer_screen.dart';
+import 'package:musly/utils/context_extensions.dart';
+
+/// Der Player ist immer dunkel, übernimmt aber die Akzentfarbe der App.
+ThemeData _playerTheme(Color accent) {
+  final dark = ThemeData.dark();
+  return dark.copyWith(
+    colorScheme: dark.colorScheme
+        .copyWith(primary: accent, onPrimary: AppTheme.onAccent(accent)),
+  );
+}
 
 class NowPlayingScreen extends StatefulWidget {
   final ImageProvider image;
@@ -510,7 +520,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
         viewPadding.right > 0 ? viewPadding.right : mediaQueryPadding.right;
 
     return Theme(
-      data: ThemeData.dark(),
+      data: _playerTheme(context.accentColor),
       child: Scaffold(
         backgroundColor: AppTheme.darkBackground,
         // v87: Tastatur (z. B. im Songtext-Editor) schiebt den Player nicht

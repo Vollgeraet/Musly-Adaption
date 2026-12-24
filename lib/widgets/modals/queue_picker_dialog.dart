@@ -6,6 +6,7 @@ import '../../providers/player_provider.dart';
 import '../../services/queue_manager.dart';
 import '../../theme/app_theme.dart';
 import '../common/floating_toast.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 const _bg = Color(0xFF323232);
 
@@ -127,8 +128,8 @@ class QueuePickerDialog extends StatelessWidget {
                           SizedBox(
                             width: 24,
                             child: mgr.isActive(e)
-                                ? const Icon(Icons.play_arrow_rounded,
-                                    color: AppTheme.musicoletRed, size: 22)
+                                ? Icon(Icons.play_arrow_rounded,
+                                    color: context.accentColor, size: 22)
                                 : null,
                           ),
                           const SizedBox(width: 4),
@@ -203,18 +204,18 @@ class _NameDialogState extends State<_NameDialog> {
         controller: _ctrl,
         autofocus: true,
         style: _font(16),
-        cursorColor: AppTheme.musicoletRed,
+        cursorColor: context.accentColor,
         onSubmitted: (_) => _ok(),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text('ABBRECHEN',
-              style: _font(15, color: AppTheme.musicoletRed)),
+              style: _font(15, color: context.accentColor)),
         ),
         TextButton(
           onPressed: _ok,
-          child: Text('OK', style: _font(15, color: AppTheme.musicoletRed)),
+          child: Text('OK', style: _font(15, color: context.accentColor)),
         ),
       ],
     );

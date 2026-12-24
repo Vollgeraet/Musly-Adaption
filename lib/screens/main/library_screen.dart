@@ -26,6 +26,7 @@ import 'package:musly/models/album.dart';
 import 'package:musly/models/artist.dart';
 import 'package:musly/models/song.dart';
 import 'package:musly/widgets/common/song_list_header.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -899,7 +900,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               fontSize: 13,
               fontWeight: FontWeight.bold,
               letterSpacing: 0.3,
-              color: AppTheme.musicoletRed, // v125: Rot aus dem Screenshot
+              color: context.accentColor,
             ),
           ),
         );

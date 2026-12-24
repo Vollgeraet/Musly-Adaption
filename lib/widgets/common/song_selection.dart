@@ -17,6 +17,7 @@ import 'floating_toast.dart';
 import 'song_more_icon.dart';
 import 'menu_icons.dart';
 import '../modals/queue_picker_dialog.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 /// v159: Mehrfachauswahl von Titeln (Musicolet-Vorbild): schwebende Leiste,
 /// "Erweiterte Auswahl"-Menü und das Optionen-Menü für die Auswahl.
@@ -26,7 +27,8 @@ const _barBorder = Color(0xFF5B5B5B);
 const _menuColor = Color(0xFF323232);
 
 /// Hintergrund einer ausgewählten Zeile.
-const kSelectedRowColor = Color(0xFF421615);
+Color selectedRowColor(BuildContext context) =>
+    context.accentTint(0.26, AppTheme.darkBackground);
 
 String _fmtTotal(int secs) {
   final h = secs ~/ 3600;
@@ -1061,7 +1063,7 @@ class _SelectionOptionsModalState extends State<SelectionOptionsModal> {
                   children: [
                     Checkbox(
                       value: _clearAfter,
-                      activeColor: AppTheme.musicoletRed,
+                      activeColor: context.accentColor,
                       onChanged: (v) {
                         setState(() => _clearAfter = v ?? true);
                         _setPref(_prefClearAfter, _clearAfter);

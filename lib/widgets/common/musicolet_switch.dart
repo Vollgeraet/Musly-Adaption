@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 /// v147: Schalter wie in Musicolet (AppCompat-Stil): schmale Spur 34×14,
 /// runder Knopf 20, aus = grau, an = rot mit gedämpft roter Spur.
@@ -11,8 +12,6 @@ class MusicoletSwitch extends StatelessWidget {
   // v148: kräftigere Farben.
   static const _thumbOff = Color(0xFFD0D0D0);
   static const _trackOff = Color(0xFF6E6E6E);
-  static const _thumbOn = Color(0xFFE5141B); // v149: röter
-  static const _trackOn = Color(0xFF931217);
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +29,7 @@ class MusicoletSwitch extends StatelessWidget {
               width: 30, // v148: Spur kürzer (vorher 34)
               height: 14,
               decoration: BoxDecoration(
-                color: value ? _trackOn : _trackOff,
+                color: value ? context.accentTint(0.62, Colors.black) : _trackOff,
                 borderRadius: BorderRadius.circular(7),
               ),
             ),
@@ -45,7 +44,7 @@ class MusicoletSwitch extends StatelessWidget {
                   width: 20,
                   height: 20,
                   decoration: BoxDecoration(
-                    color: value ? _thumbOn : _thumbOff,
+                    color: value ? context.accentColor : _thumbOff,
                     shape: BoxShape.circle,
                     boxShadow: const [
                       BoxShadow(

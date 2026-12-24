@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../services/usb_dac_service.dart';
-import '../../theme/app_theme.dart';
 import '../common/musicolet_switch.dart';
+import 'package:musly/utils/context_extensions.dart';
 
-const _red = AppTheme.musicoletRed;
 const _bg = Color(0xFF323232);
 const _card = Color(0xFF383838);
 const _border = Color(0xFF5A5A5A);
@@ -78,11 +77,11 @@ class _UsbDacDialogState extends State<UsbDacDialog> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('ABBRECHEN', style: _font(15, color: _red)),
+              child: Text('ABBRECHEN', style: _font(15, color: context.accentColor)),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text('OK', style: _font(15, color: _red)),
+              child: Text('OK', style: _font(15, color: context.accentColor)),
             ),
           ],
         ),
@@ -119,7 +118,7 @@ class _UsbDacDialogState extends State<UsbDacDialog> {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                 child: TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: Text('SCHLIESSEN', style: _font(15, color: _red)),
+                  child: Text('SCHLIESSEN', style: _font(15, color: context.accentColor)),
                 ),
               ),
             ),
@@ -149,7 +148,7 @@ class _UsbDacDialogState extends State<UsbDacDialog> {
               child: Icon(Icons.refresh_rounded,
                   size: 22,
                   semanticLabel: 'Neu suchen',
-                  color: _searching ? const Color(0xFF7A7A7A) : _red),
+                  color: _searching ? const Color(0xFF7A7A7A) : context.accentColor),
             ),
           ],
         ),
@@ -392,7 +391,7 @@ class _Option extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              Icon(icon, size: 23, color: selected ? _red : _text),
+              Icon(icon, size: 23, color: selected ? context.accentColor : _text),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

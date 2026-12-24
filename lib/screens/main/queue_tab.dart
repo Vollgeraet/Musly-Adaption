@@ -18,6 +18,7 @@ import '../../widgets/common/song_more_icon.dart';
 import '../../widgets/common/song_selection.dart';
 import '../../widgets/modals/playlist_picker_dialog.dart';
 import '../../widgets/modals/song_options_modal.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 const _miSansFallback = ['MiSans VF', 'mipro', 'miui', 'sans-serif'];
 const Color _menuColor = Color(0xFF323232);
@@ -619,12 +620,12 @@ class _QueueTabState extends State<QueueTab> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('NEIN',
-                style: _font(15, color: AppTheme.musicoletRed)),
+                style: _font(15, color: ctx.accentColor)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child:
-                Text('JA', style: _font(15, color: AppTheme.musicoletRed)),
+                Text('JA', style: _font(15, color: ctx.accentColor)),
           ),
         ],
       ),
@@ -651,10 +652,10 @@ class _QueueTabState extends State<QueueTab> {
           controller: ctrl,
           autofocus: true,
           style: _font(16),
-          cursorColor: AppTheme.musicoletRed,
-          decoration: const InputDecoration(
+          cursorColor: ctx.accentColor,
+          decoration: InputDecoration(
             focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: AppTheme.musicoletRed)),
+                borderSide: BorderSide(color: ctx.accentColor)),
           ),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
@@ -662,12 +663,12 @@ class _QueueTabState extends State<QueueTab> {
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text('ABBRECHEN',
-                style: _font(15, color: AppTheme.musicoletRed)),
+                style: _font(15, color: ctx.accentColor)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, ctrl.text),
             child:
-                Text('OK', style: _font(15, color: AppTheme.musicoletRed)),
+                Text('OK', style: _font(15, color: ctx.accentColor)),
           ),
         ],
       ),
@@ -767,8 +768,8 @@ class _QueueTabState extends State<QueueTab> {
                                 SizedBox(
                                   width: 20,
                                   child: _mgr.isActive(e)
-                                      ? const Icon(Icons.play_arrow_rounded,
-                                          color: AppTheme.musicoletRed,
+                                      ? Icon(Icons.play_arrow_rounded,
+                                          color: ctx.accentColor,
                                           size: 22)
                                       : null,
                                 ),
@@ -811,7 +812,7 @@ class _QueueTabState extends State<QueueTab> {
                         'ALLE ANDEREN WARTESCHLANGEN LÖSCHEN',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: _font(14.5, color: AppTheme.musicoletRed),
+                        style: _font(14.5, color: ctx.accentColor),
                       ),
                     ),
                   ),
@@ -827,7 +828,7 @@ class _QueueTabState extends State<QueueTab> {
 }
 
 /// Eine Zeile der Warteschlange: Ziehgriff, Cover, Titel/Interpret/Album,
-/// Dauer und Menü. Der aktuelle Titel ist rot umrandet.
+/// Dauer und Menü. Der aktuelle Titel ist in der Akzentfarbe umrandet.
 class _QueueRow extends StatelessWidget {
   final Song song;
   final int index;
@@ -852,18 +853,18 @@ class _QueueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const red = AppTheme.musicoletRed;
-    final text = isCurrent ? red : Colors.white;
+    final accent = context.accentColor;
+    final text = isCurrent ? accent : Colors.white;
     // 1.23.15: Interpret/Album wie der Titel; nur die Dauer bleibt grau.
-    final sub = isCurrent ? red : Colors.grey;
+    final sub = isCurrent ? accent : Colors.grey;
     final dur = (song.duration ?? 0) > 0
         ? FormatUtils.formatSeconds(song.duration)
         : '';
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 0.5),
       decoration: BoxDecoration(
-        color: selected ? kSelectedRowColor : null,
-        border: isCurrent ? Border.all(color: red, width: 1) : null,
+        color: selected ? selectedRowColor(context) : null,
+        border: isCurrent ? Border.all(color: accent, width: 1) : null,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Material(
@@ -881,7 +882,7 @@ class _QueueRow extends StatelessWidget {
                   width: 42,
                   height: double.infinity,
                   child: Icon(Icons.drag_handle_rounded,
-                      color: isCurrent ? red : Colors.white, size: 24),
+                      color: isCurrent ? accent : Colors.white, size: 24),
                 ),
               ),
               // 1.23.16: Maße wie SongTile in den Playlists (Zeile 68,
@@ -944,7 +945,7 @@ class _QueueRow extends StatelessWidget {
               ),
               IconButton(
                 icon: SongMoreIcon(
-                    size: 24, color: isCurrent ? red : Colors.white),
+                    size: 24, color: isCurrent ? accent : Colors.white),
                 onPressed: onMore,
               ),
             ],

@@ -852,10 +852,10 @@ class _MainScreenState extends State<MainScreen> {
     final selectedColor = isDark ? Colors.white : Colors.black87;
     final unselectedColor =
         isDark ? const Color(0xFF6E6E73) : const Color(0xFF9E9E9E);
-    // v123: Markierung immer rot (Akzent), nur beim Player-Tab weiß.
+    // v123: Markierung in der Akzentfarbe, nur beim Player-Tab weiß.
     final indicatorColor = _currentIndex == 1
         ? (isDark ? Colors.white : Colors.black87)
-        : AppTheme.musicoletRed; // v125: Rot aus dem Screenshot
+        : theme.colorScheme.primary;
     const lineHeight = 1.5;
 
     // Breiten in Achteln der Leiste: 2 + 2 + 2 + (1 + 1).

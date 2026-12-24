@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../services/player_ui_settings_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/common/musicolet_switch.dart';
 import '../../widgets/now_playing/lyrics_tools.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 /// v146: Einstellungen "Aktuelle Wiedergabe" (Musicolet-Vorbild), geöffnet
 /// über "Anzeigen/verstecken/anpassen" im Player-Menü.
@@ -114,11 +114,10 @@ class NowPlayingSettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             const Divider(height: 1),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(72, 22, 24, 6),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(72, 22, 24, 6),
               child: Text('Anzeigen/verstecken/anpassen',
-                  style:
-                      TextStyle(color: AppTheme.musicoletRed, fontSize: 15)),
+                  style: TextStyle(color: context.accentColor, fontSize: 15)),
             ),
             _SwitchRow(
               text: 'Künstlername',
@@ -183,7 +182,7 @@ class NowPlayingSettingsScreen extends StatelessWidget {
               RadioListTile<String>(
                 value: o.$1,
                 groupValue: notifier.value,
-                activeColor: AppTheme.musicoletRed,
+                activeColor: ctx.accentColor,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: Text(o.$2),
                 onChanged: (v) {
@@ -203,13 +202,13 @@ class NowPlayingSettingsScreen extends StatelessWidget {
                 s.resetNp(notifier);
                 Navigator.pop(ctx);
               },
-              child: const Text('ZURÜCKSETZEN',
-                  style: TextStyle(color: AppTheme.musicoletRed)),
+              child: Text('ZURÜCKSETZEN',
+                  style: TextStyle(color: ctx.accentColor)),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('ABBRECHEN',
-                style: TextStyle(color: AppTheme.musicoletRed)),
+            child: Text('ABBRECHEN',
+                style: TextStyle(color: ctx.accentColor)),
           ),
         ],
       ),
@@ -342,7 +341,7 @@ class _StepSlider extends StatelessWidget {
         width: width,
         height: 30,
         child: CustomPaint(
-          painter: _StepSliderPainter(value / (steps - 1)),
+          painter: _StepSliderPainter(value / (steps - 1), context.accentColor),
         ),
       ),
     );
@@ -351,7 +350,8 @@ class _StepSlider extends StatelessWidget {
 
 class _StepSliderPainter extends CustomPainter {
   final double f;
-  _StepSliderPainter(this.f);
+  final Color accent;
+  _StepSliderPainter(this.f, this.accent);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -361,10 +361,11 @@ class _StepSliderPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTRB(0, y - thick / 2, size.width, y + thick / 2),
         Paint()..color = Colors.white24);
     canvas.drawRect(Rect.fromLTRB(0, y - thick / 2, x, y + thick / 2),
-        Paint()..color = AppTheme.musicoletRed);
-    canvas.drawCircle(Offset(x, y), 6, Paint()..color = AppTheme.musicoletRed);
+        Paint()..color = accent);
+    canvas.drawCircle(Offset(x, y), 6, Paint()..color = accent);
   }
 
   @override
-  bool shouldRepaint(_StepSliderPainter old) => old.f != f;
+  bool shouldRepaint(_StepSliderPainter old) =>
+      old.f != f || old.accent != accent;
 }

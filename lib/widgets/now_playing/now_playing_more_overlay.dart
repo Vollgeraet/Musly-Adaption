@@ -7,7 +7,6 @@ import '../../screens/media/tag_editor_screen.dart';
 import '../../screens/player/audio_cutter_screen.dart';
 import '../../screens/player/now_playing_settings_screen.dart';
 import '../../services/subsonic_service.dart';
-import '../../theme/app_theme.dart';
 import '../../utils/song_menu_actions.dart';
 import '../common/floating_panel.dart';
 import '../common/musicolet_menu.dart';
@@ -506,14 +505,14 @@ class _FolderBrowserDialogState extends State<_FolderBrowserDialog> {
               leading: Icon(
                 Icons.insert_drive_file_outlined,
                 color: (isSongDir && f == widget.fileName)
-                    ? AppTheme.musicoletRed
+                    ? theme.colorScheme.primary
                     : null,
               ),
               title: Text(
                 f,
                 style: (isSongDir && f == widget.fileName)
-                    ? const TextStyle(
-                        color: AppTheme.musicoletRed,
+                    ? TextStyle(
+                        color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w500)
                     : null,
               ),

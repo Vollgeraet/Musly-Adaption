@@ -4,16 +4,16 @@ import 'package:provider/provider.dart';
 import '../../models/song.dart';
 import '../../providers/player_provider.dart';
 import '../../utils/formatters.dart';
-import '../../theme/app_theme.dart';
 import 'album_artwork.dart';
 import 'song_more_icon.dart';
-import 'song_selection.dart' show kSelectedRowColor, SongSelectionController;
+import 'song_selection.dart' show SongSelectionController, selectedRowColor;
 import 'animated_equalizer.dart';
 import 'queue_source_name.dart';
 import '../modals/song_options_modal.dart';
 
 import 'swipeable_song_tile.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:musly/utils/context_extensions.dart';
 
 const _miSansFallback = ['MiSans VF', 'mipro', 'miui', 'sans-serif'];
 
@@ -67,7 +67,7 @@ class SongTile extends StatelessWidget {
         final selMode = selected != null || sel.active;
         final isSel = selected ?? sel.isSelected(song.id);
         final tile = ListTile(
-          tileColor: isSel ? kSelectedRowColor : null,
+          tileColor: isSel ? selectedRowColor(context) : null,
           dense: true,
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -86,13 +86,12 @@ class SongTile extends StatelessWidget {
               fontFamilyFallback: _miSansFallback,
               letterSpacing: 0,
               fontWeight: isPlaying ? FontWeight.w600 : FontWeight.w400,
-              // v131: gleiches Rot wie Tab-Markierung/Überschriften.
               color: isPlaying
-                  ? AppTheme.musicoletRed
+                  ? context.accentColor
                   : (isDark ? Colors.white : Colors.black87),
             ),
           ),
-          subtitle: _buildSubtitle(isPlaying, isDark),
+          subtitle: _buildSubtitle(context, isPlaying, isDark),
           // v173: Interpret und Album in eigenen Zeilen.
           isThreeLine: _hasArtist && _hasAlbum,
           titleAlignment: ListTileTitleAlignment.center,
@@ -164,7 +163,7 @@ class SongTile extends StatelessWidget {
         height: 44,
         child: Center(
           child: AnimatedEqualizer(
-            color: AppTheme.musicoletRed, // v131
+            color: context.accentColor,
             isPlaying: true,
           ),
         ),
@@ -201,7 +200,7 @@ class SongTile extends StatelessWidget {
       showAlbum && song.album != null && song.album!.isNotEmpty;
 
   /// v173: Interpret und darunter das Album (je eine Zeile).
-  Widget? _buildSubtitle(bool isPlaying, bool isDark) {
+  Widget? _buildSubtitle(BuildContext context, bool isPlaying, bool isDark) {
     // v177: Hausschrift, eine Stufe dünner (w400 → w300).
     final style = TextStyle(
       fontFamily: 'MiSans',
@@ -209,9 +208,9 @@ class SongTile extends StatelessWidget {
       fontWeight: FontWeight.w300,
       letterSpacing: 0,
       fontSize: 12,
-      // 1.23.15: gleiche Farbe wie der Titel (weiß, laufender Titel rot).
+      // 1.23.15: gleiche Farbe wie der Titel (weiß, laufender Titel im Akzent).
       color: isPlaying
-          ? AppTheme.musicoletRed
+          ? context.accentColor
           : (isDark ? Colors.white : Colors.black87),
     );
     final lines = <String>[

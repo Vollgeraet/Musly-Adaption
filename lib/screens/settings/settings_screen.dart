@@ -54,20 +54,20 @@ class _SettingsScreenState extends State<SettingsScreen>
     final l10n = AppLocalizations.of(context)!;
 
     final tabs = [
-      (icon: CupertinoIcons.play_circle, text: l10n.tabPlayback),
+      (icon: CupertinoIcons.paintbrush, text: l10n.tabDisplay),
       (icon: CupertinoIcons.music_note_2, text: 'Audio'),
       (icon: CupertinoIcons.folder, text: l10n.tabStorage),
+      (icon: CupertinoIcons.play_circle, text: l10n.tabPlayback),
       (icon: CupertinoIcons.cloud, text: l10n.tabServer),
-      (icon: CupertinoIcons.paintbrush, text: l10n.tabDisplay),
       (icon: CupertinoIcons.info, text: l10n.tabAbout),
     ];
 
     final tabViews = const [
-      SettingsPlaybackTab(),
+      SettingsDisplayTab(),
       SettingsAudioTab(),
       SettingsStorageTab(),
+      SettingsPlaybackTab(),
       SettingsServerTab(),
-      SettingsDisplayTab(),
       SettingsAboutTab(),
     ];
 

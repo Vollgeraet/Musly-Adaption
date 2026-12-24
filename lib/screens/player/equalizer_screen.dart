@@ -9,8 +9,8 @@ import '../../providers/player_provider.dart';
 import '../../services/equalizer_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common/musicolet_switch.dart';
+import 'package:musly/utils/context_extensions.dart';
 
-const _red = AppTheme.musicoletRed;
 const _bg = AppTheme.darkBackground;
 const _panel = Color(0xFF111111);
 const _border = Color(0xFF5A5A5A);
@@ -257,11 +257,11 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('ABBRECHEN', style: _font(15, color: _red)),
+            child: Text('ABBRECHEN', style: _font(15, color: context.accentColor)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('ÖFFNEN', style: _font(15, color: _red)),
+            child: Text('ÖFFNEN', style: _font(15, color: context.accentColor)),
           ),
         ],
       ),
@@ -289,11 +289,11 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text('ABBRECHEN', style: _font(15, color: _red)),
+            child: Text('ABBRECHEN', style: _font(15, color: context.accentColor)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('ENTFERNEN', style: _font(15, color: _red)),
+            child: Text('ENTFERNEN', style: _font(15, color: context.accentColor)),
           ),
         ],
       ),
@@ -324,7 +324,7 @@ class EqualizerSettingsScreen extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(72, 24, 24, 10),
-            child: Text('Experimentell', style: _font(15, color: _red)),
+            child: Text('Experimentell', style: _font(15, color: context.accentColor)),
           ),
           // Noch ohne Funktion, daher ausgegraut.
           Opacity(
@@ -371,7 +371,7 @@ class _DeviceBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, _, icon) = _deviceInfo(deviceKey);
-    final color = isActive ? _red : _light;
+    final color = isActive ? context.accentColor : _light;
     return Container(
       height: 40,
       margin: const EdgeInsets.symmetric(horizontal: 9.5),
@@ -432,7 +432,7 @@ class _DeviceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, note, icon) = _deviceInfo(deviceKey);
-    final color = isActive ? _red : _light;
+    final color = isActive ? context.accentColor : _light;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -592,6 +592,7 @@ class _BandsTab extends StatelessWidget {
     final overlay =
         Overlay.of(chip).context.findRenderObject()! as RenderBox;
     final at = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final accent = chip.accentColor;
     final picked = await showMenu<String>(
       context: chip,
       color: _panel,
@@ -604,7 +605,7 @@ class _BandsTab extends StatelessWidget {
             value: name,
             child: Text(name,
                 style: _font(15,
-                    color: name == profile.preset ? _red : _light)),
+                    color: name == profile.preset ? accent : _light)),
           ),
       ],
     );
@@ -650,7 +651,9 @@ class _BandsTab extends StatelessWidget {
                               ? Icons.radio_button_checked
                               : Icons.radio_button_unchecked,
                           size: 24,
-                          color: mode == profile.bandMode ? _red : _light,
+                          color: mode == profile.bandMode
+                              ? context.accentColor
+                              : _light,
                         ),
                         const SizedBox(width: 26),
                         Text(mode, style: _font(16)),
@@ -1062,7 +1065,8 @@ class _WheelState extends State<_Wheel> {
       },
       child: CustomPaint(
         size: Size.square(widget.size),
-        painter: _WheelPainter(widget.value, widget.bright),
+        painter: _WheelPainter(
+            widget.value, widget.bright, context.accentColor),
       ),
     );
   }
@@ -1071,7 +1075,8 @@ class _WheelState extends State<_Wheel> {
 class _WheelPainter extends CustomPainter {
   final double value;
   final bool bright;
-  _WheelPainter(this.value, this.bright);
+  final Color accent;
+  _WheelPainter(this.value, this.bright, this.accent);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1096,12 +1101,13 @@ class _WheelPainter extends CustomPainter {
       c + dir * (r * 0.75),
       Paint()
         ..strokeWidth = 2
-        ..color = bright ? _red : const Color(0xFF505050),
+        ..color = bright ? accent : const Color(0xFF505050),
     );
   }
 
   @override
   bool shouldRepaint(_WheelPainter old) =>
+      old.accent != accent ||
       old.value != value || old.bright != bright;
 }
 
@@ -1167,7 +1173,7 @@ class _Segment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected
-        ? (bright ? _red : _light)
+        ? (bright ? context.accentColor : _light)
         : (bright ? _light : _muted);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -1178,9 +1184,12 @@ class _Segment extends StatelessWidget {
         alignment: Alignment.center,
         decoration: selected
             ? BoxDecoration(
-                color: const Color(0xFF231515),
+                color: context.accentTint(0.09, const Color(0xFF151515)),
                 border:
-                    Border.all(color: bright ? _red : const Color(0xFF9A8A8A)),
+                    Border.all(
+                    color: bright
+                        ? context.accentColor
+                        : const Color(0xFF909090)),
                 borderRadius: BorderRadius.circular(2),
               )
             : null,
@@ -1280,7 +1289,11 @@ class _LineSlider extends StatelessWidget {
             child: CustomPaint(
               size: Size(c.maxWidth, 34),
               painter:
-                  _LineSliderPainter(value.clamp(0.0, 1.0).toDouble(), bright),
+                  _LineSliderPainter(
+                      value.clamp(0.0, 1.0).toDouble(),
+                      bright,
+                      context.accentColor,
+                      context.accentTint(0.3, _panel)),
             ),
           );
         },
@@ -1293,7 +1306,8 @@ class _LineSliderPainter extends CustomPainter {
   static const double radius = 10;
   final double value;
   final bool bright;
-  _LineSliderPainter(this.value, this.bright);
+  final Color accent, track;
+  _LineSliderPainter(this.value, this.bright, this.accent, this.track);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1303,14 +1317,15 @@ class _LineSliderPainter extends CustomPainter {
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(radius, y), Offset(size.width - radius, y),
-        paint..color = bright ? const Color(0xFF3F1212) : const Color(0xFF4A4A4A));
-    final active = bright ? _red : const Color(0xFF5A5A5A);
+        paint..color = bright ? track : const Color(0xFF4A4A4A));
+    final active = bright ? accent : const Color(0xFF5A5A5A);
     canvas.drawLine(Offset(radius, y), Offset(x, y), paint..color = active);
     canvas.drawCircle(Offset(x, y), radius, Paint()..color = active);
   }
 
   @override
   bool shouldRepaint(_LineSliderPainter old) =>
+      old.accent != accent ||
       old.value != value || old.bright != bright;
 }
 

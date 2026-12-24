@@ -27,7 +27,6 @@ class SettingsDisplayTab extends StatefulWidget {
 
 class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
   final _playerUiSettings = PlayerUiSettingsService();
-  bool _showMiniPlayerHeart = false;
   bool _showLiveLyricUnderArtwork = false;
   bool _liveSearch = true;
   bool _lyricsBlurUnfocused = false;
@@ -55,7 +54,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     final themeService = Provider.of<ThemeService>(context, listen: false);
 
     setState(() {
-      _showMiniPlayerHeart = _playerUiSettings.getShowMiniPlayerHeart();
       _showLiveLyricUnderArtwork =
           _playerUiSettings.getShowLiveLyricUnderArtwork();
       _liveSearch = _playerUiSettings.getLiveSearch();
@@ -96,8 +94,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
           title: AppLocalizations.of(context)!.playerInterface.toUpperCase(),
           children: [
             _buildLiveLyricUnderArtworkToggle(),
-            const SettingsDivider(),
-            _buildMiniPlayerHeartToggle(),
             if (_isDesktop) ...[
               const SettingsDivider(),
               _buildDiscordRpcToggle(),
@@ -181,36 +177,6 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
     );
   }
 
-  Widget _buildMiniPlayerHeartToggle() {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: SettingsIconBadge(
-        gradientColors: const [Color(0xFFFF2D55), Color(0xFFFF6B6B)],
-        icon: CupertinoIcons.heart_fill,
-      ),
-      title: Text(
-        AppLocalizations.of(context)!.showMiniPlayerHeart,
-        style: const TextStyle(fontSize: 16),
-      ),
-      subtitle: Text(
-        AppLocalizations.of(context)!.showMiniPlayerHeartSubtitle,
-        style: TextStyle(
-          fontSize: 13,
-          color: context.isDark
-              ? AppTheme.darkSecondaryText
-              : AppTheme.lightSecondaryText,
-        ),
-      ),
-      trailing: CupertinoSwitch(
-        value: _showMiniPlayerHeart,
-        activeTrackColor: Theme.of(context).colorScheme.primary,
-        onChanged: (value) async {
-          setState(() => _showMiniPlayerHeart = value);
-          await _playerUiSettings.setShowMiniPlayerHeart(value);
-        },
-      ),
-    );
-  }
 
   Widget _buildLiveLyricUnderArtworkToggle() {
     final l10n = AppLocalizations.of(context)!;

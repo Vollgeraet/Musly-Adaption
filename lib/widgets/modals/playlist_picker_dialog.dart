@@ -5,7 +5,6 @@ import '../../models/song.dart';
 import '../../providers/library_provider.dart';
 import '../../services/subsonic_service.dart';
 import '../common/floating_toast.dart';
-import '../../theme/app_theme.dart';
 
 /// Zentral schwebender Dialog für "Zu Wiedergabelisten hinzufügen" und
 /// "Von Wiedergabelisten entfernen" (Musicolet-Stil).
@@ -234,7 +233,7 @@ class _PlaylistPickerDialogState extends State<PlaylistPickerDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final accent = AppTheme.musicoletRed; // v133: Rot statt Akzent (lila)
+    final accent = theme.colorScheme.primary;
     final bg = isDark ? const Color(0xFF383838) : Colors.white;
     final textColor = isDark ? Colors.white : Colors.black87;
     final mutedColor = isDark ? Colors.white70 : Colors.black54;
