@@ -50,7 +50,7 @@ class QueueTab extends StatefulWidget {
 class _QueueTabState extends State<QueueTab> {
   // 1.23.12: 1 px zwischen den Songs; Zeile 69 = Cover 66 + Rand je 1 px
   // + je 0,5 px Abstand oben/unten.
-  static const double _rowH = 69;
+  static const double _rowH = 68; // 1.23.16: wie in den Playlists
 
   final ScrollController _scroll = ScrollController();
   final TextEditingController _search = TextEditingController();
@@ -854,6 +854,7 @@ class _QueueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     const red = AppTheme.musicoletRed;
     final text = isCurrent ? red : Colors.white;
+    // 1.23.15: Interpret/Album wie der Titel; nur die Dauer bleibt grau.
     final sub = isCurrent ? red : Colors.grey;
     final dur = (song.duration ?? 0) > 0
         ? FormatUtils.formatSeconds(song.duration)
@@ -883,16 +884,18 @@ class _QueueRow extends StatelessWidget {
                       color: isCurrent ? red : Colors.white, size: 24),
                 ),
               ),
-              // 1.23.14: Cover 59 statt 66 -> ca. 10 px zwischen den Covern
-              // (Zeilenhöhe bleibt 69).
+              // 1.23.16: Maße wie SongTile in den Playlists (Zeile 68,
+              // Cover 44, Abstand 10, Schrift 15/12).
               SizedBox(
-                width: 59,
-                height: 59,
+                width: 44,
+                height: 44,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     AlbumArtwork(
-                        coverArt: song.coverArt, size: 59, borderRadius: 0),
+                        coverArt: song.coverArt,
+                        size: 44,
+                        borderRadius: selected ? 0 : 6),
                     if (selected)
                       Container(
                         color: Colors.black54,
@@ -902,7 +905,7 @@ class _QueueRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -911,26 +914,26 @@ class _QueueRow extends StatelessWidget {
                     Text(song.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: _font(17, color: text)),
+                        style: _font(15, color: text)),
                     Text(song.artist ?? '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: _font(13.5,
-                            weight: FontWeight.w300, color: sub)),
+                        style: _font(12,
+                            weight: FontWeight.w300, color: text)),
                     Row(
                       children: [
                         Expanded(
                           child: Text(song.album ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: _font(13.5,
+                              style: _font(12,
                                   weight: FontWeight.w300,
-                                  color: sub)),
+                                  color: text)),
                         ),
                         if (dur.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Text(dur,
-                              style: _font(13.5,
+                              style: _font(12,
                                   weight: FontWeight.w300,
                                   color: sub)),
                         ],
@@ -941,7 +944,7 @@ class _QueueRow extends StatelessWidget {
               ),
               IconButton(
                 icon: SongMoreIcon(
-                    size: 26, color: isCurrent ? red : Colors.white),
+                    size: 24, color: isCurrent ? red : Colors.white),
                 onPressed: onMore,
               ),
             ],

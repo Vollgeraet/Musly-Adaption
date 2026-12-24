@@ -92,7 +92,7 @@ class SongTile extends StatelessWidget {
                   : (isDark ? Colors.white : Colors.black87),
             ),
           ),
-          subtitle: _buildSubtitle(context),
+          subtitle: _buildSubtitle(isPlaying, isDark),
           // v173: Interpret und Album in eigenen Zeilen.
           isThreeLine: _hasArtist && _hasAlbum,
           titleAlignment: ListTileTitleAlignment.center,
@@ -201,15 +201,18 @@ class SongTile extends StatelessWidget {
       showAlbum && song.album != null && song.album!.isNotEmpty;
 
   /// v173: Interpret und darunter das Album (je eine Zeile).
-  Widget? _buildSubtitle(BuildContext context) {
+  Widget? _buildSubtitle(bool isPlaying, bool isDark) {
     // v177: Hausschrift, eine Stufe dünner (w400 → w300).
-    const style = TextStyle(
+    final style = TextStyle(
       fontFamily: 'MiSans',
       fontFamilyFallback: _miSansFallback,
       fontWeight: FontWeight.w300,
       letterSpacing: 0,
       fontSize: 12,
-      color: Colors.grey,
+      // 1.23.15: gleiche Farbe wie der Titel (weiß, laufender Titel rot).
+      color: isPlaying
+          ? AppTheme.musicoletRed
+          : (isDark ? Colors.white : Colors.black87),
     );
     final lines = <String>[
       if (_hasArtist) song.artist!,

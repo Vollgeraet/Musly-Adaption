@@ -1086,6 +1086,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       song.artist ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      // 1.23.15: gleiche Farbe wie der Titel.
+                      style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black87),
                     ),
                   );
                 },
@@ -1134,6 +1137,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   SliverToBoxAdapter(
                     child: SongListHeader(
                       title: _playlist!.name,
+                      // 1.23.15: zurück zur Playlist-Übersicht.
+                      onBack: () => Navigator.of(context).pop(),
                       songCount: baseSongs.length,
                       totalDuration: totalDuration,
                       onRandom: () => _playRandomSong(displaySongs),

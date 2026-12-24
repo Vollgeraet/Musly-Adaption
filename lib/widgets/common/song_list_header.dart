@@ -32,6 +32,9 @@ class SongListHeader extends StatelessWidget {
   /// Auswahlmodus einer Playlist).
   final Widget? replacementActionBar;
 
+  /// 1.23.15: Wenn gesetzt, steht links neben dem Titel ein Zurück-Pfeil.
+  final VoidCallback? onBack;
+
   const SongListHeader({
     super.key,
     required this.title,
@@ -42,6 +45,7 @@ class SongListHeader extends StatelessWidget {
     required this.onMore,
     this.extraActions = const [],
     this.replacementActionBar,
+    this.onBack,
   });
 
   @override
@@ -62,6 +66,21 @@ class SongListHeader extends StatelessWidget {
           children: [
             Row(
               children: [
+                if (onBack != null)
+                  IconButton(
+                    tooltip: 'Zurück',
+                    onPressed: onBack,
+                    padding: EdgeInsets.zero,
+                    alignment: Alignment.centerLeft,
+                    // Pfeil bündig am linken Rand, Name direkt daneben.
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(34, 48),
+                      fixedSize: const Size(34, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: Icon(Icons.arrow_back_rounded,
+                        size: 26, color: iconColor),
+                  ),
                 Expanded(
                   child: Text(
                     title,
