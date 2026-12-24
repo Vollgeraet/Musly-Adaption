@@ -45,18 +45,23 @@
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 
-        <!-- Öffnen Musly auf einer bestimmten Seite -->
+        <!-- Öffnet Musly auf einer bestimmten Seite -->
         <activity
             android:name="com.devid.musly.widgets.WidgetPageActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+
+        <!-- Einstellungen der Widgets. Die leere taskAffinity trennt sie von Musly, wenn der
+             Startbildschirm sie öffnet; sonst käme beim Zurückgehen die App nach vorn. -->
         <activity
             android:name="com.devid.musly.widgets.WidgetConfigActivity"
             android:excludeFromRecents="true"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay">
+            android:label="@string/musly_widget_settings"
+            android:taskAffinity=""
+            android:theme="@style/MuslyWidgetSettings">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>

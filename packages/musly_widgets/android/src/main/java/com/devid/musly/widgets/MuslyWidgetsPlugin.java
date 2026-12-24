@@ -1,14 +1,18 @@
 package com.devid.musly.widgets;
 
+import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.media.browse.MediaBrowser;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
+import io.flutter.embedding.engine.plugins.activity.ActivityAware;
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding;
 import io.flutter.plugin.common.MethodCall;
 import io.flutter.plugin.common.MethodChannel;
 import java.util.ArrayList;
@@ -24,7 +28,8 @@ import java.util.concurrent.Executors;
  * <p>Laeuft Musly nicht, startet ein Tipp auf das Widget den Dienst von audio_service. Der bringt
  * die App ohne Oberflaeche hoch, genau wie bei einem Druck auf die Kopfhoerertaste.
  */
-public final class MuslyWidgetsPlugin implements FlutterPlugin, MethodChannel.MethodCallHandler {
+public final class MuslyWidgetsPlugin
+        implements FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler {
     private static final String TAG = "MuslyWidgets";
     private static final String AUDIO_SERVICE = "com.ryanheise.audioservice.AudioService";
     /** Android laesst einem Tastendruck hoechstens zehn Sekunden. */
@@ -42,6 +47,8 @@ public final class MuslyWidgetsPlugin implements FlutterPlugin, MethodChannel.Me
 
     private Context context;
     private MethodChannel ownChannel;
+    /** Fehlt, wenn Musly ohne Oberflaeche laeuft. */
+    private Activity activity;
 
     /** Ein Tastendruck, der genau einmal abgeschlossen wird. */
     private static final class Action {
@@ -160,6 +167,26 @@ public final class MuslyWidgetsPlugin implements FlutterPlugin, MethodChannel.Me
     }
 
     @Override
+    public void onAttachedToActivity(ActivityPluginBinding binding) {
+        activity = binding.getActivity();
+    }
+
+    @Override
+    public void onDetachedFromActivity() {
+        activity = null;
+    }
+
+    @Override
+    public void onReattachedToActivityForConfigChanges(ActivityPluginBinding binding) {
+        activity = binding.getActivity();
+    }
+
+    @Override
+    public void onDetachedFromActivityForConfigChanges() {
+        activity = null;
+    }
+
+    @Override
     public void onMethodCall(MethodCall call, final MethodChannel.Result result) {
         switch (call.method) {
             case "ready":
@@ -172,11 +199,6 @@ public final class MuslyWidgetsPlugin implements FlutterPlugin, MethodChannel.Me
             case "state":
                 WidgetStore.put(context, (Map<?, ?>) call.arguments);
                 WidgetRenderer.updateAll(context, false);
-                result.success(null);
-                break;
-            case "settings":
-                WidgetStore.put(context, (Map<?, ?>) call.arguments);
-                WidgetRenderer.updateAll(context, true);
                 result.success(null);
                 break;
             case "queue":
@@ -201,15 +223,13 @@ public final class MuslyWidgetsPlugin implements FlutterPlugin, MethodChannel.Me
             case "count":
                 result.success(WidgetRenderer.count(context));
                 break;
-            case "colors":
-                Map<String, Object> colors = new HashMap<>();
-                colors.put("cover",
-                    WidgetStore.prefs(context).getInt("coverColor", 0xFF1E1E1E) & 0xFFFFFFFFL);
-                colors.put("wallpaper", WidgetLook.wallpaperColor(context) & 0xFFFFFFFFL);
-                result.success(colors);
-                break;
-            case "pin":
-                result.success(pin((String) call.arguments));
+            case "openSettings":
+                // Aus der Activity gestartet, damit "Zurueck" wieder in Musly landet.
+                if (activity != null) {
+                    activity.startActivity(new Intent(activity, WidgetConfigActivity.class)
+                        .putExtra(WidgetConfigActivity.FROM_APP, true));
+                }
+                result.success(null);
                 break;
             case "takePage":
                 result.success(page);
@@ -243,7 +263,7 @@ public final class MuslyWidgetsPlugin implements FlutterPlugin, MethodChannel.Me
     }
 
     /** Fragt den Startbildschirm, ob er das Widget ablegen darf. */
-    private boolean pin(String kind) {
+    static boolean pin(Context context, String kind) {
         if (Build.VERSION.SDK_INT < 26) return false;
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         try {

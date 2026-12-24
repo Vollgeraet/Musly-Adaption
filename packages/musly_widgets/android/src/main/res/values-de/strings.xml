@@ -18,4 +18,18 @@
     <string name="musly_widget_rewind">Zurückspulen</string>
     <string name="musly_widget_fav">Favorit setzen oder entfernen</string>
     <string name="musly_widget_playlist">Zu Playlist hinzufügen</string>
+    <string name="musly_widget_settings">Homescreen-Widgets</string>
+    <string name="musly_widget_theme">Widget-Design:</string>
+    <string name="musly_widget_theme_light">Helles Design</string>
+    <string name="musly_widget_theme_dark">Dunkles Design</string>
+    <string name="musly_widget_theme_system">Mit System abgleichen</string>
+    <string name="musly_widget_theme_cover">Von Albumcover anpassen</string>
+    <string name="musly_widget_theme_wallpaper">Von Hintergrundbild anpassen</string>
+    <string name="musly_widget_transparency">Transparenz</string>
+    <string name="musly_widget_part_art">Album-Cover</string>
+    <string name="musly_widget_part_seek">Vor- und Zurückspulen</string>
+    <string name="musly_widget_add">Zum Startbildschirm hinzufügen</string>
+    <string name="musly_widget_no_pin">Dein Startbildschirm lässt das nicht zu. Halte ihn lange gedrückt und wähle „Widgets“.</string>
+    <string name="musly_widget_done">Fertig</string>
+    <string name="musly_widget_panel">Einstellungen hoch- oder herunterschieben</string>
 </resources>

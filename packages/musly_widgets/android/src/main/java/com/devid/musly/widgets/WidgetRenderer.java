@@ -23,6 +23,13 @@ final class WidgetRenderer {
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static int scrolledTo = -1;
 
+    /** Der offene Einstellungsbildschirm. Nur vom Haupt-Thread. */
+    static Listener listener;
+
+    interface Listener {
+        void onWidgetsDrawn();
+    }
+
     private WidgetRenderer() {}
 
     static Class<?> provider(String kind) {
@@ -52,6 +59,7 @@ final class WidgetRenderer {
     /** @param listChanged auch die Zeilen der Warteschlange neu laden */
     static void updateAll(Context context, boolean listChanged) {
         for (String kind : KINDS) update(context, kind, listChanged);
+        if (listener != null) listener.onWidgetsDrawn();
     }
 
     static void update(final Context context, String kind, boolean listChanged) {
@@ -59,7 +67,7 @@ final class WidgetRenderer {
         if (ids.length == 0) return;
         final AppWidgetManager manager = AppWidgetManager.getInstance(context);
         try {
-            manager.updateAppWidget(ids, build(context, kind));
+            manager.updateAppWidget(ids, build(context, kind, false));
             if (!kind.equals(QUEUE)) return;
             final int index = WidgetStore.prefs(context).getInt("index", -1);
             boolean moved = index != scrolledTo;
@@ -86,7 +94,19 @@ final class WidgetRenderer {
         }
     }
 
-    private static RemoteViews build(Context context, String kind) {
+    /** "Einfach" hat keinen Platz fuer die Tasten zum Spulen. */
+    static boolean hasPart(String kind, String part) {
+        return !part.equals("_seek") || !kind.equals(SIMPLE);
+    }
+
+    /** @param part _art, _favorite, _playlist oder _seek */
+    static boolean shows(SharedPreferences p, String kind, String part) {
+        boolean normal = part.equals("_art") || !part.equals("_seek") && !kind.equals(SIMPLE);
+        return hasPart(kind, part) && p.getBoolean(kind + part, normal);
+    }
+
+    /** @param preview fuer die Einstellungen; dort fuellt die Liste sich nicht ueber Android */
+    static RemoteViews build(Context context, String kind, boolean preview) {
         SharedPreferences p = WidgetStore.prefs(context);
         WidgetLook look = WidgetLook.of(context);
         boolean simple = kind.equals(SIMPLE);
@@ -113,7 +133,7 @@ final class WidgetRenderer {
         }
 
         // Cover
-        boolean art = p.getBoolean(kind + "_art", true);
+        boolean art = shows(p, kind, "_art");
         Bitmap cover = art && !empty ? WidgetStore.loadCover(context) : null;
         if (cover != null) v.setImageViewBitmap(R.id.cover, cover);
         else v.setImageViewResource(R.id.cover, R.drawable.musly_widget_cover_empty);
@@ -135,7 +155,7 @@ final class WidgetRenderer {
         button(context, v, look, R.id.prev, "previous", 255);
         button(context, v, look, R.id.next, "next", 255);
         if (!simple) {
-            int seek = p.getBoolean(kind + "_seek", false) ? View.VISIBLE : View.GONE;
+            int seek = shows(p, kind, "_seek") ? View.VISIBLE : View.GONE;
             v.setViewVisibility(R.id.rewind, seek);
             v.setViewVisibility(R.id.forward, seek);
             button(context, v, look, R.id.rewind, "rewind", 255);
@@ -143,12 +163,12 @@ final class WidgetRenderer {
         }
         int faint = simple ? 190 : 255;
         v.setViewVisibility(R.id.fav,
-            p.getBoolean(kind + "_favorite", !simple) ? View.VISIBLE : View.GONE);
+            shows(p, kind, "_favorite") ? View.VISIBLE : View.GONE);
         v.setImageViewResource(R.id.fav, p.getBoolean("starred", false)
             ? R.drawable.musly_widget_ic_favorite : R.drawable.musly_widget_ic_favorite_border);
         button(context, v, look, R.id.fav, "favorite", faint);
         v.setViewVisibility(R.id.playlist,
-            p.getBoolean(kind + "_playlist", !simple) ? View.VISIBLE : View.GONE);
+            shows(p, kind, "_playlist") ? View.VISIBLE : View.GONE);
         look.icon(v, R.id.playlist, faint);
         v.setOnClickPendingIntent(R.id.playlist, page(context, "playlist"));
         v.setOnClickPendingIntent(R.id.open, page(context, "player"));
@@ -162,6 +182,7 @@ final class WidgetRenderer {
                 : context.getString(
                     R.string.musly_widget_queue_count, p.getInt("index", 0) + 1, total));
             v.setOnClickPendingIntent(R.id.queue_title, page(context, "queue"));
+            if (preview) return v;
             v.setRemoteAdapter(R.id.list, new Intent(context, WidgetQueueService.class));
             v.setPendingIntentTemplate(R.id.list, PendingIntent.getBroadcast(context, 1,
                 action(context, "jump"), PendingIntent.FLAG_UPDATE_CURRENT

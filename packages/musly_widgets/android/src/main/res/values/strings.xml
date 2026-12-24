@@ -18,4 +18,18 @@
     <string name="musly_widget_rewind">Rewind</string>
     <string name="musly_widget_fav">Add or remove favorite</string>
     <string name="musly_widget_playlist">Add to playlist</string>
+    <string name="musly_widget_settings">HomeScreen widgets</string>
+    <string name="musly_widget_theme">Widget theme:</string>
+    <string name="musly_widget_theme_light">Light theme</string>
+    <string name="musly_widget_theme_dark">Dark theme</string>
+    <string name="musly_widget_theme_system">Match with system</string>
+    <string name="musly_widget_theme_cover">Adapt from album art</string>
+    <string name="musly_widget_theme_wallpaper">Adapt from wallpaper</string>
+    <string name="musly_widget_transparency">Transparency</string>
+    <string name="musly_widget_part_art">Album art</string>
+    <string name="musly_widget_part_seek">Fast-forward and rewind buttons</string>
+    <string name="musly_widget_add">Add to home screen</string>
+    <string name="musly_widget_no_pin">Your home screen does not allow this. Touch and hold it and choose “Widgets”.</string>
+    <string name="musly_widget_done">Done</string>
+    <string name="musly_widget_panel">Move settings up or down</string>
 </resources>

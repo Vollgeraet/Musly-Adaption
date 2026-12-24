@@ -13,7 +13,7 @@ public final class WidgetQueueService extends RemoteViewsService {
         return new Rows(getApplicationContext());
     }
 
-    private static final class Rows implements RemoteViewsFactory {
+    static final class Rows implements RemoteViewsFactory {
         private final Context context;
         private String[] rows = new String[0];
         private int current;

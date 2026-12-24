@@ -9,18 +9,14 @@ import android.os.Bundle;
  * Unsichtbarer Zwischenschritt: merkt sich die gewuenschte Seite und holt Musly dann genauso nach
  * vorn wie ein Tipp auf das App-Symbol.
  */
-public class WidgetPageActivity extends Activity {
+public final class WidgetPageActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        MuslyWidgetsPlugin.openPage(page());
+        Uri data = getIntent().getData();
+        MuslyWidgetsPlugin.openPage(data == null ? "player" : data.getSchemeSpecificPart());
         Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (launch != null) startActivity(launch.setPackage(null));
         finish();
-    }
-
-    String page() {
-        Uri data = getIntent().getData();
-        return data == null ? "player" : data.getSchemeSpecificPart();
     }
 }

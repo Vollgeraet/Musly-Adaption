@@ -20,7 +20,6 @@ import 'package:musly/services/home_widget_service.dart';
 import 'package:musly/widgets/settings/settings_switch_tile.dart';
 import 'package:window_manager/window_manager.dart';
 
-import 'home_widgets_page.dart';
 
 class SettingsDisplayTab extends StatefulWidget {
   const SettingsDisplayTab({super.key});
@@ -165,8 +164,7 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
       subtitle: Text('Aussehen, Tasten und Hinzufügen',
           style: settingsSubtitleStyle(context)),
       trailing: const Icon(CupertinoIcons.chevron_right, size: 18),
-      onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const HomeWidgetsPage())),
+      onTap: HomeWidgetService.instance.openSettings,
     );
   }
 
