@@ -1,6 +1,8 @@
 package com.devid.musly
 
 import android.content.Context
+import android.content.Intent
+import android.database.ContentObserver
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
@@ -10,6 +12,7 @@ import android.media.audiofx.Virtualizer
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import androidx.annotation.RequiresApi
 import io.flutter.plugin.common.BinaryMessenger
@@ -23,16 +26,19 @@ import kotlin.math.abs
  * - Frequenzbaender, Vorverstaerkung und Balance laufen ueber
  *   DynamicsProcessing (Android 9+), Surround ueber den Virtualizer.
  * - Meldet, ueber welches Geraet die Musik gerade ausgegeben wird.
+ * - Liest den Mono-Schalter der Bedienungshilfen (1.24.1). Umlegen darf ihn
+ *   nur das System, deshalb wird dafuer die Einstellungsseite geoeffnet.
  *
  * Die Effekte haengen an der Audio-Session des Players und werden hier
  * gehalten, nicht in der Activity: Sie laufen weiter, wenn die App-Ansicht
  * geschlossen ist und nur noch die Wiedergabe laeuft.
  */
-class EqualizerPlugin private constructor(context: Context) : MethodChannel.MethodCallHandler {
+class EqualizerPlugin private constructor(private val context: Context) : MethodChannel.MethodCallHandler {
 
     companion object {
         private const val TAG = "MuslyEqualizer"
         private const val CHANNEL = "com.devid.musly/equalizer"
+        private const val MONO_KEY = "master_mono"
         private var instance: EqualizerPlugin? = null
 
         /** Aus MainActivity.configureFlutterEngine aufrufen. */
@@ -59,6 +65,18 @@ class EqualizerPlugin private constructor(context: Context) : MethodChannel.Meth
 
     init {
         audioManager.registerAudioDeviceCallback(deviceCallback, main)
+        try {
+            context.contentResolver.registerContentObserver(
+                Settings.System.getUriFor(MONO_KEY), false,
+                object : ContentObserver(main) {
+                    override fun onChange(selfChange: Boolean) {
+                        channel?.invokeMethod("monoChanged", systemMono())
+                    }
+                },
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Mono-Schalter beobachten: $e")
+        }
     }
 
     private fun attach(messenger: BinaryMessenger) {
@@ -76,6 +94,8 @@ class EqualizerPlugin private constructor(context: Context) : MethodChannel.Meth
             "supported" -> result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
             "route" -> result.success(currentRoute())
             "apply" -> result.success(apply(call))
+            "mono" -> result.success(systemMono())
+            "openMonoSettings" -> result.success(openMonoSettings())
             else -> result.notImplemented()
         }
     }
@@ -220,6 +240,26 @@ class EqualizerPlugin private constructor(context: Context) : MethodChannel.Meth
                 Log.w(TAG, "DynamicsProcessing.release: $e")
             }
         }
+    }
+
+    // -- Mono ---------------------------------------------------------------
+
+    /** null = auf diesem Geraet nicht lesbar. */
+    private fun systemMono(): Boolean? = try {
+        Settings.System.getInt(context.contentResolver, MONO_KEY, 0) == 1
+    } catch (e: Exception) {
+        Log.w(TAG, "Mono-Schalter lesen: $e")
+        null
+    }
+
+    private fun openMonoSettings(): Boolean = try {
+        context.startActivity(
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        true
+    } catch (e: Exception) {
+        Log.w(TAG, "Bedienungshilfen oeffnen: $e")
+        false
     }
 
     // -- Ausgabegeraet ------------------------------------------------------

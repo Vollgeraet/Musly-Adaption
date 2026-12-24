@@ -209,6 +209,11 @@ class EqualizerService extends ChangeNotifier {
   bool _surroundAvailable = true;
   bool get surroundAvailable => _surroundAvailable;
 
+  /// 1.24.1: Mono-Schalter der Android-Bedienungshilfen; null = nicht
+  /// lesbar. Er gilt für das ganze Handy, nicht je Gerät.
+  bool? _systemMono;
+  bool? get systemMono => _systemMono;
+
   Timer? _applyTimer;
   bool _applyPending = false;
   Timer? _saveTimer;
@@ -254,6 +259,7 @@ class EqualizerService extends ChangeNotifier {
 
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'routeChanged') _onRoute(call.arguments);
+      if (call.method == 'monoChanged') _setMono(call.arguments as bool?);
     });
     try {
       final ok = await _channel.invokeMethod<bool>('supported') ?? false;
@@ -285,6 +291,31 @@ class EqualizerService extends ChangeNotifier {
       _onRoute(await _channel.invokeMethod<Object?>('route'));
     } catch (e) {
       debugPrint('[Equalizer] route: $e');
+    }
+  }
+
+  Future<void> refreshMono() async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      _setMono(await _channel.invokeMethod<bool>('mono'));
+    } catch (e) {
+      debugPrint('[Equalizer] mono: $e');
+    }
+  }
+
+  void _setMono(bool? mono) {
+    if (mono == _systemMono) return;
+    _systemMono = mono;
+    notifyListeners();
+  }
+
+  /// Öffnet die Bedienungshilfen; false = ging nicht.
+  Future<bool> openMonoSettings() async {
+    try {
+      return await _channel.invokeMethod<bool>('openMonoSettings') ?? false;
+    } catch (e) {
+      debugPrint('[Equalizer] openMonoSettings: $e');
+      return false;
     }
   }
 

@@ -87,6 +87,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
   void initState() {
     super.initState();
     _eq.refreshRoute();
+    _eq.refreshMono();
   }
 
   void _edit(void Function(EqProfile p) change) => _eq.edit(_key, change);
@@ -159,6 +160,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                           profile: p,
                           edit: _edit,
                           surroundAvailable: _eq.surroundAvailable,
+                          systemMono: _eq.systemMono,
+                          onSwitchMono: _switchMono,
                         ),
                 ),
                 Container(width: 191, height: 1, color: _line),
@@ -233,6 +236,43 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     );
     if (picked == null || !mounted) return;
     setState(() => _picked = picked == _eq.activeKey ? null : picked);
+  }
+
+  /// 1.24.1: Mono schaltet Android selbst; hier nur der Weg dorthin.
+  Future<void> _switchMono() async {
+    final toMono = _eq.systemMono != true;
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF323232),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        title: Text(toMono ? 'Mono einschalten' : 'Mono ausschalten',
+            style: _font(20, color: Colors.white)),
+        content: Text(
+          'Mono schaltet Android selbst, und zwar für alle Apps. Der '
+          'Schalter heißt „Mono-Audio“ und steht in den Bedienungshilfen, '
+          'meist unter „Hören“.',
+          style: _font(16, color: Colors.white),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('ABBRECHEN', style: _font(15, color: _red)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('ÖFFNEN', style: _font(15, color: _red)),
+          ),
+        ],
+      ),
+    );
+    if (open != true) return;
+    final ok = await _eq.openMonoSettings();
+    if (ok || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+          content: Text('Die Bedienungshilfen ließen sich nicht öffnen.')));
   }
 
   Future<void> _confirmRemove(BuildContext context, String key) async {
@@ -762,11 +802,15 @@ class _WheelsTab extends StatelessWidget {
   final EqProfile profile;
   final void Function(void Function(EqProfile p)) edit;
   final bool surroundAvailable;
+  final bool? systemMono;
+  final VoidCallback onSwitchMono;
 
   const _WheelsTab({
     required this.profile,
     required this.edit,
     required this.surroundAvailable,
+    required this.systemMono,
+    required this.onSwitchMono,
   });
 
   static const _divider = Divider(
@@ -849,10 +893,13 @@ class _WheelsTab extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Expanded(
+                Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(top: 35),
-                    child: Center(child: _StereoMono()),
+                    padding: const EdgeInsets.only(top: 35),
+                    child: Center(
+                      child: _StereoMono(
+                          mono: systemMono, onSwitch: onSwitchMono),
+                    ),
                   ),
                 ),
                 Expanded(
@@ -1147,36 +1194,46 @@ class _Segment extends StatelessWidget {
   }
 }
 
-/// Mono braucht Zugriff auf die Tonausgabe des Players und ist deshalb
-/// ausgegraut.
+/// 1.24.1: Zeigt den Mono-Schalter der Android-Bedienungshilfen. Umlegen
+/// darf ihn nur das System, daher führt Antippen dorthin. Ausgegraut, wenn
+/// er sich nicht lesen lässt.
 class _StereoMono extends StatelessWidget {
-  const _StereoMono();
+  final bool? mono;
+  final VoidCallback onSwitch;
+
+  const _StereoMono({required this.mono, required this.onSwitch});
 
   @override
   Widget build(BuildContext context) {
+    final known = mono != null;
+    final isMono = mono ?? false;
     return Container(
       width: 92,
       decoration: BoxDecoration(
         border: Border.all(color: _border),
         borderRadius: BorderRadius.circular(6),
       ),
-      child: const Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _Segment(
+            width: 92,
+            height: 41,
+            selected: !isMono,
+            bright: true,
+            label: 'Stereo',
+            onTap: isMono ? onSwitch : null,
+          ),
+          Opacity(
+            opacity: known ? 1 : 0.5,
+            child: _Segment(
               width: 92,
               height: 41,
-              selected: true,
-              bright: true,
-              label: 'Stereo'),
-          Opacity(
-            opacity: 0.5,
-            child: _Segment(
-                width: 92,
-                height: 41,
-                selected: false,
-                bright: false,
-                label: 'Mono'),
+              selected: isMono,
+              bright: known,
+              label: 'Mono',
+              onTap: known && !isMono ? onSwitch : null,
+            ),
           ),
         ],
       ),
