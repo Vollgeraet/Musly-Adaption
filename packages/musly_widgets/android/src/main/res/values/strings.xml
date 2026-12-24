@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="musly_widget_simple">Simple</string>
+    <string name="musly_widget_advanced">Advanced</string>
+    <string name="musly_widget_queue">Current queue</string>
+    <string name="musly_widget_simple_about">Title and playback buttons in a narrow bar</string>
+    <string name="musly_widget_advanced_about">With favorite and playlist buttons</string>
+    <string name="musly_widget_queue_about">Player with the list of upcoming songs</string>
+    <string name="musly_widget_queue_count">Current queue (%1$d/%2$d)</string>
+    <string name="musly_widget_title">Title</string>
+    <string name="musly_widget_artist">Artist</string>
+    <string name="musly_widget_nothing">Nothing playing</string>
+    <string name="musly_widget_tap">Tap to open Musly</string>
+    <string name="musly_widget_play">Play or pause</string>
+    <string name="musly_widget_next">Next song</string>
+    <string name="musly_widget_prev">Previous song</string>
+    <string name="musly_widget_forward">Fast forward</string>
+    <string name="musly_widget_rewind">Rewind</string>
+    <string name="musly_widget_fav">Add or remove favorite</string>
+    <string name="musly_widget_playlist">Add to playlist</string>
+</resources>

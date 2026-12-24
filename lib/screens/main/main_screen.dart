@@ -20,7 +20,10 @@ import 'package:musly/widgets/common/swipeable_tab_stack.dart';
 import 'package:musly/widgets/common/floating_toast.dart';
 import 'package:musly/widgets/common/sleep_timer_dialog.dart';
 import 'package:musly/widgets/common/song_list_header.dart';
+import 'package:musly/screens/settings/home_widgets_page.dart';
 import 'package:musly/screens/settings/settings_screen.dart';
+import 'package:musly/services/home_widget_service.dart';
+import 'package:musly/widgets/modals/playlist_picker_dialog.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'all_songs_tab.dart';
 import 'now_playing_tab.dart';
@@ -81,6 +84,24 @@ class _MainScreenState extends State<MainScreen> {
   late final ValueNotifier<int> _tabNotifier =
       ValueNotifier<int>(_currentIndex);
 
+  /// 1.33.0: Ein Homescreen-Widget wurde angetippt.
+  void _openWidgetPage(String page) {
+    if (!mounted) return;
+    if (page == 'widgets') {
+      Navigator.of(context, rootNavigator: true).push(
+          MaterialPageRoute(builder: (_) => const HomeWidgetsPage()));
+      return;
+    }
+    // Offene Seiten und Fenster würden den Player verdecken.
+    Navigator.of(context, rootNavigator: true)
+        .popUntil((route) => route.isFirst);
+    _goToTab(page == 'queue' ? 0 : 1);
+    final song = context.read<PlayerProvider>().currentSong;
+    if (page == 'playlist' && song != null) {
+      PlaylistPickerDialog.show(context, song);
+    }
+  }
+
   void _goToTab(int index) {
     if (_currentIndex != index) {
       setState(() => _currentIndex = index);
@@ -132,6 +153,7 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   void dispose() {
+    HomeWidgetService.instance.stopListeningForPages();
     UsageTimeService().disposeService();
     _tabNotifier.dispose();
     super.dispose();
@@ -161,6 +183,8 @@ class _MainScreenState extends State<MainScreen> {
 
       playerProvider.setLibraryProvider(libraryProvider);
       playerProvider.setRecommendationService(recommendationService);
+
+      HomeWidgetService.instance.listenForPages(_openWidgetPage);
 
       playerProvider.onNotice = (message) {
         if (mounted) FloatingToast.show(context, message);

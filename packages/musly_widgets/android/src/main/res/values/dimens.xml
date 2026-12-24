@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="musly_widget_radius">18dp</dimen>
+    <dimen name="musly_widget_radius_inner">6dp</dimen>
+</resources>

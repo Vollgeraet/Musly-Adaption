@@ -77,6 +77,9 @@ dependencies:
   sqflite: ^2.3.0
   wakelock_plus: ^1.4.0
   flutter_secure_storage: ^10.3.1
+  # Musly-Adaption 1.33.0: Homescreen-Widgets (Android)
+  musly_widgets:
+    path: packages/musly_widgets
 
 dependency_overrides:
   ffi: ^2.1.0

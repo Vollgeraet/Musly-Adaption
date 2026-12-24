@@ -52,8 +52,10 @@ class DecoderService extends ChangeNotifier {
   Future<void> _apply() async {
     if (kIsWeb || !Platform.isAndroid) return;
     try {
-      final state = await _channel
-          .invokeMapMethod<String, Object?>('muslyDecoder', {'enabled': _musly});
+      final state = await _channel.invokeMapMethod<String, Object?>(
+        'muslyDecoder',
+        {'enabled': _musly},
+      );
       _available = state?['available'] == true;
       _systemFormats =
           (state?['systemFormats'] as List?)?.cast<String>() ?? const [];

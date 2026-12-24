@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="com.devid.musly.widgets.WidgetConfigActivity"
+    android:description="@string/musly_widget_advanced_about"
+    android:initialLayout="@layout/musly_widget_advanced"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="40dp"
+    android:previewImage="@drawable/musly_widget_preview_advanced"
+    android:previewLayout="@layout/musly_widget_advanced"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="86400000"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

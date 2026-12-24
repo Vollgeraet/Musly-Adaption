@@ -204,7 +204,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     // v182: danach die gespeicherten Warteschlangen anbinden.
-    _restoreQueueState().whenComplete(_attachQueues);
+    restored = _restoreQueueState().whenComplete(_attachQueues);
 
     WidgetsBinding.instance.addObserver(this);
     final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -258,8 +258,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> activateQueue(String id, {int? index, bool play = true}) async {
     if (id == _queueMgr.activeId) {
       if (index != null) {
+        // Wird nur gesprungen, bleibt eine Pause bestehen. Sonst lädt und
+        // startet playSong den Titel und endet erst mit der nächsten Pause.
+        final jumps = _concatenatingSource != null && !_isRenderingRemotely;
         await skipToIndex(index, openPlayer: false);
-        if (!_isPlaying) await this.play();
+        if (jumps && !_isPlaying) await this.play();
       } else if (play && !_isPlaying) {
         await this.play();
       }
@@ -493,6 +496,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       debugPrint('Error saving queue state: $e');
     }
   }
+
+  /// Fertig, sobald die gespeicherte Warteschlange geladen ist.
+  late final Future<void> restored;
 
   Future<void> _restoreQueueState() async {
     try {
@@ -1122,6 +1128,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       return _resolvedArtworkUrl;
     }
     return _resolveInitialArtworkUrl(_currentSong);
+  }
+
+  /// 1.33.0: Cover des laufenden Titels, sobald es als Datei vorliegt.
+  String? get artworkFile {
+    final uri = Uri.tryParse(_resolveArtworkUrl() ?? '');
+    return uri == null || !uri.isScheme('file') ? null : uri.toFilePath();
   }
 
   Future<void> _refreshArtworkUrl() async {

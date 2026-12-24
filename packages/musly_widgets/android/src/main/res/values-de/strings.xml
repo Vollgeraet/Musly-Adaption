@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="musly_widget_simple">Einfach</string>
+    <string name="musly_widget_advanced">Erweitert</string>
+    <string name="musly_widget_queue">Aktuelle Warteschlange</string>
+    <string name="musly_widget_simple_about">Titel und Wiedergabetasten in einer schmalen Leiste</string>
+    <string name="musly_widget_advanced_about">Mit Tasten für Favorit und Playlist</string>
+    <string name="musly_widget_queue_about">Player mit der Liste der Titel</string>
+    <string name="musly_widget_queue_count">Aktuelle Warteschlange (%1$d/%2$d)</string>
+    <string name="musly_widget_title">Titel</string>
+    <string name="musly_widget_artist">Interpret</string>
+    <string name="musly_widget_nothing">Keine Wiedergabe</string>
+    <string name="musly_widget_tap">Tippen, um Musly zu öffnen</string>
+    <string name="musly_widget_play">Wiedergabe oder Pause</string>
+    <string name="musly_widget_next">Nächster Titel</string>
+    <string name="musly_widget_prev">Vorheriger Titel</string>
+    <string name="musly_widget_forward">Vorspulen</string>
+    <string name="musly_widget_rewind">Zurückspulen</string>
+    <string name="musly_widget_fav">Favorit setzen oder entfernen</string>
+    <string name="musly_widget_playlist">Zu Playlist hinzufügen</string>
+</resources>

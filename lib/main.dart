@@ -16,6 +16,7 @@ import 'services/services.dart';
 import 'package:musly/services/audio_focus_settings.dart';
 import 'package:musly/services/decoder_service.dart';
 import 'package:musly/services/headset_settings.dart';
+import 'package:musly/services/home_widget_service.dart';
 import 'services/audio_handler.dart';
 import 'services/transcoding_service.dart';
 import 'services/local_music_service.dart';
@@ -278,6 +279,7 @@ void main() async {
   );
   final libraryProvider = LibraryProvider(subsonicService, audioHandler);
   playerProvider.setLibraryProvider(libraryProvider);
+  unawaited(HomeWidgetService.instance.attach(playerProvider, authProvider));
 
   playerProvider.onMilestone50Triggered = () {
     final ctx = navigatorKey.currentContext;

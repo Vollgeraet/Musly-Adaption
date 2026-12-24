@@ -1,0 +1,65 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name="com.devid.musly.widgets.WidgetSimple"
+            android:exported="true"
+            android:label="@string/musly_widget_simple">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/musly_widget_simple" />
+        </receiver>
+        <receiver
+            android:name="com.devid.musly.widgets.WidgetAdvanced"
+            android:exported="true"
+            android:label="@string/musly_widget_advanced">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/musly_widget_advanced" />
+        </receiver>
+        <receiver
+            android:name="com.devid.musly.widgets.WidgetQueue"
+            android:exported="true"
+            android:label="@string/musly_widget_queue">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/musly_widget_queue" />
+        </receiver>
+
+        <!-- Tippen auf eine Taste -->
+        <receiver
+            android:name="com.devid.musly.widgets.WidgetActionReceiver"
+            android:exported="false" />
+
+        <!-- Zeilen der Warteschlange -->
+        <service
+            android:name="com.devid.musly.widgets.WidgetQueueService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- Öffnen Musly auf einer bestimmten Seite -->
+        <activity
+            android:name="com.devid.musly.widgets.WidgetPageActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
+            android:name="com.devid.musly.widgets.WidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

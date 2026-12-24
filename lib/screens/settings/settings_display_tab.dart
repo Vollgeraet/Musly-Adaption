@@ -16,7 +16,11 @@ import 'package:musly/widgets/settings/settings_icon_badge.dart';
 import 'package:musly/widgets/settings/accent_color_dialog.dart';
 import 'package:musly/utils/context_extensions.dart';
 import 'package:musly/services/storage_service.dart';
+import 'package:musly/services/home_widget_service.dart';
+import 'package:musly/widgets/settings/settings_switch_tile.dart';
 import 'package:window_manager/window_manager.dart';
+
+import 'home_widgets_page.dart';
 
 class SettingsDisplayTab extends StatefulWidget {
   const SettingsDisplayTab({super.key});
@@ -105,6 +109,13 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
           ],
         ),
         const SizedBox(height: 24),
+        if (HomeWidgetService.supported) ...[
+          SettingsSectionCard(
+            title: 'HOMESCREEN',
+            children: [_buildHomeWidgetsTile()],
+          ),
+          const SizedBox(height: 24),
+        ],
         SettingsSectionCard(
           title: AppLocalizations.of(context)!.liveSearchSection.toUpperCase(),
           children: [
@@ -140,6 +151,22 @@ class _SettingsDisplayTabState extends State<SettingsDisplayTab> {
         ),
         const SizedBox(height: 40),
       ],
+    );
+  }
+
+  Widget _buildHomeWidgetsTile() {
+    return ListTile(
+      contentPadding: settingsTilePadding,
+      leading: const SettingsIconBadge(
+        icon: CupertinoIcons.square_grid_2x2_fill,
+        gradientColors: [Color(0xFF34C759), Color(0xFF30D158)],
+      ),
+      title: const Text('Homescreen-Widgets', style: TextStyle(fontSize: 16)),
+      subtitle: Text('Aussehen, Tasten und Hinzufügen',
+          style: settingsSubtitleStyle(context)),
+      trailing: const Icon(CupertinoIcons.chevron_right, size: 18),
+      onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const HomeWidgetsPage())),
     );
   }
 
