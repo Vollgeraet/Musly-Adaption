@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
 import '../models/models.dart';
 import 'subsonic_service.dart' show PingResult, SearchResult;
@@ -11,7 +10,6 @@ class JellyfinService {
   String? _token;
   String? _userId;
   String _deviceId = 'musly-app';
-  bool _allowSelfSigned = false;
   String? _selectedLibraryId;
 
   static const _clientName = 'Musly';
@@ -33,7 +31,6 @@ class JellyfinService {
     _token = config.apiToken;
     _userId = config.userId;
     _deviceId = 'musly-${config.username}-${config.serverUrl.hashCode.abs()}';
-    _allowSelfSigned = config.allowSelfSignedCertificates;
     _selectedLibraryId = config.selectedMusicFolderIds.isNotEmpty
         ? config.selectedMusicFolderIds.first
         : null;
@@ -85,22 +82,6 @@ class JellyfinService {
           },
         ),
       );
-    }
-
-    if (!kIsWeb && _allowSelfSigned) {
-      final targetHost = Uri.tryParse(_baseUrl)?.host;
-      (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
-        final client = HttpClient();
-        client.badCertificateCallback = (cert, host, port) {
-          if (targetHost != null &&
-              targetHost.isNotEmpty &&
-              host.toLowerCase() == targetHost.toLowerCase()) {
-            return true;
-          }
-          return false;
-        };
-        return client;
-      };
     }
   }
 

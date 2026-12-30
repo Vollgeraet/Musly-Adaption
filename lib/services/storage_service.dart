@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:uuid/uuid.dart';
 import '../models/server_config.dart';
 
 class StorageService {
@@ -85,6 +84,33 @@ class StorageService {
     return _prefsInstance!;
   }
 
+  /// Was in den normalen Einstellungen steht: alles außer den Geheimnissen.
+  static Map<String, dynamic> _withoutSecrets(ServerConfig config) =>
+      config.toJson()
+        ..['password'] = ''
+        ..['apiToken'] = null
+        ..['clientCertificatePassword'] = null
+        ..['tagEditorApiKey'] = null;
+
+  /// 1.39.0: Der API-Key des Tag-Editors liegt wie das Passwort im
+  /// verschlüsselten Speicher.
+  Future<void> _writeTagKey(String key, String? value) async {
+    final text = value?.trim() ?? '';
+    text.isEmpty
+        ? await _safeSecureDelete(key)
+        : await _safeSecureWrite(key, text);
+  }
+
+  /// Ergänzt den API-Key in [map]. Lag er noch unverschlüsselt in den
+  /// Einstellungen, zieht er um; true, sobald er dort gelöscht werden darf.
+  Future<bool> _readTagKey(String key, Map<String, dynamic> map) async {
+    final plain = map['tagEditorApiKey']?.toString() ?? '';
+    if (plain.isNotEmpty) await _writeTagKey(key, plain);
+    final secure = await _safeSecureRead(key);
+    if (secure != null) map['tagEditorApiKey'] = secure;
+    return plain.isNotEmpty && secure == plain.trim();
+  }
+
   Future<void> saveServerConfig(ServerConfig config) async {
     final prefs = await _prefs;
 
@@ -100,11 +126,10 @@ class StorageService {
           'server_cert_pwd_active', config.clientCertificatePassword!);
     }
 
-    final map = config.toJson();
-    map['password'] = '';
-    map['apiToken'] = null;
-    map['clientCertificatePassword'] = null;
-    await prefs.setString(_serverConfigKey, json.encode(map));
+    await _writeTagKey('server_tagkey_active', config.tagEditorApiKey);
+
+    await prefs.setString(
+        _serverConfigKey, json.encode(_withoutSecrets(config)));
   }
 
   Future<ServerConfig?> getServerConfig() async {
@@ -143,7 +168,13 @@ class StorageService {
         map['clientCertificatePassword'] = secureCertPwd;
       }
 
+      final moved = await _readTagKey('server_tagkey_active', map);
+
       final config = ServerConfig.fromJson(map);
+      if (moved) {
+        await prefs.setString(
+            _serverConfigKey, json.encode(_withoutSecrets(config)));
+      }
       if (!kIsWeb && Platform.isIOS && config.isYoutube) {
         return null;
       }
@@ -158,6 +189,7 @@ class StorageService {
     await _safeSecureDelete('server_pwd_active');
     await _safeSecureDelete('server_token_active');
     await _safeSecureDelete('server_cert_pwd_active');
+    await _safeSecureDelete('server_tagkey_active');
   }
 
   Future<List<ServerConfig>> getSavedProfiles() async {
@@ -167,6 +199,7 @@ class StorageService {
 
     final list = jsonDecode(jsonStr) as List<dynamic>;
     final profiles = <ServerConfig>[];
+    var moved = false;
 
     for (int i = 0; i < list.length; i++) {
       final map = Map<String, dynamic>.from(list[i] as Map);
@@ -240,11 +273,17 @@ class StorageService {
         map['clientCertificatePassword'] = secureCertPwd;
       }
 
+      moved = await _readTagKey('server_profile_tagkey_$pKey', map) || moved;
+
       final cfg = ServerConfig.fromJson(map);
       if (!kIsWeb && Platform.isIOS && cfg.isYoutube) {
         continue;
       }
       profiles.add(cfg);
+    }
+    if (moved) {
+      await prefs.setString(_serverProfilesKey,
+          jsonEncode(profiles.map(_withoutSecrets).toList()));
     }
     return profiles;
   }
@@ -275,6 +314,7 @@ class StorageService {
       await _safeSecureWrite(
           'server_profile_cert_pwd_$pKey', config.clientCertificatePassword!);
     }
+    await _writeTagKey('server_profile_tagkey_$pKey', config.tagEditorApiKey);
 
     if (idx >= 0) {
       profiles[idx] = config;
@@ -283,13 +323,7 @@ class StorageService {
     }
 
     final prefs = await _prefs;
-    final safeProfiles = profiles.map((p) {
-      final map = p.toJson();
-      map['password'] = '';
-      map['apiToken'] = null;
-      map['clientCertificatePassword'] = null;
-      return map;
-    }).toList();
+    final safeProfiles = profiles.map(_withoutSecrets).toList();
 
     await prefs.setString(_serverProfilesKey, jsonEncode(safeProfiles));
   }
@@ -306,6 +340,7 @@ class StorageService {
         await _safeSecureDelete('server_profile_pwd_$oldKey');
         await _safeSecureDelete('server_profile_token_$oldKey');
         await _safeSecureDelete('server_profile_cert_pwd_$oldKey');
+        await _safeSecureDelete('server_profile_tagkey_$oldKey');
         profiles[idx] = updated;
         // Gab es schon ein Profil mit den neuen Daten, bleibt nur dieses.
         final seen = <String>{};
@@ -313,13 +348,7 @@ class StorageService {
         final prefs = await _prefs;
         await prefs.setString(
             _serverProfilesKey,
-            jsonEncode(profiles.map((p) {
-              final map = p.toJson();
-              map['password'] = '';
-              map['apiToken'] = null;
-              map['clientCertificatePassword'] = null;
-              return map;
-            }).toList()));
+            jsonEncode(profiles.map(_withoutSecrets).toList()));
       }
     }
     // Schreibt Passwörter und die restlichen Angaben.
@@ -356,15 +385,10 @@ class StorageService {
       await _safeSecureDelete('server_profile_pwd_$pKey');
       await _safeSecureDelete('server_profile_token_$pKey');
       await _safeSecureDelete('server_profile_cert_pwd_$pKey');
+      await _safeSecureDelete('server_profile_tagkey_$pKey');
 
       final prefs = await _prefs;
-      final safeProfiles = profiles.map((p) {
-        final map = p.toJson();
-        map['password'] = '';
-        map['apiToken'] = null;
-        map['clientCertificatePassword'] = null;
-        return map;
-      }).toList();
+      final safeProfiles = profiles.map(_withoutSecrets).toList();
       await prefs.setString(_serverProfilesKey, jsonEncode(safeProfiles));
     }
   }
@@ -482,16 +506,6 @@ class StorageService {
   Future<String> getDiscordRpcStateStyle() async {
     final prefs = await _prefs;
     return prefs.getString('discord_rpc_state_style') ?? 'artist';
-  }
-
-  Future<String> getOrCreateSubsonicSalt() async {
-    final prefs = await _prefs;
-    String? salt = prefs.getString('subsonic_client_salt');
-    if (salt == null || salt.isEmpty) {
-      salt = const Uuid().v4().substring(0, 16);
-      await prefs.setString('subsonic_client_salt', salt);
-    }
-    return salt;
   }
 
   Future<void> saveLastSelectedFamily(String family) async {

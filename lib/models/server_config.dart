@@ -4,7 +4,6 @@ class ServerConfig {
   final String username;
   final String password;
   final bool useLegacyAuth;
-  final bool allowSelfSignedCertificates;
   final List<String> selectedMusicFolderIds;
   final String? serverType;
   final String? serverVersion;
@@ -24,7 +23,6 @@ class ServerConfig {
     required this.username,
     required this.password,
     this.useLegacyAuth = false,
-    this.allowSelfSignedCertificates = false,
     this.selectedMusicFolderIds = const [],
     this.serverType,
     this.serverVersion,
@@ -57,7 +55,6 @@ class ServerConfig {
       (lanUrl ?? '') == (other.lanUrl ?? '') &&
       password == other.password &&
       useLegacyAuth == other.useLegacyAuth &&
-      allowSelfSignedCertificates == other.allowSelfSignedCertificates &&
       customCertificatePath == other.customCertificatePath &&
       clientCertificatePath == other.clientCertificatePath &&
       (clientCertificatePassword ?? '') ==
@@ -92,7 +89,6 @@ class ServerConfig {
       username: json['username'] ?? '',
       password: json['password'] ?? '',
       useLegacyAuth: json['useLegacyAuth'] ?? false,
-      allowSelfSignedCertificates: json['allowSelfSignedCertificates'] ?? false,
       selectedMusicFolderIds: (json['selectedMusicFolderIds'] as List<dynamic>?)
               ?.map((folderId) => folderId.toString())
               .toList() ??
@@ -118,7 +114,6 @@ class ServerConfig {
       'username': username,
       'password': password,
       'useLegacyAuth': useLegacyAuth,
-      'allowSelfSignedCertificates': allowSelfSignedCertificates,
       'selectedMusicFolderIds': selectedMusicFolderIds,
       'serverType': serverType,
       'serverVersion': serverVersion,
@@ -140,7 +135,6 @@ class ServerConfig {
     String? username,
     String? password,
     bool? useLegacyAuth,
-    bool? allowSelfSignedCertificates,
     List<String>? selectedMusicFolderIds,
     String? serverType,
     String? serverVersion,
@@ -160,8 +154,6 @@ class ServerConfig {
       username: username ?? this.username,
       password: password ?? this.password,
       useLegacyAuth: useLegacyAuth ?? this.useLegacyAuth,
-      allowSelfSignedCertificates:
-          allowSelfSignedCertificates ?? this.allowSelfSignedCertificates,
       selectedMusicFolderIds:
           selectedMusicFolderIds ?? this.selectedMusicFolderIds,
       serverType: serverType ?? this.serverType,
@@ -192,29 +184,21 @@ class ServerConfig {
     return url;
   }
 
-  String? get normalizedLanUrl {
-    if (lanUrl == null || lanUrl!.trim().isEmpty) return null;
-    String url = lanUrl!.trim();
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      url = 'http://$url';
-    }
-    if (url.endsWith('/')) {
-      url = url.substring(0, url.length - 1);
-    }
-    return url;
+  String? get normalizedLanUrl => _httpsOnly(lanUrl);
+
+  String? get normalizedTagEditorUrl => _httpsOnly(tagEditorUrl);
+
+  /// 1.39.0: Anmeldung und API-Key gehen nie unverschlüsselt hinaus. Ohne
+  /// Angabe gilt https://, eine http://-Adresse wird nicht verwendet.
+  static String? _httpsOnly(String? value) {
+    var url = value?.trim() ?? '';
+    if (url.isEmpty || isPlainHttp(url)) return null;
+    if (!url.startsWith('https://')) url = 'https://$url';
+    return url.endsWith('/') ? url.substring(0, url.length - 1) : url;
   }
 
-  String? get normalizedTagEditorUrl {
-    if (tagEditorUrl == null || tagEditorUrl!.trim().isEmpty) return null;
-    String url = tagEditorUrl!.trim();
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      url = 'https://$url';
-    }
-    if (url.endsWith('/')) {
-      url = url.substring(0, url.length - 1);
-    }
-    return url;
-  }
+  static bool isPlainHttp(String? url) =>
+      (url ?? '').trim().toLowerCase().startsWith('http://');
 
   bool get hasTagEditor =>
       normalizedTagEditorUrl != null &&

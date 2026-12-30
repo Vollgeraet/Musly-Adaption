@@ -31,6 +31,7 @@ import 'package:musly/widgets/dialogs/privacy_policy_dialog.dart';
 import 'package:musly/widgets/dialogs/milestone_celebration_dialog.dart';
 import 'widgets/navigation/tv_remote_scope.dart';
 import 'providers/providers.dart';
+import 'screens/auth/add_server_screen.dart';
 import 'screens/screens.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'theme/theme.dart';
@@ -572,6 +573,25 @@ class _ServerUnreachableScreen extends StatelessWidget {
               const SizedBox(height: 12),
               _buildSwitchProfileButton(context),
               const SizedBox(height: 12),
+              // 1.39.0: z. B. um die Root-CA auszuwählen.
+              if (authProvider.config != null) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => AddServerScreen(
+                          editProfile: authProvider.config,
+                          editIsActive: true,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.edit_rounded),
+                    label: const Text('Server bearbeiten'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (hasOfflineContent) ...[
                 SizedBox(
                   width: double.infinity,

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 import '../models/server_config.dart';
+import '../services/certificate_store.dart';
 import '../services/services.dart';
 
 enum AuthState {
@@ -36,8 +37,15 @@ class AuthProvider extends ChangeNotifier {
   bool get isLocalOnlyMode => _config?.serverType == 'local';
 
   Future<void> _loadSavedConfig() async {
-    final config = await _storageService.getServerConfig();
+    var config = await _storageService.getServerConfig();
     if (config != null && config.isValid) {
+      // 1.39.0: Vor dem Umstieg gewählte Root-CA aus dem Cache retten.
+      final kept = await CertificateStore.adopt(config.customCertificatePath);
+      if (kept != config.customCertificatePath) {
+        config = config.copyWith(customCertificatePath: kept);
+        await _storageService.saveServerConfig(config);
+        await _storageService.saveProfile(config);
+      }
       _config = config;
 
       if (config.serverType == 'local') {
@@ -125,7 +133,6 @@ class AuthProvider extends ChangeNotifier {
     required String username,
     required String password,
     bool useLegacyAuth = false,
-    bool allowSelfSignedCertificates = true,
     String? customCertificatePath,
     String? clientCertificatePath,
     String? clientCertificatePassword,
@@ -154,7 +161,6 @@ class AuthProvider extends ChangeNotifier {
         serverUrl: serverUrl,
         username: username,
         password: password,
-        allowSelfSignedCertificates: allowSelfSignedCertificates,
         serverFamily: 'jellyfin',
       );
       final jellyfinService = JellyfinService()..configure(tempConfig);
@@ -185,7 +191,6 @@ class AuthProvider extends ChangeNotifier {
       username: username,
       password: password,
       useLegacyAuth: useLegacyAuth,
-      allowSelfSignedCertificates: allowSelfSignedCertificates,
       customCertificatePath: customCertificatePath,
       clientCertificatePath: clientCertificatePath,
       clientCertificatePassword: clientCertificatePassword,
@@ -239,6 +244,12 @@ class AuthProvider extends ChangeNotifier {
 
   String _formatError(dynamic error) {
     final errorString = error.toString();
+    if (errorString.contains(SubsonicService.untrustedCertificate)) {
+      return SubsonicService.untrustedCertificate;
+    }
+    if (errorString.contains(SubsonicService.httpsRequired)) {
+      return SubsonicService.httpsRequired;
+    }
     if (errorString.contains('SocketException') ||
         errorString.contains('Connection refused') ||
         errorString.contains('Connection failed') ||
@@ -250,12 +261,12 @@ class AuthProvider extends ChangeNotifier {
         errorString.contains('CERT_') ||
         errorString.contains('certificate') ||
         errorString.contains('Client Certificate')) {
-      return 'Certificate or TLS error. Check your custom CA or client certificate file and password.';
+      return SubsonicService.untrustedCertificate;
     }
     if (errorString.contains('HandshakeException') ||
         errorString.contains('CERTIFICATE_VERIFY_FAILED') ||
         errorString.contains('SSL certificate')) {
-      return 'SSL certificate error. Enable "Allow Self-Signed Certificates" for custom CA servers.';
+      return SubsonicService.untrustedCertificate;
     }
     if (errorString.contains('TimeoutException') ||
         errorString.contains('timed out')) {

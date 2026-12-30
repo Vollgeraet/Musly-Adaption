@@ -9,6 +9,7 @@ import 'package:musly/models/server_config.dart';
 import 'package:musly/providers/auth_provider.dart';
 import 'package:musly/providers/player_provider.dart';
 import 'package:musly/providers/library_provider.dart';
+import 'package:musly/services/certificate_store.dart';
 import 'package:musly/services/local_music_service.dart';
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/l10n/app_localizations.dart';
@@ -47,7 +48,6 @@ class _AddServerScreenState extends State<AddServerScreen> {
 
   bool _obscurePassword = true;
   bool _obscureTagEditorKey = true;
-  bool _allowSelfSigned = false;
   bool _useLegacyAuth = false;
   bool _showAdvanced = false;
   String? _customCertPath;
@@ -73,7 +73,6 @@ class _AddServerScreenState extends State<AddServerScreen> {
     _tagEditorApiKeyController.text = c.tagEditorApiKey ?? '';
     _userController.text = c.username;
     _passController.text = c.password;
-    _allowSelfSigned = c.allowSelfSignedCertificates;
     _useLegacyAuth = c.useLegacyAuth;
     _customCertPath = c.customCertificatePath;
     _customCertName = _customCertPath?.split(RegExp(r'[\\/]')).last;
@@ -107,7 +106,6 @@ class _AddServerScreenState extends State<AddServerScreen> {
       username: _userController.text.trim(),
       password: _passController.text,
       useLegacyAuth: _useLegacyAuth,
-      allowSelfSignedCertificates: _allowSelfSigned,
       selectedMusicFolderIds: base.selectedMusicFolderIds,
       serverType: base.serverType,
       serverVersion: base.serverVersion,
@@ -243,11 +241,15 @@ class _AddServerScreenState extends State<AddServerScreen> {
       );
       if (result.isNotEmpty && result.first.path != null) {
         if (!mounted) return;
+        final path = await CertificateStore.import(result.first.path!);
+        if (!mounted) return;
         setState(() {
-          _customCertPath = result.first.path;
+          _customCertPath = path;
           _customCertName = result.first.name;
         });
       }
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _errorMessage = e.message);
     } catch (e) {
       debugPrint('Error picking certificate: $e');
     }
@@ -270,6 +272,10 @@ class _AddServerScreenState extends State<AddServerScreen> {
       debugPrint('Error picking client certificate: $e');
     }
   }
+
+  String? _httpsOnly(String? url) => ServerConfig.isPlainHttp(url)
+      ? 'Die Adresse muss mit https:// beginnen'
+      : null;
 
   bool _isRemoteInsecureHttp(String url) {
     final trimmed = url.trim().toLowerCase();
@@ -395,7 +401,6 @@ class _AddServerScreenState extends State<AddServerScreen> {
         tagEditorApiKey: _tagEditorApiKeyController.text.trim().isNotEmpty
             ? _tagEditorApiKeyController.text.trim()
             : null,
-        allowSelfSignedCertificates: _allowSelfSigned,
         useLegacyAuth: _useLegacyAuth,
         customCertificatePath: _customCertPath,
         clientCertificatePath: _clientCertPath,
@@ -1049,7 +1054,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 if (v == null || v.trim().isEmpty) {
                   return AppLocalizations.of(context)!.serverUrlRequired;
                 }
-                return null;
+                return isJellyfin ? null : _httpsOnly(v);
               },
               decoration: InputDecoration(
                 labelText: AppLocalizations.of(context)!.serverUrlRequired,
@@ -1099,9 +1104,10 @@ class _AddServerScreenState extends State<AddServerScreen> {
             TextFormField(
               controller: _lanUrlController,
               keyboardType: TextInputType.url,
+              validator: isJellyfin ? null : _httpsOnly,
               decoration: InputDecoration(
                 labelText: AppLocalizations.of(context)!.lanServerUrlOptional,
-                hintText: 'e.g. http://192.168.1.5:4533',
+                hintText: 'e.g. https://music.internal',
                 prefixIcon: const Icon(CupertinoIcons.wifi),
                 filled: true,
                 fillColor:
@@ -1119,7 +1125,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
               validator: (v) => (v ?? '').trim().isEmpty &&
                       _tagEditorApiKeyController.text.trim().isNotEmpty
                   ? 'URL fehlt'
-                  : null,
+                  : _httpsOnly(v),
               decoration: InputDecoration(
                 labelText: 'Tag-Editor-URL (optional)',
                 hintText: 'e.g. https://tag-api.internal',
@@ -1265,18 +1271,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 ),
                 child: Column(
                   children: [
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(l10n.allowSelfSignedCerts,
-                          style: const TextStyle(fontSize: 13)),
-                      subtitle: Text(l10n.allowSelfSignedCertificatesSubtitle,
-                          style: const TextStyle(fontSize: 11)),
-                      value: _allowSelfSigned,
-                      onChanged: (v) => setState(() => _allowSelfSigned = v),
-                    ),
                     if (!isJellyfin) ...[
-                      const Divider(height: 12),
                       SwitchListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
@@ -1287,17 +1282,19 @@ class _AddServerScreenState extends State<AddServerScreen> {
                         value: _useLegacyAuth,
                         onChanged: (v) => setState(() => _useLegacyAuth = v),
                       ),
+                      const Divider(height: 12),
                     ],
-                    const Divider(height: 12),
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(
-                        _customCertName ?? l10n.customTlsCertificate,
+                        _customCertName ?? 'Eigene Root-CA',
                         style: const TextStyle(fontSize: 13),
                       ),
-                      subtitle: Text(l10n.certificateFileSubtitle,
-                          style: const TextStyle(fontSize: 11)),
+                      subtitle: const Text(
+                          'Außer dem System vertraut Musly nur diesem '
+                          'Stammzertifikat (.crt, .pem, .cer)',
+                          style: TextStyle(fontSize: 11)),
                       trailing: _certButtons(
                         isSet: _customCertPath != null,
                         onPick: _pickCustomCertificate,

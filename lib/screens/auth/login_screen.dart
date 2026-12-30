@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/models/server_config.dart';
 import 'package:musly/providers/auth_provider.dart';
+import 'package:musly/services/certificate_store.dart';
 import 'package:musly/services/local_music_service.dart';
 import 'package:musly/services/storage_service.dart';
 import 'package:musly/theme/app_theme.dart';
@@ -39,7 +40,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _usernameFocusNode = FocusNode();
   final _passwordFocusNode = FocusNode();
   bool _useLegacyAuth = false;
-  bool _allowSelfSignedCertificates = false;
   bool _obscurePassword = true;
   bool _showAdvancedOptions = false;
   String _serverFamily = 'subsonic';
@@ -133,9 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
       case _LoginErrorType.ssl:
         icon = CupertinoIcons.lock_slash;
         color = const Color(0xFFFF9500);
-        if (!_allowSelfSignedCertificates) {
-          hint = 'Try enabling "Allow Self-Signed Certificates" below.';
-        }
+        hint = null;
       case _LoginErrorType.credentials:
         icon = CupertinoIcons.person_badge_minus;
         color = AppTheme.brandRed;
@@ -229,21 +227,14 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
             if (type == _LoginErrorType.ssl &&
-                !_allowSelfSignedCertificates) ...[
+                _customCertificatePath == null) ...[
               const SizedBox(height: 10),
               Padding(
                 padding: const EdgeInsets.only(left: 30),
                 child: GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _allowSelfSignedCertificates = true;
-                      _loginError = null;
-                    });
-                  },
+                  onTap: _pickCertificateFile,
                   child: Text(
-                    Platform.isIOS || Platform.isAndroid
-                        ? 'Tap to enable self-signed certificates'
-                        : 'Click to enable self-signed certificates',
+                    'Root-CA auswählen',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: color,
                       fontWeight: FontWeight.w600,
@@ -327,13 +318,18 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
-        allowedExtensions: ['pem', 'crt', 'cer', 'p12', 'pfx', 'der'],
+        allowedExtensions: ['pem', 'crt', 'cer', 'der'],
         dialogTitle: 'Select TLS/SSL Certificate',
       );
 
       if (result.isNotEmpty && result.first.path != null) {
-          _customCertificatePath = result.first.path;
+        final path = await CertificateStore.import(result.first.path!);
+        if (!mounted) return;
+        setState(() {
+          _customCertificatePath = path;
           _customCertificateName = result.first.name;
+          _loginError = null;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -379,7 +375,6 @@ class _LoginScreenState extends State<LoginScreen> {
       username: _usernameController.text.trim(),
       password: _passwordController.text,
       useLegacyAuth: _useLegacyAuth,
-      allowSelfSignedCertificates: _allowSelfSignedCertificates,
       customCertificatePath: _customCertificatePath,
       clientCertificatePath: _clientCertificatePath,
       clientCertificatePassword: _clientCertPasswordController.text.isEmpty
@@ -873,36 +868,6 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                       if (_serverFamily == 'subsonic' ||
                           _serverFamily == 'jellyfin') ...[
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            CupertinoSwitch(
-                              value: _allowSelfSignedCertificates,
-                              activeTrackColor: theme.colorScheme.primary,
-                              onChanged: (value) {
-                                setState(() {
-                                  _allowSelfSignedCertificates = value;
-                                });
-                              },
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Allow Self-Signed Certificates',
-                                    style: theme.textTheme.bodyMedium,
-                                  ),
-                                  Text(
-                                    'For servers with custom TLS/SSL certificates',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
                         const SizedBox(height: 24),
                         InkWell(
                           onTap: () {

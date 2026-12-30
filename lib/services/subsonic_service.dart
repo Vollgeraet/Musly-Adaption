@@ -9,11 +9,12 @@ import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 import 'jellyfin_service.dart';
 import 'youtube_service.dart';
-import 'storage_service.dart';
 import 'lrclib_service.dart';
 import 'library_database_service.dart';
 import 'ytdlp_service.dart';
 import 'advanced_settings.dart';
+import 'certificate_store.dart';
+import 'subsonic_auth.dart';
 
 class PingResult {
   final bool success;
@@ -97,12 +98,19 @@ class SubsonicService {
     );
   }
 
+  static const httpsRequired =
+      'Musly meldet sich nur verschlüsselt an. Die Adresse muss mit https:// beginnen.';
+  static const untrustedCertificate =
+      'Musly vertraut dem Zertifikat des Servers nicht. Wähle beim Server unter '
+      '„Advanced Security & TLS Settings“ deine Root-CA aus.';
+
   String? _activeBaseUrl;
   String get activeBaseUrl => _activeBaseUrl ?? _config?.normalizedUrl ?? '';
 
   Future<void> configure(ServerConfig config) async {
     _config = config;
     _activeBaseUrl = config.normalizedUrl;
+    SubsonicAuth.clear();
     if (config.isJellyfin) {
       _jellyfin ??= JellyfinService();
       _jellyfin!.configure(config);
@@ -116,22 +124,20 @@ class SubsonicService {
       _youtube?.dispose();
       _youtube = null;
       await _configureCertificateValidation(
-        config.allowSelfSignedCertificates,
         customCertPath: config.customCertificatePath,
         clientCertPath: config.clientCertificatePath,
         clientCertPassword: config.clientCertificatePassword,
       );
 
+      SubsonicAuth.configure(
+          [config.normalizedUrl, config.normalizedLanUrl], _getAuthParams);
+
       if (config.lanUrl != null && config.lanUrl!.trim().isNotEmpty) {
         final lanNormalized = config.normalizedLanUrl;
         if (lanNormalized != null) {
           try {
-            final authParams = _getAuthParams();
-            final q = authParams.entries
-                .map((e) =>
-                    '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
-                .join('&');
-            final pingUrl = '$lanNormalized/rest/ping?$q';
+            final pingUrl = '$lanNormalized/rest/ping?v=$_apiVersion'
+                '&c=$_clientName&f=json';
             final resp =
                 await _dio.get(pingUrl).timeout(const Duration(seconds: 3));
             if (resp.statusCode == 200) {
@@ -148,8 +154,6 @@ class SubsonicService {
       }
     }
 
-    _clientSalt = await StorageService().getOrCreateSubsonicSalt();
-    _stableAuthParams = null;
   }
 
   bool get isYoutube => _youtube != null;
@@ -175,7 +179,6 @@ class SubsonicService {
   // dauerhaft ohne die CA. Deshalb: ein gemeinsamer SecurityContext, der in
   // main() installiert wird und dem die CA nachträglich hinzugefügt wird.
   static SecurityContext? _sharedTlsContext;
-  static final Set<String> _lenientHosts = <String>{};
 
   static void installEarlyTlsOverrides() {
     HttpOverrides.global = _TlsHttpOverrides(_createSharedClient);
@@ -192,8 +195,6 @@ class SubsonicService {
       final client = ctx != null ? HttpClient(context: ctx) : HttpClient();
       client.connectionTimeout = const Duration(seconds: 15);
       client.idleTimeout = const Duration(seconds: 15);
-      client.badCertificateCallback =
-          (cert, host, port) => _lenientHosts.contains(host.toLowerCase());
       return client;
     }, _RealHttpOverrides());
   }
@@ -202,7 +203,6 @@ class SubsonicService {
     Uint8List? serverCert,
     Uint8List? clientCert,
     String? clientPassword,
-    Iterable<String?> lenientHosts = const [],
   }) {
     if (_sharedTlsContext == null) {
       try {
@@ -230,16 +230,12 @@ class SubsonicService {
         }
       }
     }
-    _lenientHosts
-      ..clear()
-      ..addAll(lenientHosts
-          .whereType<String>()
-          .where((h) => h.isNotEmpty)
-          .map((h) => h.toLowerCase()));
   }
 
-  Future<void> _configureCertificateValidation(
-    bool allowSelfSigned, {
+  /// 1.39.0: Es gibt keine Ausnahme für beliebige selbst signierte
+  /// Zertifikate mehr. Vertraut wird den Stammzertifikaten des Systems und der
+  /// ausgewählten Root-CA.
+  Future<void> _configureCertificateValidation({
     String? customCertPath,
     String? clientCertPath,
     String? clientCertPassword,
@@ -253,7 +249,7 @@ class SubsonicService {
         customCertPath != null && customCertPath.isNotEmpty;
     final hasClientCert = clientCertPath != null && clientCertPath.isNotEmpty;
 
-    if (hasCustomServerCert || allowSelfSigned || hasClientCert) {
+    if (hasCustomServerCert || hasClientCert) {
       Uint8List? customServerCertBytes;
       Uint8List? clientCertBytes;
 
@@ -261,7 +257,8 @@ class SubsonicService {
         try {
           final file = File(customCertPath);
           if (await file.exists()) {
-            customServerCertBytes = await file.readAsBytes();
+            customServerCertBytes =
+                CertificateStore.toPem(await file.readAsBytes());
           }
         } catch (e) {
           debugPrint('Failed to load custom server certificate: $e');
@@ -279,29 +276,10 @@ class SubsonicService {
         }
       }
 
-      String? targetHost;
-      try {
-        if (_config != null && _config!.serverUrl.isNotEmpty) {
-          targetHost = Uri.tryParse(_config!.normalizedUrl)?.host;
-        }
-      } catch (_) {}
-
-      // Der Tag-Editor-Dienst (eigene Subdomain, gleiche eigene CA) braucht
-      // dieselbe Ausnahme wie der Hauptserver - sonst scheitert der
-      // TLS-Handshake, weil Dart nutzerinstallierten CAs nicht vertraut.
-      String? tagEditorHost;
-      try {
-        final tagUrl = _config?.normalizedTagEditorUrl;
-        if (tagUrl != null) {
-          tagEditorHost = Uri.tryParse(tagUrl)?.host;
-        }
-      } catch (_) {}
-
       _registerSharedTls(
         serverCert: customServerCertBytes,
         clientCert: clientCertBytes,
         clientPassword: clientCertPassword,
-        lenientHosts: allowSelfSigned ? [targetHost, tagEditorHost] : const [],
       );
 
       HttpClient createClient() {
@@ -311,18 +289,6 @@ class SubsonicService {
                 (context != null) ? HttpClient(context: context) : HttpClient();
             client.connectionTimeout = const Duration(seconds: 15);
             client.idleTimeout = const Duration(seconds: 15);
-            if (allowSelfSigned) {
-              client.badCertificateCallback = (cert, host, port) {
-                final h = host.toLowerCase();
-                final isMainServer = targetHost != null &&
-                    targetHost.isNotEmpty &&
-                    h == targetHost.toLowerCase();
-                final isTagEditor = tagEditorHost != null &&
-                    tagEditorHost.isNotEmpty &&
-                    h == tagEditorHost.toLowerCase();
-                return isMainServer || isTagEditor;
-              };
-            }
             return client;
           }, _RealHttpOverrides());
         }
@@ -377,9 +343,8 @@ class SubsonicService {
       HttpOverrides.global = _TlsHttpOverrides(createClient);
 
       (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient =
-          createClient;
+          () => SubsonicHttpClient(createClient());
     } else {
-      _lenientHosts.clear();
       HttpOverrides.global = _TlsHttpOverrides(_createSharedClient);
     }
   }
@@ -388,14 +353,19 @@ class SubsonicService {
 
   bool get isConfigured => _config != null && _config!.isValid;
 
+  /// Angaben, die in jeder Adresse stehen dürfen.
+  static const _publicParams = {
+    'v': _apiVersion,
+    'c': _clientName,
+    'f': 'json',
+  };
+
+  /// 1.39.0: Nur für [SubsonicAuth], kommt nie in eine Adresse.
   Map<String, String> _getAuthParams() {
     if (_config == null) throw Exception('Server not configured');
 
     final params = <String, String>{
       'u': _config!.username,
-      'v': _apiVersion,
-      'c': _clientName,
-      'f': 'json',
     };
 
     if (_config!.useLegacyAuth) {
@@ -411,36 +381,10 @@ class SubsonicService {
     return params;
   }
 
-  Map<String, String>? _stableAuthParams;
-  String? _clientSalt;
-
-  void _ensureStableAuthParams() {
-    if (_stableAuthParams != null) return;
-    if (_config == null) return;
-
-    final params = <String, String>{
-      'u': _config!.username,
-      'v': _apiVersion,
-      'c': _clientName,
-      'f': 'json',
-    };
-
-    if (_config!.useLegacyAuth) {
-      params['p'] = _config!.password;
-    } else {
-      final salt = _clientSalt ?? 'fallback_salt';
-      final token =
-          md5.convert(utf8.encode('${_config!.password}$salt')).toString();
-      params['t'] = token;
-      params['s'] = salt;
-    }
-    _stableAuthParams = params;
-  }
-
   String _buildUrl(String endpoint, [Map<String, String>? extraParams]) {
     if (_config == null) throw Exception('Server not configured');
 
-    final params = _getAuthParams();
+    final params = Map<String, String>.of(_publicParams);
     if (extraParams != null) {
       params.addAll(extraParams);
     }
@@ -843,8 +787,7 @@ class SubsonicService {
           if (cause.contains('HandshakeException') ||
               cause.contains('CERTIFICATE_VERIFY_FAILED') ||
               cause.contains('SSL')) {
-            throw Exception(
-                'SSL certificate error. Enable "Allow Self-Signed Certificates" for custom CA servers.');
+            throw Exception(untrustedCertificate);
           }
           throw Exception(
               'Cannot connect to server. Check the URL and your internet connection.');
@@ -862,6 +805,10 @@ class SubsonicService {
           }
           throw Exception('Request failed (HTTP $status).');
         default:
+          if (e.type == DioExceptionType.badCertificate ||
+              e.error is TlsException) {
+            throw Exception(untrustedCertificate);
+          }
           throw Exception('Network error. Check your connection.');
       }
     }
@@ -879,6 +826,9 @@ class SubsonicService {
   Future<PingResult> pingWithError() async {
     if (_jellyfin != null) return _jellyfin!.pingWithError();
     if (_youtube != null) return _youtube!.pingWithError();
+    if (!activeBaseUrl.startsWith('https://')) {
+      return PingResult(success: false, error: httpsRequired);
+    }
     try {
       final response = await _request('ping');
       String? type = response['type'] as String?;
@@ -950,11 +900,8 @@ class SubsonicService {
     if (coverArt.startsWith('http://') || coverArt.startsWith('https://')) {
       return coverArt;
     }
-    _ensureStableAuthParams();
 
-    final params = Map<String, String>.from(
-      _stableAuthParams ?? _getAuthParams(),
-    );
+    final params = Map<String, String>.of(_publicParams);
     params['id'] = coverArt;
     if (size > 0) {
       params['size'] = size.toString();
@@ -1818,7 +1765,8 @@ class _TlsHttpOverrides extends HttpOverrides {
   _TlsHttpOverrides(this._factory);
 
   @override
-  HttpClient createHttpClient(SecurityContext? context) => _factory();
+  HttpClient createHttpClient(SecurityContext? context) =>
+      SubsonicHttpClient(_factory());
 }
 
 class _RealHttpOverrides extends HttpOverrides {}

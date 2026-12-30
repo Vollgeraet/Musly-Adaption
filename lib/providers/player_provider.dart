@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/models.dart';
+import '../services/subsonic_auth.dart';
 import '../services/subsonic_service.dart';
 import '../services/offline_service.dart';
 import '../services/windows_system_service.dart';
@@ -2810,11 +2811,12 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
         final playUrl = song.isLocal == true && song.path != null
             ? Uri.file(song.path!).toString()
-            : await _subsonicService.resolveStreamUrlAsync(song);
+            : SubsonicAuth.forExternalDevice(
+                await _subsonicService.resolveStreamUrlAsync(song));
         final coverUrl = song.isLocal == true && song.coverArt != null
             ? song.coverArt!
-            : _subsonicService.getCoverArtUrl(song.coverArt ?? song.id,
-                size: 800);
+            : SubsonicAuth.forExternalDevice(_subsonicService
+                .getCoverArtUrl(song.coverArt ?? song.id, size: 800));
         final mimeType =
             song.contentType ?? UpnpService.mimeTypeFromSuffix(song.suffix);
 
@@ -2875,7 +2877,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
         final playUrl = song.isLocal == true && song.path != null
             ? Uri.file(song.path!).toString()
-            : await _subsonicService.resolveStreamUrlAsync(song);
+            : SubsonicAuth.forExternalDevice(
+                await _subsonicService.resolveStreamUrlAsync(song));
         if (superseded()) return;
 
         try {
@@ -2887,7 +2890,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
             artist: song.artist ?? 'Unknown Artist',
             album: song.album,
             albumArtUrl: song.coverArt != null
-                ? _subsonicService.getCoverArtUrl(song.coverArt, size: 800)
+                ? SubsonicAuth.forExternalDevice(_subsonicService
+                    .getCoverArtUrl(song.coverArt, size: 800))
                 : null,
             durationSecs: song.duration,
             contentType: mimeType,
@@ -4640,7 +4644,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final nextUrl = nextSong.isLocal == true && nextSong.path != null
           ? Uri.file(nextSong.path!).toString()
-          : await _subsonicService.resolveStreamUrlAsync(nextSong);
+          : SubsonicAuth.forExternalDevice(
+              await _subsonicService.resolveStreamUrlAsync(nextSong));
       final mimeType = nextSong.contentType ??
           UpnpService.mimeTypeFromSuffix(nextSong.suffix);
       await _upnpService.setNextUri(
@@ -4649,7 +4654,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
         artist: nextSong.artist ?? 'Unknown Artist',
         album: nextSong.album,
         albumArtUrl: nextSong.coverArt != null
-            ? _subsonicService.getCoverArtUrl(nextSong.coverArt, size: 800)
+            ? SubsonicAuth.forExternalDevice(_subsonicService
+                .getCoverArtUrl(nextSong.coverArt, size: 800))
             : null,
         durationSecs: nextSong.duration,
         contentType: mimeType,
@@ -4799,15 +4805,19 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
 
     if (lastSong == null) return;
 
-    final playUrl = lastSong.isLocal == true && lastSong.path != null
-        ? Uri.file(lastSong.path!).toString()
-        : _offlineService.getPlayableUrl(lastSong, _subsonicService);
-
     _isLoading = true;
     notifyListeners();
 
     try {
-      await _audioPlayer.setUrl(playUrl);
+      // 1.39.0: Androids Player kennt weder die Root-CA noch die Anmeldung.
+      final offlinePath = _offlineService.getLocalPath(lastSong.id);
+      if (lastSong.isLocal == true && lastSong.path != null) {
+        await _audioPlayer.setUrl(Uri.file(lastSong.path!).toString());
+      } else if (offlinePath != null) {
+        await _audioPlayer.setUrl('file://$offlinePath');
+      } else {
+        await _audioPlayer.setAudioSource(await _streamSource(lastSong));
+      }
       _position = lastPosition;
       await _audioPlayer.seek(lastPosition);
     } catch (e) {
