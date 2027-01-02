@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:musly/theme/app_theme.dart';
 import 'package:musly/widgets/common/song_more_icon.dart';
-import 'package:musly/widgets/common/musicolet_menu.dart';
 import 'package:musly/widgets/now_playing/cover_blur_background.dart';
 import 'package:musly/widgets/now_playing/album_art_view.dart';
 import 'package:musly/widgets/now_playing/marquee_text.dart';
@@ -28,6 +27,7 @@ import 'package:musly/l10n/app_localizations.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/widgets/now_playing/lyrics_tools.dart';
+import 'package:musly/widgets/now_playing/ab_repeat_bar.dart';
 import 'package:musly/widgets/modals/song_info_modal.dart';
 import 'equalizer_screen.dart';
 import 'package:musly/utils/context_extensions.dart';
@@ -1275,7 +1275,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
                 ),
               ),
               // v139: A-B-Wiederholung – Leiste zwischen Cover und Titel.
-              if (provider.abVisible) _AbRepeatBar(provider: provider),
+              if (provider.abVisible) AbRepeatBar(provider: provider),
               _buildLiveLyricPill(provider, accentColor, isSmall: isSmall),
               const SizedBox(height: 10),
               // v48: Abstand Albumzeile -> Aktionsreihe 10 px kleiner
@@ -1355,81 +1355,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> {
     );
   }
 }
-
-/// v139: Leiste der A-B-Wiederholung (über die ganze Breite, Grau der
-/// Navigationsleiste): Symbol (verwirft A/B), Felder A – B, X (schließt).
-class _AbRepeatBar extends StatelessWidget {
-  final PlayerProvider provider;
-  const _AbRepeatBar({required this.provider});
-
-  static String _fmt(Duration d) {
-    final m = d.inMinutes;
-    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
-    return '$m:$s';
-  }
-
-  Widget _field(String label, Duration? value, VoidCallback onTap) {
-    return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          height: 35,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF3D3D3D), width: 1),
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Text(
-            value == null ? label : _fmt(value),
-            style: const TextStyle(color: Color(0xFFBBBBBB), fontSize: 16),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const grey = Color(0xFF8A8A8A);
-    return Container(
-      height: 46,
-      color: AppTheme.navBarDark,
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'A-B-Werte verwerfen',
-            onPressed: provider.clearAbRepeat,
-            icon: const AbRepeatIcon(size: 22, color: grey),
-          ),
-          const SizedBox(width: 2),
-          SizedBox(
-            width: 210,
-            child: Row(
-              children: [
-                _field('A', provider.abA, provider.setAbA),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text('-',
-                      style: TextStyle(color: grey, fontSize: 16)),
-                ),
-                _field('B', provider.abB, provider.setAbB),
-              ],
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            tooltip: 'A-B-Wiederholung schließen',
-            onPressed: provider.closeAbRepeat,
-            icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 
 /// v179: Ziehen nach unten = vorheriger, nach oben = nächster Titel. Der
 /// Inhalt folgt dem Finger; im frei werdenden Streifen steht mittig

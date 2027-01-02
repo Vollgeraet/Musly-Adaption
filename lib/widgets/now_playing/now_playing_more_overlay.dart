@@ -7,6 +7,7 @@ import '../../screens/media/tag_editor_screen.dart';
 import '../../screens/player/audio_cutter_screen.dart';
 import '../../screens/player/now_playing_settings_screen.dart';
 import '../../services/subsonic_service.dart';
+import '../../utils/navigation_helper.dart';
 import '../../utils/song_menu_actions.dart';
 import '../common/floating_panel.dart';
 import '../common/musicolet_menu.dart';
@@ -159,19 +160,22 @@ class NowPlayingMoreOverlay extends StatelessWidget {
             MusicoletMenuRow(
               icon: Icons.usb_rounded, // 1.26.0
               title: 'Bitgenaue Audiowiedergabe über USB-DAC',
+              enabled: !NavigationHelper.isDesktop, // 1.40.1: nur Android
               onTap: () {
                 close();
                 UsbDacDialog.show(context);
               },
             ),
-            MusicoletMenuRow(
-              icon: Icons.tune_rounded,
-              title: 'Anzeigen/verstecken/anpassen',
-              onTap: () {
-                close();
-                NowPlayingSettingsScreen.open(context); // v146
-              },
-            ),
+            // Gilt nur für die Vollbild-Ansicht, die es am PC nicht gibt.
+            if (!NavigationHelper.isDesktop)
+              MusicoletMenuRow(
+                icon: Icons.tune_rounded,
+                title: 'Anzeigen/verstecken/anpassen',
+                onTap: () {
+                  close();
+                  NowPlayingSettingsScreen.open(context); // v146
+                },
+              ),
           ],
         ),
       ),

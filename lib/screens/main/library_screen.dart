@@ -19,7 +19,6 @@ import 'package:musly/screens/auth/add_server_screen.dart';
 import 'package:musly/l10n/app_localizations.dart';
 import 'package:musly/services/offline_service.dart';
 import 'package:musly/widgets/common/playlist_artwork.dart';
-import 'package:musly/screens/settings/settings_screen.dart';
 import 'package:musly/models/playlist.dart';
 import 'package:musly/models/album.dart';
 import 'package:musly/models/artist.dart';
@@ -563,8 +562,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         color: isDark ? Colors.white : Colors.black87,
                         size: 22),
                     tooltip: AppLocalizations.of(context)!.settings,
-                    onPressed: () =>
-                        NavigationHelper.push(context, const SettingsScreen()),
+                    onPressed: () => NavigationHelper.openSettings(context),
                   ),
                   if (_isDesktop) const SizedBox(width: 12),
                 ],

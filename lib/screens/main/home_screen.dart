@@ -17,7 +17,6 @@ import 'package:musly/screens/detail/playlist_screen.dart';
 import 'package:musly/screens/detail/artist_screen.dart';
 import 'package:musly/screens/media/song_collection_screen.dart';
 import 'package:musly/screens/media/favorites_screen.dart';
-import 'package:musly/screens/settings/settings_screen.dart';
 import 'package:musly/screens/wrapped/wrapped_screen.dart';
 import 'package:musly/services/wrapped_service.dart';
 import 'package:musly/l10n/app_localizations.dart';
@@ -144,8 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     size: 22,
                   ),
                   tooltip: AppLocalizations.of(context)!.settings,
-                  onPressed: () =>
-                      NavigationHelper.push(context, const SettingsScreen()),
+                  onPressed: () => NavigationHelper.openSettings(context),
                 ),
                 if (isDesktop) const SizedBox(width: 12),
               ],

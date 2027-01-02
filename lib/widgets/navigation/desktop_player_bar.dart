@@ -7,7 +7,13 @@ import 'package:musly/providers/player_provider.dart';
 import 'package:musly/widgets/common/album_artwork.dart';
 import 'package:musly/widgets/common/multi_artist_widget.dart';
 import 'package:musly/utils/navigation_helper.dart';
+import 'package:musly/utils/song_menu_actions.dart';
 import 'package:musly/screens/connect/connect_devices_modal.dart';
+import 'package:musly/widgets/common/song_more_icon.dart';
+import 'package:musly/widgets/modals/song_info_modal.dart';
+import 'package:musly/widgets/now_playing/ab_repeat_bar.dart';
+import 'package:musly/widgets/now_playing/now_playing_more_overlay.dart';
+import 'package:musly/widgets/now_playing/repeat_mode_menu.dart';
 
 class DesktopPlayerBar extends StatefulWidget {
   final GlobalKey<NavigatorState>? navigatorKey;
@@ -33,7 +39,19 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
 
         if (currentSong == null) return const SizedBox.shrink();
 
-        return _buildSongBar(context, currentSong);
+        // 1.40.1: A-B-Wiederholung wie im Player am Handy.
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Selector<PlayerProvider, (bool, Duration?, Duration?)>(
+              selector: (_, p) => (p.abVisible, p.abA, p.abB),
+              builder: (context, ab, _) => ab.$1
+                  ? AbRepeatBar(provider: context.read<PlayerProvider>())
+                  : const SizedBox.shrink(),
+            ),
+            _buildSongBar(context, currentSong),
+          ],
+        );
       },
     );
   }
@@ -63,8 +81,11 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                       end: Alignment.bottomRight,
                     ),
                   ),
-                  child: const Icon(Icons.radio_rounded,
-                      color: Colors.white, size: 28),
+                  child: const Icon(
+                    Icons.radio_rounded,
+                    color: Colors.white,
+                    size: 28,
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -96,7 +117,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                                   color: const Color(0xFFFA243C)
                                       .withValues(alpha: 0.5),
                                   blurRadius: 4,
-                                )
+                                ),
                               ],
                             ),
                           ),
@@ -169,17 +190,12 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
       padding: const EdgeInsets.symmetric(horizontal: 24),
       decoration: const BoxDecoration(
         color: Color(0xFF181818),
-        border: Border(
-          top: BorderSide(
-            color: Color(0xFF282828),
-            width: 1,
-          ),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFF282828), width: 1)),
       ),
       child: Row(
         children: [
           Expanded(
-            flex: 3,
+            flex: 4,
             child: Row(
               children: [
                 AlbumArtwork(
@@ -218,29 +234,44 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                     ],
                   ),
                 ),
+                const SizedBox(width: 6),
                 Selector<PlayerProvider, bool>(
                   selector: (_, p) => p.currentSong?.starred == true,
                   builder: (context, isStarred, _) {
-                    return IconButton(
-                      icon: Icon(
-                        isStarred
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        size: 18,
-                        color: isStarred
-                            ? const Color(0xFFFA243C)
-                            : const Color(0xFF6B7280),
-                      ),
-                      onPressed: () {
-                        Provider.of<PlayerProvider>(context, listen: false)
-                            .toggleFavorite();
-                      },
+                    final l10n = AppLocalizations.of(context)!;
+                    return _BarButton(
+                      icon: isStarred
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      active: isStarred,
                       tooltip: isStarred
-                          ? AppLocalizations.of(context)!.removeFromFavorites
-                          : AppLocalizations.of(context)!.addToFavorites,
-                      hoverColor: Colors.white.withValues(alpha: 0.1),
+                          ? l10n.removeFromFavorites
+                          : l10n.addToFavorites,
+                      onTap: context.read<PlayerProvider>().toggleFavorite,
                     );
                   },
+                ),
+                _BarButton(
+                  icon: Icons.playlist_add_rounded,
+                  tooltip: 'Zu Wiedergabelisten hinzufügen',
+                  onTap: () =>
+                      SongMenuActions.showPlaylistPicker(context, currentSong),
+                ),
+                _BarButton(
+                  iconWidget: const SongMoreIcon(
+                    size: 18,
+                    color: _BarButton.grey,
+                  ),
+                  tooltip: 'Mehr',
+                  onTap: () => NowPlayingMoreOverlay.show(
+                    context,
+                    currentSong,
+                    onShowLyrics: () {
+                      if (!NavigationHelper.isDesktopLyricsOpen.value) {
+                        NavigationHelper.toggleDesktopLyrics();
+                      }
+                    },
+                  ),
                 ),
               ],
             ),
@@ -257,7 +288,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
             ),
           ),
           Expanded(
-            flex: 3,
+            flex: 4,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerRight,
@@ -265,60 +296,36 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
+                  _BarButton(
+                    icon: Icons.info_outline_rounded,
+                    tooltip: 'Titelinfo',
+                    onTap: () => SongInfoModal.show(context, currentSong),
+                  ),
+                  const SizedBox(width: 4),
                   ValueListenableBuilder<bool>(
                     valueListenable: NavigationHelper.isDesktopLyricsOpen,
-                    builder: (context, isLyricsOpen, _) {
-                      return IconButton(
-                        icon: Icon(
-                          Icons.mic_rounded,
-                          size: 18,
-                          color: isLyricsOpen
-                              ? const Color(0xFFFA243C)
-                              : const Color(0xFF6B7280),
-                        ),
-                        tooltip: 'Lyrics',
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.all(6),
-                        constraints: const BoxConstraints(),
-                        hoverColor: Colors.white.withValues(alpha: 0.1),
-                        onPressed: NavigationHelper.toggleDesktopLyrics,
-                      );
-                    },
+                    builder: (context, isOpen, _) => _BarButton(
+                      icon: Icons.mic_rounded,
+                      active: isOpen,
+                      tooltip: AppLocalizations.of(context)!.lyrics,
+                      onTap: NavigationHelper.toggleDesktopLyrics,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   ValueListenableBuilder<bool>(
                     valueListenable: NavigationHelper.isDesktopQueueOpen,
-                    builder: (context, isQueueOpen, _) {
-                      return IconButton(
-                        icon: Icon(
-                          Icons.queue_music_rounded,
-                          size: 18,
-                          color: isQueueOpen
-                              ? const Color(0xFFFA243C)
-                              : const Color(0xFF6B7280),
-                        ),
-                        tooltip: isQueueOpen ? 'Hide Queue' : 'Queue',
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.all(6),
-                        constraints: const BoxConstraints(),
-                        hoverColor: Colors.white.withValues(alpha: 0.1),
-                        onPressed: NavigationHelper.toggleDesktopQueue,
-                      );
-                    },
+                    builder: (context, isOpen, _) => _BarButton(
+                      icon: Icons.queue_music_rounded,
+                      active: isOpen,
+                      tooltip: AppLocalizations.of(context)!.queue,
+                      onTap: NavigationHelper.toggleDesktopQueue,
+                    ),
                   ),
                   const SizedBox(width: 4),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.devices_other_rounded,
-                      size: 18,
-                      color: Color(0xFF6B7280),
-                    ),
+                  _BarButton(
+                    icon: Icons.devices_other_rounded,
                     tooltip: AppLocalizations.of(context)!.connectToDevice,
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.all(6),
-                    constraints: const BoxConstraints(),
-                    hoverColor: Colors.white.withValues(alpha: 0.1),
-                    onPressed: () => ConnectDevicesModal.show(context),
+                    onTap: () => ConnectDevicesModal.show(context),
                   ),
                   const SizedBox(width: 8),
                   const _VolumeControl(),
@@ -328,6 +335,40 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Kleiner Symbolknopf in der Player-Leiste.
+class _BarButton extends StatelessWidget {
+  static const grey = Color(0xFF9CA3AF);
+
+  final IconData? icon;
+  final Widget? iconWidget;
+  final bool active;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _BarButton({
+    this.icon,
+    this.iconWidget,
+    this.active = false,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon:
+          iconWidget ??
+          Icon(icon, size: 18, color: active ? const Color(0xFFFA243C) : grey),
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints(),
+      hoverColor: Colors.white.withValues(alpha: 0.1),
+      onPressed: onTap,
     );
   }
 }
@@ -437,19 +478,25 @@ class _PlayerControls extends StatelessWidget {
               hoverColor: Colors.white.withValues(alpha: 0.1),
             ),
             const SizedBox(width: 8),
-            IconButton(
-              icon: Icon(
-                repeatMode == RepeatMode.one
-                    ? Icons.repeat_one_rounded
-                    : Icons.repeat_rounded,
-                size: 18,
-                color: repeatMode != RepeatMode.off
-                    ? const Color(0xFFFA243C)
-                    : const Color(0xFFB3B3B3),
+            GestureDetector(
+              // 1.40.1: das ausführliche Wiederholungs-Menü vom Handy
+              onSecondaryTap: () => RepeatModeMenu.show(context, provider),
+              child: IconButton(
+                icon: Icon(
+                  repeatMode == RepeatMode.one
+                      ? Icons.repeat_one_rounded
+                      : Icons.repeat_rounded,
+                  size: 18,
+                  color: repeatMode != RepeatMode.off
+                      ? const Color(0xFFFA243C)
+                      : const Color(0xFFB3B3B3),
+                ),
+                onPressed: provider.toggleRepeat,
+                tooltip:
+                    '${AppLocalizations.of(context)!.enableRepeat}\n'
+                    'Rechtsklick: mehr Optionen',
+                hoverColor: Colors.white.withValues(alpha: 0.1),
               ),
-              onPressed: provider.toggleRepeat,
-              tooltip: AppLocalizations.of(context)!.enableRepeat,
-              hoverColor: Colors.white.withValues(alpha: 0.1),
             ),
           ],
         );
@@ -458,8 +505,16 @@ class _PlayerControls extends StatelessWidget {
   }
 }
 
-class _ProgressBar extends StatelessWidget {
+class _ProgressBar extends StatefulWidget {
   const _ProgressBar();
+
+  @override
+  State<_ProgressBar> createState() => _ProgressBarState();
+}
+
+class _ProgressBarState extends State<_ProgressBar> {
+  /// Stelle in ms, solange am Regler gezogen wird.
+  double? _drag;
 
   String _formatDuration(Duration duration) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
@@ -475,69 +530,80 @@ class _ProgressBar extends StatelessWidget {
       fontFamily: 'Inter',
     );
 
+    final provider = context.read<PlayerProvider>();
+    final stream = provider.positionStream;
+
+    // 1.40.1: Der Provider meldet nicht jede Sekunde eine Änderung, deshalb
+    // blieb die Leiste stehen. Die Position kommt aus ihrem eigenen Stream.
     return Selector<PlayerProvider, (Duration, Duration)>(
       selector: (_, p) => (p.position, p.duration),
-      builder: (context, data, _) {
-        final (position, duration) = data;
-        final provider = context.read<PlayerProvider>();
+      builder: (context, data, _) => StreamBuilder<Duration>(
+        stream: stream,
+        builder: (context, _) {
+          final duration = provider.duration;
+          final max = duration.inMilliseconds.toDouble();
+          final value = (_drag ?? provider.position.inMilliseconds.toDouble())
+              .clamp(0.0, max);
+          final position = Duration(milliseconds: value.round());
 
-        return ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 36,
-                child: Text(
-                  _formatDuration(position),
-                  style: timeStyle,
-                  textAlign: TextAlign.right,
+          return ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 36,
+                  child: Text(
+                    _formatDuration(position),
+                    style: timeStyle,
+                    textAlign: TextAlign.right,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 16,
-                  child: SliderTheme(
-                    data: SliderThemeData(
-                      trackHeight: 3.5,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 5,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 16,
+                    child: SliderTheme(
+                      data: SliderThemeData(
+                        trackHeight: 3.5,
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 5,
+                        ),
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 12,
+                        ),
+                        activeTrackColor: Colors.white,
+                        inactiveTrackColor: const Color(0xFF4A4A4A),
+                        thumbColor: Colors.white,
+                        overlayColor: Colors.white.withValues(alpha: 0.15),
                       ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 12,
+                      child: Slider(
+                        value: value,
+                        min: 0.0,
+                        max: max,
+                        onChanged: (v) => setState(() => _drag = v),
+                        // Erst beim Loslassen springen
+                        onChangeEnd: (v) {
+                          provider.seek(Duration(milliseconds: v.round()));
+                          setState(() => _drag = null);
+                        },
                       ),
-                      activeTrackColor: Colors.white,
-                      inactiveTrackColor: const Color(0xFF4A4A4A),
-                      thumbColor: Colors.white,
-                      overlayColor: Colors.white.withValues(alpha: 0.15),
-                    ),
-                    child: Slider(
-                      value: position.inMilliseconds.toDouble().clamp(
-                            0.0,
-                            duration.inMilliseconds.toDouble(),
-                          ),
-                      min: 0.0,
-                      max: duration.inMilliseconds.toDouble(),
-                      onChanged: (value) {
-                        provider.seek(Duration(milliseconds: value.round()));
-                      },
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 36,
-                child: Text(
-                  _formatDuration(duration),
-                  style: timeStyle,
-                  textAlign: TextAlign.left,
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 36,
+                  child: Text(
+                    _formatDuration(duration),
+                    style: timeStyle,
+                    textAlign: TextAlign.left,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -561,8 +627,8 @@ class _VolumeControl extends StatelessWidget {
                 isMuted
                     ? Icons.volume_off_rounded
                     : volume < 0.5
-                        ? Icons.volume_down_rounded
-                        : Icons.volume_up_rounded,
+                    ? Icons.volume_down_rounded
+                    : Icons.volume_up_rounded,
                 size: 18,
                 color: const Color(0xFF6B7280),
               ),

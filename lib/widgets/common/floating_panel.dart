@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+
+import '../../utils/navigation_helper.dart';
 
 /// Seitenabstand links/rechts in Bruchteilen der Bildschirmbreite
 /// (0.075 => Panel ist 85 % so breit wie der Bildschirm). Zentral
@@ -35,7 +39,8 @@ Future<T?> showFloatingPanel<T>(
     context: context,
     useRootNavigator: useRootNavigator,
     barrierLabel: 'Panel',
-    barrierDismissible: false,
+    // 1.40.1: Am PC gibt es keine Zurück-Taste; Klick daneben oder Esc.
+    barrierDismissible: NavigationHelper.isDesktop,
     barrierColor: Colors.black54,
     transitionDuration: fadeIn,
     transitionBuilder: fadeIn == Duration.zero
@@ -73,7 +78,9 @@ Future<T?> showFloatingPanel<T>(
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: size.height - topM - bottomM,
-              maxWidth: size.width - 2 * sideMargin,
+              maxWidth: NavigationHelper.isDesktop
+                  ? math.min(480, size.width - 2 * sideMargin)
+                  : size.width - 2 * sideMargin,
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(6),

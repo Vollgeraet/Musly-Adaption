@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -8,6 +9,7 @@ import '../screens/detail/genre_screen.dart';
 import '../screens/detail/playlist_screen.dart';
 import '../screens/media/album_collection_screen.dart';
 import '../screens/media/song_collection_screen.dart';
+import '../screens/settings/settings_screen.dart';
 
 class NavigationHelper {
   static final GlobalKey<NavigatorState> mobileNavigatorKey =
@@ -15,10 +17,12 @@ class NavigationHelper {
   static final GlobalKey<NavigatorState> desktopNavigatorKey =
       GlobalKey<NavigatorState>();
 
-  static final ValueNotifier<bool> isDesktopQueueOpen =
-      ValueNotifier<bool>(false);
-  static final ValueNotifier<bool> isDesktopLyricsOpen =
-      ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> isDesktopQueueOpen = ValueNotifier<bool>(
+    false,
+  );
+  static final ValueNotifier<bool> isDesktopLyricsOpen = ValueNotifier<bool>(
+    false,
+  );
 
   static void toggleDesktopQueue() {
     isDesktopQueueOpen.value = !isDesktopQueueOpen.value;
@@ -100,12 +104,15 @@ class NavigationHelper {
     final nav = navigatorKey.currentState;
     final route = MaterialPageRoute<T>(
       builder: (_) => page,
-      settings:
-          RouteSettings(name: page.runtimeType.toString(), arguments: page),
+      settings: RouteSettings(
+        name: page.runtimeType.toString(),
+        arguments: page,
+      ),
     );
 
-    final future =
-        nav != null ? nav.push<T>(route) : Navigator.of(context).push<T>(route);
+    final future = nav != null
+        ? nav.push<T>(route)
+        : Navigator.of(context).push<T>(route);
 
     return future.then((res) {
       if (_currentTopWidget == page) {
@@ -113,6 +120,48 @@ class NavigationHelper {
       }
       return res;
     });
+  }
+
+  /// 1.40.1: Seiten, die am PC höchstens einmal offen sind.
+  static final Map<String, Route<void>> _single = {};
+  static String? _lastSingle;
+  static int _lastSingleTime = 0;
+
+  /// Öffnet [page] im Inhaltsbereich am PC. Ist die Seite mit diesem [key]
+  /// schon offen, wird sie neu geladen, statt eine zweite darüberzulegen.
+  static void openSingle(String key, Widget page) {
+    final nav = desktopNavigatorKey.currentState;
+    if (nav == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final doubleClick = key == _lastSingle && now - _lastSingleTime < 400;
+    _lastSingle = key;
+    _lastSingleTime = now;
+    if (doubleClick) return;
+
+    final open = _single[key];
+    if (open != null && open.isActive) {
+      nav.popUntil((route) => route == open);
+      final route = PageRouteBuilder<void>(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, __, ___) => page,
+      );
+      _single[key] = route;
+      nav.pushReplacement<void, void>(route);
+    } else {
+      final route = MaterialPageRoute<void>(builder: (_) => page);
+      _single[key] = route;
+      nav.push<void>(route);
+    }
+    _currentTopWidget = null;
+  }
+
+  static void openSettings(BuildContext context) {
+    if (isDesktop) {
+      openSingle('settings', const SettingsScreen());
+    } else {
+      push<void>(context, const SettingsScreen());
+    }
   }
 
   static Future<T?> pushRoute<T>(BuildContext context, Route<T> route) {
@@ -153,6 +202,8 @@ class NavigationHelper {
   }
 
   static void switchToTab(int index) {
+    // 1.40.1: Am PC gibt es keinen Vollbild-Player, die Leiste unten reicht.
+    if (isDesktop && index == 1) return;
     // Wichtig: Wenn gerade ein Detail-Screen (z. B. eine Playlist) über
     // den globalen Navigator gepusht ist, liegt er ÜBER dem MainScreen
     // und verdeckt ihn komplett. Ohne diesen popUntil ändert sich zwar
@@ -178,15 +229,18 @@ class NavigationHelper {
 
     final nav = navigatorKey.currentState;
     final route = PageRouteBuilder<T>(
-      settings:
-          RouteSettings(name: page.runtimeType.toString(), arguments: page),
+      settings: RouteSettings(
+        name: page.runtimeType.toString(),
+        arguments: page,
+      ),
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
       pageBuilder: (_, __, ___) => page,
     );
 
-    final future =
-        nav != null ? nav.push<T>(route) : Navigator.of(context).push<T>(route);
+    final future = nav != null
+        ? nav.push<T>(route)
+        : Navigator.of(context).push<T>(route);
 
     return future.then((res) {
       if (_currentTopWidget == page) {

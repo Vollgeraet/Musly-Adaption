@@ -102,7 +102,11 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen> {
   // v127: Start mit dem zuletzt geöffneten Tab (sonst Bibliothek).
   int _currentIndex = () {
-    final t = PlayerUiSettingsService().startTab;
+    var t = PlayerUiSettingsService().startTab;
+    // 1.40.1: Am PC gibt es den Player-Tab nicht.
+    if (NavigationHelper.isDesktop && t == 1) {
+      t = PlayerUiSettingsService.defaultStartTab;
+    }
     PlayerUiSettingsService().nowPlayingVisible.value = t == 1; // v146
     return t;
   }();
@@ -172,10 +176,10 @@ class _MainScreenState extends State<MainScreen> {
   DateTime _lastSearchTap = DateTime.fromMillisecondsSinceEpoch(0);
 
   // Reihenfolge entspricht der Navigationsleiste:
-  // 0 = Alle Songs, 1 = Now Playing (Vollbild-Player), 2 = Playlists, 3 = Suche
+  // 0 = Alle Songs, 1 = am PC unbenutzt (Player), 2 = Bibliothek, 3 = Suche
   final List<Widget> _screens = const [
     AllSongsTab(),
-    NowPlayingTab(),
+    SizedBox.shrink(),
     LibraryScreen(),
     SearchScreen(),
   ];
@@ -492,7 +496,6 @@ class _MainScreenState extends State<MainScreen> {
                       NavigationHelper.desktopNavigatorKey.currentState
                           ?.popUntil((route) => route.isFirst);
                     },
-                    navigatorKey: NavigationHelper.desktopNavigatorKey,
                   ),
                   Expanded(
                     child: Stack(

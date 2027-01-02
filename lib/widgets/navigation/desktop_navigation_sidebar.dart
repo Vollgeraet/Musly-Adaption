@@ -6,22 +6,19 @@ import 'package:musly/providers/library_provider.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/models/playlist.dart';
 import 'package:musly/screens/detail/playlist_screen.dart';
-import 'package:musly/screens/media/favorites_screen.dart';
 import 'package:musly/screens/media/playlists_screen.dart';
 import 'package:musly/screens/media/radio_screen.dart';
-import 'package:musly/screens/settings/settings_screen.dart';
+import 'package:musly/utils/navigation_helper.dart';
 import 'package:musly/widgets/common/playlist_artwork.dart';
 
 class DesktopNavigationSidebar extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
-  final GlobalKey<NavigatorState>? navigatorKey;
 
   const DesktopNavigationSidebar({
     super.key,
     required this.selectedIndex,
     required this.onDestinationSelected,
-    this.navigatorKey,
   });
 
   @override
@@ -31,46 +28,19 @@ class DesktopNavigationSidebar extends StatefulWidget {
 
 class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
   bool _isCollapsed = false;
-  bool _isPushing = false;
 
   void _toggleCollapse() => setState(() => _isCollapsed = !_isCollapsed);
 
-  void _navigateToPlaylist(Playlist playlist) {
-    final route = MaterialPageRoute(
-      builder: (_) =>
-          PlaylistScreen(playlistId: playlist.id, playlistName: playlist.name),
-    );
-    _push(route);
-  }
+  void _navigateToPlaylist(Playlist playlist) => NavigationHelper.openSingle(
+    'playlist_${playlist.id}',
+    PlaylistScreen(playlistId: playlist.id, playlistName: playlist.name),
+  );
 
-  void _navigateToPlaylistsList() {
-    _push(MaterialPageRoute(builder: (_) => const PlaylistsScreen()));
-  }
+  void _navigateToPlaylistsList() =>
+      NavigationHelper.openSingle('playlists', const PlaylistsScreen());
 
-  void _navigateToFavorites() {
-    _push(MaterialPageRoute(builder: (_) => const FavoritesScreen()));
-  }
-
-  void _navigateToRadio() {
-    _push(MaterialPageRoute(builder: (_) => const RadioScreen()));
-  }
-
-  void _navigateToSettings() {
-    _push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-  }
-
-  void _push(Route<dynamic> route) {
-    if (_isPushing) return;
-    _isPushing = true;
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) _isPushing = false;
-    });
-    if (widget.navigatorKey?.currentState != null) {
-      widget.navigatorKey!.currentState!.push(route);
-    } else {
-      Navigator.of(context).push(route);
-    }
-  }
+  void _navigateToRadio() =>
+      NavigationHelper.openSingle('radio', const RadioScreen());
 
   Future<void> _handleDisconnect() async {
     final l10n = AppLocalizations.of(context)!;
@@ -86,8 +56,10 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel,
-                style: const TextStyle(color: Color(0xFFB3B3B3))),
+            child: Text(
+              l10n.cancel,
+              style: const TextStyle(color: Color(0xFFB3B3B3)),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -118,111 +90,156 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
       width: width,
       decoration: const BoxDecoration(
         color: Color(0xFF000000),
-        border: Border(
-          right: BorderSide(color: Color(0xFF1A1A1A), width: 1),
-        ),
+        border: Border(right: BorderSide(color: Color(0xFF1A1A1A), width: 1)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _LogoRow(isCollapsed: _isCollapsed),
-          const SizedBox(height: 6),
-          // 1.40.0: Reihenfolge wie _screens im MainScreen.
-          _NavItem(
-            icon: Icons.queue_music_rounded,
-            activeIcon: Icons.queue_music_rounded,
-            label: l10n.allSongs,
-            isSelected: widget.selectedIndex == 0,
-            isCollapsed: _isCollapsed,
-            onTap: () => widget.onDestinationSelected(0),
-          ),
-          _NavItem(
-            icon: Icons.play_circle_outline_rounded,
-            activeIcon: Icons.play_circle_rounded,
-            label: 'Aktueller Titel',
-            isSelected: widget.selectedIndex == 1,
-            isCollapsed: _isCollapsed,
-            onTap: () => widget.onDestinationSelected(1),
-          ),
-          _NavItem(
-            icon: Icons.library_music_outlined,
-            activeIcon: Icons.library_music_rounded,
-            label: l10n.library,
-            isSelected: widget.selectedIndex == 2,
-            isCollapsed: _isCollapsed,
-            onTap: () => widget.onDestinationSelected(2),
-          ),
-          _NavItem(
-            icon: Icons.search_rounded,
-            activeIcon: Icons.search_rounded,
-            label: l10n.search,
-            isSelected: widget.selectedIndex == 3,
-            isCollapsed: _isCollapsed,
-            onTap: () => widget.onDestinationSelected(3),
-          ),
-          _NavItem(
-            icon: Icons.settings_outlined,
-            activeIcon: Icons.settings_rounded,
-            label: l10n.settings,
-            isSelected: false,
-            isCollapsed: _isCollapsed,
-            onTap: _navigateToSettings,
-          ),
-          Container(
-            height: 1,
-            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            color: const Color(0xFF1A1A1A),
-          ),
-          _LibrarySection(
-            isCollapsed: _isCollapsed,
-            selectedIndex: widget.selectedIndex,
-            navigatorKey: widget.navigatorKey,
-            onLibraryTap: () => widget.onDestinationSelected(2),
-            onPlaylistsTap: _navigateToPlaylistsList,
-            onFavoritesTap: _navigateToFavorites,
-            onPlaylistTap: _navigateToPlaylist,
-          ),
-          Consumer<SubsonicService>(
-            builder: (context, subsonic, _) {
-              if (subsonic.isYoutube) return const SizedBox.shrink();
-              return _NavItem(
-                icon: Icons.radio_rounded,
-                activeIcon: Icons.radio_rounded,
-                label: l10n.categoryRadio,
+      // Beim Ein- und Ausklappen nicht stauchen, sondern abschneiden.
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.topLeft,
+          minWidth: width - 1,
+          maxWidth: width - 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1.40.1: Oben alles kompakt, der Rest der Höhe gehört den
+              // Wiedergabelisten.
+              _LogoRow(
+                isCollapsed: _isCollapsed,
+                actions: [
+                  _HeaderButton(
+                    icon: Icons.logout_rounded,
+                    tooltip: l10n.disconnect,
+                    onTap: _handleDisconnect,
+                  ),
+                  _HeaderButton(
+                    icon: Icons.keyboard_double_arrow_left_rounded,
+                    tooltip: l10n.collapse,
+                    onTap: _toggleCollapse,
+                  ),
+                ],
+              ),
+              // Reihenfolge wie _screens im MainScreen; 1 ist am PC unbenutzt.
+              _NavItem(
+                icon: Icons.queue_music_rounded,
+                activeIcon: Icons.queue_music_rounded,
+                label: l10n.allSongs,
+                isSelected: widget.selectedIndex == 0,
+                isCollapsed: _isCollapsed,
+                onTap: () => widget.onDestinationSelected(0),
+              ),
+              _NavItem(
+                icon: Icons.library_music_outlined,
+                activeIcon: Icons.library_music_rounded,
+                label: l10n.library,
+                isSelected: widget.selectedIndex == 2,
+                isCollapsed: _isCollapsed,
+                onTap: () => widget.onDestinationSelected(2),
+              ),
+              _NavItem(
+                icon: Icons.search_rounded,
+                activeIcon: Icons.search_rounded,
+                label: l10n.search,
+                isSelected: widget.selectedIndex == 3,
+                isCollapsed: _isCollapsed,
+                onTap: () => widget.onDestinationSelected(3),
+              ),
+              Consumer<SubsonicService>(
+                builder: (context, subsonic, _) {
+                  if (subsonic.isYoutube) return const SizedBox.shrink();
+                  return _NavItem(
+                    icon: Icons.radio_rounded,
+                    activeIcon: Icons.radio_rounded,
+                    label: l10n.categoryRadio,
+                    isSelected: false,
+                    isCollapsed: _isCollapsed,
+                    onTap: _navigateToRadio,
+                  );
+                },
+              ),
+              _NavItem(
+                icon: Icons.settings_outlined,
+                activeIcon: Icons.settings_rounded,
+                label: l10n.settings,
                 isSelected: false,
                 isCollapsed: _isCollapsed,
-                onTap: _navigateToRadio,
-              );
-            },
+                onTap: () => NavigationHelper.openSettings(context),
+              ),
+              Container(
+                height: 1,
+                margin: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                color: const Color(0xFF1A1A1A),
+              ),
+              _PlaylistSection(
+                isCollapsed: _isCollapsed,
+                onPlaylistsTap: _navigateToPlaylistsList,
+                onPlaylistTap: _navigateToPlaylist,
+              ),
+              if (_isCollapsed) ...[
+                _NavItem(
+                  icon: Icons.logout_rounded,
+                  activeIcon: Icons.logout_rounded,
+                  label: l10n.disconnect,
+                  isSelected: false,
+                  isCollapsed: true,
+                  onTap: _handleDisconnect,
+                ),
+                _NavItem(
+                  icon: Icons.keyboard_double_arrow_right_rounded,
+                  activeIcon: Icons.keyboard_double_arrow_right_rounded,
+                  label: l10n.expand,
+                  isSelected: false,
+                  isCollapsed: true,
+                  onTap: _toggleCollapse,
+                ),
+                const SizedBox(height: 6),
+              ],
+            ],
           ),
-          _DisconnectButton(
-            isCollapsed: _isCollapsed,
-            onTap: _handleDisconnect,
-          ),
-          _CollapseButton(
-            isCollapsed: _isCollapsed,
-            onTap: _toggleCollapse,
-            label: l10n.collapse,
-            expandLabel: l10n.expand,
-          ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// Kleiner Knopf neben dem Logo.
+class _HeaderButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _HeaderButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(icon, size: 18, color: const Color(0xFF9CA3AF)),
+      tooltip: tooltip,
+      visualDensity: VisualDensity.compact,
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints(),
+      hoverColor: Colors.white.withValues(alpha: 0.1),
+      onPressed: onTap,
     );
   }
 }
 
 class _LogoRow extends StatelessWidget {
   final bool isCollapsed;
-  const _LogoRow({required this.isCollapsed});
+  final List<Widget> actions;
+  const _LogoRow({required this.isCollapsed, required this.actions});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         isCollapsed ? 0 : 20,
-        20,
-        isCollapsed ? 0 : 16,
         14,
+        isCollapsed ? 0 : 12,
+        10,
       ),
       child: isCollapsed
           ? Center(
@@ -251,6 +268,7 @@ class _LogoRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                ...actions,
               ],
             ),
     );
@@ -289,8 +307,8 @@ class _NavItemState extends State<_NavItem> {
     final bgColor = widget.isSelected
         ? Colors.white.withValues(alpha: 0.10)
         : (_isHovered
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.transparent);
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.transparent);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -305,16 +323,18 @@ class _NavItemState extends State<_NavItem> {
           highlightColor: Colors.transparent,
           hoverColor: Colors.transparent,
           child: Container(
-            height: 40,
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            padding:
-                EdgeInsets.symmetric(horizontal: widget.isCollapsed ? 0 : 12),
+            height: 38,
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.isCollapsed ? 0 : 12,
+            ),
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: BorderRadius.circular(6),
             ),
-            alignment:
-                widget.isCollapsed ? Alignment.center : Alignment.centerLeft,
+            alignment: widget.isCollapsed
+                ? Alignment.center
+                : Alignment.centerLeft,
             child: widget.isCollapsed
                 ? Icon(
                     widget.isSelected ? widget.activeIcon : widget.icon,
@@ -352,82 +372,63 @@ class _NavItemState extends State<_NavItem> {
   }
 }
 
-class _LibrarySection extends StatelessWidget {
+/// 1.40.1: Alle Wiedergabelisten, über die ganze restliche Höhe.
+class _PlaylistSection extends StatelessWidget {
   final bool isCollapsed;
-  final int selectedIndex;
-  final GlobalKey<NavigatorState>? navigatorKey;
-  final VoidCallback onLibraryTap;
   final VoidCallback onPlaylistsTap;
-  final VoidCallback onFavoritesTap;
   final ValueChanged<Playlist> onPlaylistTap;
 
-  const _LibrarySection({
+  const _PlaylistSection({
     required this.isCollapsed,
-    required this.selectedIndex,
-    this.navigatorKey,
-    required this.onLibraryTap,
     required this.onPlaylistsTap,
-    required this.onFavoritesTap,
     required this.onPlaylistTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Expanded(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!isCollapsed)
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 16, 6),
+              padding: const EdgeInsets.fromLTRB(16, 0, 12, 2),
               child: Row(
                 children: [
-                  const Expanded(
-                    child: Text(
-                      'YOUR LIBRARY',
-                      style: TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
-                  Tooltip(
-                    message: 'Create playlist',
+                  // Öffnet die große Übersicht.
+                  Expanded(
                     child: InkWell(
-                      onTap: () => _showCreatePlaylist(context),
-                      borderRadius: BorderRadius.circular(50),
-                      hoverColor: Colors.white.withValues(alpha: 0.1),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(
-                          Icons.add_rounded,
-                          size: 18,
-                          color: Color(0xFF9CA3AF),
+                      onTap: onPlaylistsTap,
+                      borderRadius: BorderRadius.circular(6),
+                      hoverColor: Colors.white.withValues(alpha: 0.05),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          l10n.playlists.toUpperCase(),
+                          style: const TextStyle(
+                            color: Color(0xFF9CA3AF),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.0,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
                   ),
+                  _HeaderButton(
+                    icon: Icons.add_rounded,
+                    tooltip: l10n.newPlaylist,
+                    onTap: () => _showCreatePlaylist(context),
+                  ),
                 ],
               ),
             ),
-          _NavItem(
-            icon: Icons.queue_music_rounded,
-            activeIcon: Icons.queue_music_rounded,
-            label: 'Playlists',
-            isSelected: false,
-            isCollapsed: isCollapsed,
-            onTap: onPlaylistsTap,
-          ),
-          _NavItem(
-            icon: Icons.favorite_rounded,
-            activeIcon: Icons.favorite_rounded,
-            label: 'Liked Songs',
-            isSelected: false,
-            isCollapsed: isCollapsed,
-            onTap: onFavoritesTap,
-          ),
           Expanded(
             child: Consumer<LibraryProvider>(
               builder: (context, libraryProvider, _) {
@@ -435,7 +436,7 @@ class _LibrarySection extends StatelessWidget {
                 if (playlists.isEmpty) return const SizedBox.shrink();
                 return ListView.builder(
                   padding: EdgeInsets.only(
-                    top: 4,
+                    top: 2,
                     bottom: 8,
                     left: isCollapsed ? 8 : 4,
                     right: isCollapsed ? 8 : 4,
@@ -466,8 +467,10 @@ class _LibrarySection extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF282828),
-        title:
-            Text(l10n.newPlaylist, style: const TextStyle(color: Colors.white)),
+        title: Text(
+          l10n.newPlaylist,
+          style: const TextStyle(color: Colors.white),
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -488,8 +491,10 @@ class _LibrarySection extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.cancel,
-                style: const TextStyle(color: Color(0xFFB3B3B3))),
+            child: Text(
+              l10n.cancel,
+              style: const TextStyle(color: Color(0xFFB3B3B3)),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -591,7 +596,7 @@ class _PlaylistTileState extends State<_PlaylistTile> {
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
             children: [
               PlaylistArtwork(
@@ -608,8 +613,9 @@ class _PlaylistTileState extends State<_PlaylistTile> {
                     Text(
                       widget.playlist.name,
                       style: TextStyle(
-                        color:
-                            _isHovered ? Colors.white : const Color(0xFFE5E7EB),
+                        color: _isHovered
+                            ? Colors.white
+                            : const Color(0xFFE5E7EB),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -618,7 +624,8 @@ class _PlaylistTileState extends State<_PlaylistTile> {
                     ),
                     if (widget.playlist.songCount != null)
                       Text(
-                        '${widget.playlist.songCount} songs',
+                        AppLocalizations.of(context)!
+                            .songsCount(widget.playlist.songCount!),
                         style: const TextStyle(
                           color: Color(0xFF6B7280),
                           fontSize: 11,
@@ -629,127 +636,6 @@ class _PlaylistTileState extends State<_PlaylistTile> {
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DisconnectButton extends StatefulWidget {
-  final bool isCollapsed;
-  final VoidCallback onTap;
-
-  const _DisconnectButton({required this.isCollapsed, required this.onTap});
-
-  @override
-  State<_DisconnectButton> createState() => _DisconnectButtonState();
-}
-
-class _DisconnectButtonState extends State<_DisconnectButton> {
-  bool _isHovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      child: Tooltip(
-        message: widget.isCollapsed ? 'Disconnect' : '',
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: BorderRadius.circular(6),
-          hoverColor: Colors.white.withValues(alpha: 0.05),
-          child: Container(
-            height: 40,
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            padding:
-                EdgeInsets.symmetric(horizontal: widget.isCollapsed ? 0 : 12),
-            alignment:
-                widget.isCollapsed ? Alignment.center : Alignment.centerLeft,
-            child: widget.isCollapsed
-                ? Icon(
-                    Icons.logout_rounded,
-                    size: 20,
-                    color: _isHovered ? Colors.white : const Color(0xFF9CA3AF),
-                  )
-                : Row(
-                    children: [
-                      Icon(
-                        Icons.logout_rounded,
-                        size: 20,
-                        color:
-                            _isHovered ? Colors.white : const Color(0xFF9CA3AF),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Disconnect',
-                        style: TextStyle(
-                          color: _isHovered
-                              ? Colors.white
-                              : const Color(0xFF9CA3AF),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CollapseButton extends StatelessWidget {
-  final bool isCollapsed;
-  final VoidCallback onTap;
-  final String label;
-  final String expandLabel;
-
-  const _CollapseButton({
-    required this.isCollapsed,
-    required this.onTap,
-    required this.label,
-    required this.expandLabel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: isCollapsed ? expandLabel : '',
-      waitDuration: const Duration(milliseconds: 400),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(6),
-        hoverColor: Colors.white.withValues(alpha: 0.05),
-        child: Container(
-          height: 36,
-          margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          padding: EdgeInsets.symmetric(horizontal: isCollapsed ? 0 : 12),
-          alignment: isCollapsed ? Alignment.center : Alignment.centerLeft,
-          child: Row(
-            mainAxisSize: isCollapsed ? MainAxisSize.min : MainAxisSize.max,
-            children: [
-              Icon(
-                isCollapsed
-                    ? Icons.keyboard_double_arrow_right_rounded
-                    : Icons.keyboard_double_arrow_left_rounded,
-                color: const Color(0xFF6B7280),
-                size: 18,
-              ),
-              if (!isCollapsed) ...[
-                const SizedBox(width: 10),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
             ],
           ),
         ),
