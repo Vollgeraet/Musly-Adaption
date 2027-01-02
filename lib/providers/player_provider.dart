@@ -4141,8 +4141,11 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// 1.26.2: Lädt immer über Musly statt über Androids Player. Nur Musly
   /// kennt die eigene Root-CA; der Player bricht bei selbst signierten
   /// Zertifikaten ab.
+  Future<Directory>? _streamCacheDir;
+
   Future<AudioSource> _streamSource(Song song) async {
-    final cacheDir = await getTemporaryDirectory();
+    // 1.40.2: einmal nachsehen, nicht für jeden Titel der Warteschlange
+    final cacheDir = await (_streamCacheDir ??= getTemporaryDirectory());
     _removeOldStreamCache(cacheDir);
     final rate = _streamBitRate;
     // Qualität und Dateigröße gehören zum Namen: Sonst käme ein früher als

@@ -6,6 +6,7 @@ import 'package:musly/providers/library_provider.dart';
 import 'package:musly/services/subsonic_service.dart';
 import 'package:musly/models/playlist.dart';
 import 'package:musly/screens/detail/playlist_screen.dart';
+import 'package:musly/screens/media/all_songs_screen.dart';
 import 'package:musly/screens/media/playlists_screen.dart';
 import 'package:musly/screens/media/radio_screen.dart';
 import 'package:musly/utils/navigation_helper.dart';
@@ -38,6 +39,22 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
 
   void _navigateToPlaylistsList() =>
       NavigationHelper.openSingle('playlists', const PlaylistsScreen());
+
+  /// 1.40.2: dieselbe Liste wie in der Bibliothek.
+  Future<void> _navigateToRecentlyAdded() async {
+    final title = AppLocalizations.of(context)!.recentlyAdded;
+    final library = Provider.of<LibraryProvider>(context, listen: false);
+    await library.ensureLibraryLoaded();
+    if (!mounted) return;
+    NavigationHelper.openSingle(
+      'recentlyAdded',
+      AllSongsScreen(
+        title: title,
+        songs: library.cachedAllSongs,
+        sortByRecentlyAdded: true,
+      ),
+    );
+  }
 
   void _navigateToRadio() =>
       NavigationHelper.openSingle('radio', const RadioScreen());
@@ -172,6 +189,7 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
               _PlaylistSection(
                 isCollapsed: _isCollapsed,
                 onPlaylistsTap: _navigateToPlaylistsList,
+                onRecentlyAddedTap: _navigateToRecentlyAdded,
                 onPlaylistTap: _navigateToPlaylist,
               ),
               if (_isCollapsed) ...[
@@ -376,11 +394,13 @@ class _NavItemState extends State<_NavItem> {
 class _PlaylistSection extends StatelessWidget {
   final bool isCollapsed;
   final VoidCallback onPlaylistsTap;
+  final VoidCallback onRecentlyAddedTap;
   final ValueChanged<Playlist> onPlaylistTap;
 
   const _PlaylistSection({
     required this.isCollapsed,
     required this.onPlaylistsTap,
+    required this.onRecentlyAddedTap,
     required this.onPlaylistTap,
   });
 
@@ -429,6 +449,14 @@ class _PlaylistSection extends StatelessWidget {
                 ],
               ),
             ),
+          _NavItem(
+            icon: Icons.schedule_rounded,
+            activeIcon: Icons.schedule_rounded,
+            label: l10n.recentlyAdded,
+            isSelected: false,
+            isCollapsed: isCollapsed,
+            onTap: onRecentlyAddedTap,
+          ),
           Expanded(
             child: Consumer<LibraryProvider>(
               builder: (context, libraryProvider, _) {
