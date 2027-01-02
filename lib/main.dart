@@ -18,6 +18,7 @@ import 'package:musly/services/advanced_settings.dart';
 import 'package:musly/services/track_positions.dart';
 import 'package:musly/services/decoder_service.dart';
 import 'package:musly/services/linux_paths.dart';
+import 'package:musly/services/mpv_setup.dart';
 import 'package:musly/services/headset_settings.dart';
 import 'package:musly/services/home_widget_service.dart';
 import 'services/audio_handler.dart';
@@ -168,6 +169,7 @@ void main() async {
 
   JustAudioMediaKit.title = 'Musly'; // Name im Lautstärkemischer
   JustAudioMediaKit.ensureInitialized(linux: true, windows: false);
+  if (!kIsWeb && Platform.isLinux) disableMpvScripts(); // 1.40.3
 
   final storageService = StorageService();
 
