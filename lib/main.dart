@@ -17,6 +17,7 @@ import 'package:musly/services/audio_focus_settings.dart';
 import 'package:musly/services/advanced_settings.dart';
 import 'package:musly/services/track_positions.dart';
 import 'package:musly/services/decoder_service.dart';
+import 'package:musly/services/linux_paths.dart';
 import 'package:musly/services/headset_settings.dart';
 import 'package:musly/services/home_widget_service.dart';
 import 'services/audio_handler.dart';
@@ -146,6 +147,7 @@ class _EmulatorWarningScreen extends StatelessWidget {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && Platform.isLinux) LinuxPaths.install(); // 1.40.0
   // Vor dem ersten HttpClient (Bilder, Benachrichtigungs-Cover), damit auch
   // früh erzeugte Clients die eigene Root-CA nachträglich kennen.
   SubsonicService.installEarlyTlsOverrides();
@@ -164,6 +166,7 @@ void main() async {
     }
   }
 
+  JustAudioMediaKit.title = 'Musly'; // Name im Lautstärkemischer
   JustAudioMediaKit.ensureInitialized(linux: true, windows: false);
 
   final storageService = StorageService();

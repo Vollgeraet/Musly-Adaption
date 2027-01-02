@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show kBackMouseButton;
 import 'package:flutter/material.dart';
 import 'global_search_screen.dart';
 import '../../widgets/common/song_selection.dart';
@@ -40,12 +41,15 @@ class PlayPauseIntent extends Intent {
   const PlayPauseIntent();
 }
 
-class _PlayPauseAction extends Action<PlayPauseIntent> {
-  final BuildContext context;
-  _PlayPauseAction(this.context);
+/// 1.40.0: Esc oder Alt+Links am PC.
+class _BackIntent extends Intent {
+  const _BackIntent();
+}
 
+/// Tastenkürzel, das beim Tippen in ein Textfeld nicht gilt.
+abstract class _HotkeyAction<T extends Intent> extends Action<T> {
   @override
-  bool isEnabled(PlayPauseIntent intent) {
+  bool isEnabled(T intent) {
     final primaryFocus = FocusManager.instance.primaryFocus;
     if (primaryFocus != null) {
       final focusedContext = primaryFocus.context;
@@ -57,6 +61,26 @@ class _PlayPauseAction extends Action<PlayPauseIntent> {
     }
     return true;
   }
+}
+
+class _BackAction extends _HotkeyAction<_BackIntent> {
+  @override
+  Object? invoke(_BackIntent intent) {
+    _desktopBack();
+    return null;
+  }
+}
+
+/// Beendet die Mehrfachauswahl oder schließt die oberste Seite.
+void _desktopBack() {
+  final selection = SongSelectionController.instance;
+  if (selection.active) return selection.end();
+  NavigationHelper.desktopNavigatorKey.currentState?.maybePop();
+}
+
+class _PlayPauseAction extends _HotkeyAction<PlayPauseIntent> {
+  final BuildContext context;
+  _PlayPauseAction(this.context);
 
   @override
   Object? invoke(PlayPauseIntent intent) {
@@ -471,22 +495,45 @@ class _MainScreenState extends State<MainScreen> {
                     navigatorKey: NavigationHelper.desktopNavigatorKey,
                   ),
                   Expanded(
-                    child: Navigator(
-                      key: NavigationHelper.desktopNavigatorKey,
-                      onGenerateRoute: (settings) {
-                        return PageRouteBuilder(
-                          pageBuilder: (ctx, anim, _) => LazyIndexedStack(
-                            index: _currentIndex,
-                            children: _screens,
-                          ),
-                          transitionsBuilder: (ctx, animation, _, child) {
-                            return FadeTransition(
-                              opacity: animation,
-                              child: child,
+                    child: Stack(
+                      children: [
+                        Navigator(
+                          key: NavigationHelper.desktopNavigatorKey,
+                          onGenerateRoute: (settings) {
+                            return PageRouteBuilder(
+                              pageBuilder: (ctx, anim, _) => LazyIndexedStack(
+                                index: _currentIndex,
+                                children: _screens,
+                              ),
+                              transitionsBuilder: (ctx, animation, _, child) {
+                                return FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                );
+                              },
                             );
                           },
-                        );
-                      },
+                        ),
+                        // 1.40.0: Mehrfachauswahl wie am Handy.
+                        Positioned(
+                          left: 13,
+                          right: 13,
+                          bottom: 18,
+                          child: Center(
+                            heightFactor: 1,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 420),
+                              child: AnimatedBuilder(
+                                animation: SongSelectionController.instance,
+                                builder: (context, _) => SongSelectionBarHost(
+                                  visible:
+                                      SongSelectionController.instance.active,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   ValueListenableBuilder<bool>(
@@ -546,14 +593,24 @@ class _MainScreenState extends State<MainScreen> {
         shortcuts: <ShortcutActivator, Intent>{
           const SingleActivator(LogicalKeyboardKey.space):
               const PlayPauseIntent(),
+          const SingleActivator(LogicalKeyboardKey.escape): const _BackIntent(),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
+              const _BackIntent(),
         },
         child: Actions(
           actions: <Type, Action<Intent>>{
             PlayPauseIntent: _PlayPauseAction(context),
+            _BackIntent: _BackAction(),
           },
           child: Focus(
             autofocus: true,
-            child: content,
+            // Zurück-Taste an der Maus
+            child: Listener(
+              onPointerDown: (event) {
+                if (event.buttons & kBackMouseButton != 0) _desktopBack();
+              },
+              child: content,
+            ),
           ),
         ),
       );

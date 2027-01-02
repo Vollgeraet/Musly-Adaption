@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart'
+    show databaseFactoryFfi, sqfliteFfiInit;
 import 'package:path/path.dart';
 import '../models/models.dart';
 
@@ -17,6 +21,19 @@ class LibraryDatabaseService {
   }
 
   Future<Database> _initDatabase() async {
+    // 1.40.0: sqflite gibt es für Linux nicht, dort übernimmt SQLite direkt.
+    if (Platform.isLinux) {
+      sqfliteFfiInit();
+      final folder = await getApplicationSupportDirectory();
+      return databaseFactoryFfi.openDatabase(
+        join(folder.path, _dbName),
+        options: OpenDatabaseOptions(
+          version: _dbVersion,
+          onCreate: _onCreate,
+          onUpgrade: _onUpgrade,
+        ),
+      );
+    }
     final databasesPath = await getDatabasesPath();
     final dbPath = join(databasesPath, _dbName);
 

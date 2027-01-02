@@ -11,6 +11,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:window_manager/window_manager.dart';
 import '../models/models.dart';
 import '../services/subsonic_auth.dart';
 import '../services/subsonic_service.dart';
@@ -44,6 +45,7 @@ import '../providers/library_provider.dart';
 import '../utils/navigation_helper.dart';
 import '../services/equalizer_service.dart';
 import '../services/usb_dac_service.dart';
+import '../services/linux_media_service.dart';
 
 enum RepeatMode { off, all, one }
 
@@ -713,7 +715,89 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     _autoDjService.setServices(_subsonicService, _recommendationService);
   }
 
+  // ── 1.40.0: Mediensteuerung am Linux-Desktop ───────────────────────────
+  LinuxMediaService? _linuxMedia;
+  bool _disposed = false;
+
+  static const _mprisLoops = {
+    RepeatMode.off: 'None',
+    RepeatMode.all: 'Playlist',
+    RepeatMode.one: 'Track',
+  };
+
+  Future<void> _initializeLinuxMedia() async {
+    if (kIsWeb || !Platform.isLinux) return;
+    final service = await LinuxMediaService.start(MediaCommands(
+      play: play,
+      pause: pause,
+      toggle: togglePlayPause,
+      stop: stop,
+      next: skipNext,
+      previous: skipPrevious,
+      seek: seek,
+      setVolume: setVolume,
+      setSpeed: setPlaybackSpeed,
+      setShuffle: (on) {
+        if (on != _shuffleEnabled) toggleShuffle(forceValue: on);
+      },
+      setLoop: (loop) => setRepeatMode(
+          _mprisLoops.entries.firstWhere((e) => e.value == loop).key),
+      raise: () async {
+        await windowManager.show();
+        await windowManager.focus();
+      },
+      quit: windowManager.close,
+    ));
+    if (_disposed) {
+      await service?.dispose();
+      return;
+    }
+    _linuxMedia = service;
+    if (service == null) return;
+    addListener(_updateLinuxMedia);
+    _updateLinuxMedia();
+  }
+
+  void _updateLinuxMedia() {
+    final station = _isPlayingRadio ? _currentRadioStation : null;
+    final song = currentSong;
+    final MediaSnapshot? snapshot;
+    if (station != null) {
+      snapshot = MediaSnapshot(
+        id: 'radio_${station.id}',
+        title: station.name,
+        artist: 'Internetradio',
+        playing: _isPlaying,
+        canSeek: false,
+        volume: _volume,
+      );
+    } else if (song != null) {
+      snapshot = MediaSnapshot(
+        id: song.id,
+        title: song.title,
+        artist: song.artist,
+        album: song.album,
+        coverFile: artworkFile,
+        duration: _duration > Duration.zero
+            ? _duration
+            : Duration(seconds: song.duration ?? 0),
+        position: _position,
+        playing: _isPlaying,
+        hasNext: hasNext,
+        hasPrevious: hasPrevious,
+        shuffle: _shuffleEnabled,
+        loop: _mprisLoops[_repeatMode]!,
+        volume: _volume,
+        speed: _playbackSpeed,
+      );
+    } else {
+      snapshot = null;
+    }
+    _linuxMedia?.update(snapshot);
+  }
+
   Future<void> _initializeSystemServices() async {
+    unawaited(_initializeLinuxMedia());
     await _windowsService.initialize();
     _windowsService.onPlay = play;
     _windowsService.onPause = pause;
@@ -1335,6 +1419,7 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       position: _position,
       isPlaying: _isPlaying,
     );
+    if (_linuxMedia != null) _updateLinuxMedia();
     _updateDiscordRpc();
   }
 
@@ -4418,6 +4503,8 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       _windowsService.dispose();
     } catch (_) {}
+    _disposed = true;
+    _linuxMedia?.dispose().catchError((_) {});
 
     try {
       _discordRpcService.shutdown();

@@ -676,6 +676,12 @@ class MuslyAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<bool> setPlaybackParameters(double speed, double pitch) async {
     try {
+      // 1.40.0: Den Kanal gibt es nur unter Android.
+      if (!kIsWeb && Platform.isLinux) {
+        await _player.setSpeed(speed);
+        await _player.setPitch(pitch);
+        return true;
+      }
       final result = await _pitchChannel.invokeMethod('setPlaybackParameters', {
         'speed': speed,
         'pitch': pitch,
