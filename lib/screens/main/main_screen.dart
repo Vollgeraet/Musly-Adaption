@@ -103,10 +103,8 @@ class _MainScreenState extends State<MainScreen> {
   // v127: Start mit dem zuletzt geöffneten Tab (sonst Bibliothek).
   int _currentIndex = () {
     var t = PlayerUiSettingsService().startTab;
-    // 1.40.1: Am PC gibt es den Player-Tab nicht.
-    if (NavigationHelper.isDesktop && t == 1) {
-      t = PlayerUiSettingsService.defaultStartTab;
-    }
+    // 1.40.4: Am PC gibt es weder den Player-Tab noch die Bibliothek.
+    if (NavigationHelper.isDesktop) t = 0;
     PlayerUiSettingsService().nowPlayingVisible.value = t == 1; // v146
     return t;
   }();
@@ -176,26 +174,55 @@ class _MainScreenState extends State<MainScreen> {
   DateTime _lastSearchTap = DateTime.fromMillisecondsSinceEpoch(0);
 
   // Reihenfolge entspricht der Navigationsleiste:
-  // 0 = Alle Songs, 1 = am PC unbenutzt (Player), 2 = Bibliothek, 3 = Suche
+  // 0 = Alle Songs, 3 = Suche; 1 (Player) und 2 (Bibliothek) gibt es nur am
+  // Handy.
   final List<Widget> _screens = const [
     AllSongsTab(),
     SizedBox.shrink(),
-    LibraryScreen(),
+    SizedBox.shrink(),
     SearchScreen(),
   ];
 
   @override
   void dispose() {
+    if (_isDesktop) HardwareKeyboard.instance.removeHandler(_onMediaKey);
     HomeWidgetService.instance.stopListeningForPages();
     UsageTimeService().disposeService();
     _tabNotifier.dispose();
     super.dispose();
   }
 
+  final _sidebarObserver = SidebarPageObserver();
+
+  /// 1.40.4: Medientasten der Tastatur. Meist fängt der Desktop sie ab und
+  /// steuert Musly über die Mediensteuerung, dann kommt hier nichts an.
+  bool _onMediaKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    final player = Provider.of<PlayerProvider>(context, listen: false);
+    final Future<void> Function() action;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.mediaPlayPause:
+      case LogicalKeyboardKey.mediaPlay:
+      case LogicalKeyboardKey.mediaPause:
+        action = player.togglePlayPause;
+      case LogicalKeyboardKey.mediaStop:
+        action = player.stop;
+      case LogicalKeyboardKey.mediaTrackNext:
+        action = player.skipNext;
+      case LogicalKeyboardKey.mediaTrackPrevious:
+        action = player.skipPrevious;
+      default:
+        return false;
+    }
+    unawaited(action());
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
 
+    if (_isDesktop) HardwareKeyboard.instance.addHandler(_onMediaKey);
     NavigationHelper.registerTabChangeCallback(_goToTab);
     _syncTabState(_currentIndex);
 
@@ -502,6 +529,7 @@ class _MainScreenState extends State<MainScreen> {
                       children: [
                         Navigator(
                           key: NavigationHelper.desktopNavigatorKey,
+                          observers: [_sidebarObserver],
                           onGenerateRoute: (settings) {
                             return PageRouteBuilder(
                               pageBuilder: (ctx, anim, _) => LazyIndexedStack(

@@ -753,6 +753,9 @@ class PlayerProvider extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     _linuxMedia = service;
+    debugPrint(service == null
+        ? '[Player] Mediensteuerung: kein D-Bus'
+        : '[Player] Mediensteuerung angemeldet');
     if (service == null) return;
     addListener(_updateLinuxMedia);
     _updateLinuxMedia();

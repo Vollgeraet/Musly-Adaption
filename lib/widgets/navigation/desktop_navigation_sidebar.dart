@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:musly/l10n/app_localizations.dart';
@@ -29,6 +30,22 @@ class DesktopNavigationSidebar extends StatefulWidget {
 
 class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
   bool _isCollapsed = false;
+
+  void _onPageChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    NavigationHelper.sidebarPage.addListener(_onPageChanged);
+  }
+
+  @override
+  void dispose() {
+    NavigationHelper.sidebarPage.removeListener(_onPageChanged);
+    super.dispose();
+  }
 
   void _toggleCollapse() => setState(() => _isCollapsed = !_isCollapsed);
 
@@ -100,6 +117,7 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final width = _isCollapsed ? 72.0 : 240.0;
+    final page = NavigationHelper.sidebarPage.value;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -135,49 +153,48 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
                   ),
                 ],
               ),
-              // Reihenfolge wie _screens im MainScreen; 1 ist am PC unbenutzt.
+              // 1.40.4: statt der Bibliothek ihre Einträge, mit deren Symbolen
               _NavItem(
-                icon: Icons.queue_music_rounded,
-                activeIcon: Icons.queue_music_rounded,
+                icon: CupertinoIcons.music_note_list,
+                gradient: const [Color(0xFF1DB954), Color(0xFF1ED760)],
                 label: l10n.allSongs,
-                isSelected: widget.selectedIndex == 0,
+                isSelected: page == null && widget.selectedIndex == 0,
                 isCollapsed: _isCollapsed,
                 onTap: () => widget.onDestinationSelected(0),
               ),
               _NavItem(
-                icon: Icons.library_music_outlined,
-                activeIcon: Icons.library_music_rounded,
-                label: l10n.library,
-                isSelected: widget.selectedIndex == 2,
+                icon: CupertinoIcons.clock_fill,
+                gradient: const [Color(0xFFFF6B6B), Color(0xFFFFA36B)],
+                label: l10n.recentlyAdded,
+                isSelected: page == 'recentlyAdded',
                 isCollapsed: _isCollapsed,
-                onTap: () => widget.onDestinationSelected(2),
-              ),
-              _NavItem(
-                icon: Icons.search_rounded,
-                activeIcon: Icons.search_rounded,
-                label: l10n.search,
-                isSelected: widget.selectedIndex == 3,
-                isCollapsed: _isCollapsed,
-                onTap: () => widget.onDestinationSelected(3),
+                onTap: _navigateToRecentlyAdded,
               ),
               Consumer<SubsonicService>(
                 builder: (context, subsonic, _) {
                   if (subsonic.isYoutube) return const SizedBox.shrink();
                   return _NavItem(
-                    icon: Icons.radio_rounded,
-                    activeIcon: Icons.radio_rounded,
+                    icon: CupertinoIcons.antenna_radiowaves_left_right,
+                    gradient: const [Color(0xFF5856D6), Color(0xFF007AFF)],
                     label: l10n.categoryRadio,
-                    isSelected: false,
+                    isSelected: page == 'radio',
                     isCollapsed: _isCollapsed,
                     onTap: _navigateToRadio,
                   );
                 },
               ),
               _NavItem(
+                icon: Icons.search_rounded,
+                label: l10n.search,
+                isSelected: page == null && widget.selectedIndex == 3,
+                isCollapsed: _isCollapsed,
+                onTap: () => widget.onDestinationSelected(3),
+              ),
+              _NavItem(
                 icon: Icons.settings_outlined,
                 activeIcon: Icons.settings_rounded,
                 label: l10n.settings,
-                isSelected: false,
+                isSelected: page == 'settings',
                 isCollapsed: _isCollapsed,
                 onTap: () => NavigationHelper.openSettings(context),
               ),
@@ -189,13 +206,12 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
               _PlaylistSection(
                 isCollapsed: _isCollapsed,
                 onPlaylistsTap: _navigateToPlaylistsList,
-                onRecentlyAddedTap: _navigateToRecentlyAdded,
+                page: page,
                 onPlaylistTap: _navigateToPlaylist,
               ),
               if (_isCollapsed) ...[
                 _NavItem(
                   icon: Icons.logout_rounded,
-                  activeIcon: Icons.logout_rounded,
                   label: l10n.disconnect,
                   isSelected: false,
                   isCollapsed: true,
@@ -203,7 +219,6 @@ class _DesktopNavigationSidebarState extends State<DesktopNavigationSidebar> {
                 ),
                 _NavItem(
                   icon: Icons.keyboard_double_arrow_right_rounded,
-                  activeIcon: Icons.keyboard_double_arrow_right_rounded,
                   label: l10n.expand,
                   isSelected: false,
                   isCollapsed: true,
@@ -295,7 +310,10 @@ class _LogoRow extends StatelessWidget {
 
 class _NavItem extends StatefulWidget {
   final IconData icon;
-  final IconData activeIcon;
+  final IconData? activeIcon;
+
+  /// Farbiges Kästchen mit weißem Symbol, wie in der Bibliothek am Handy.
+  final List<Color>? gradient;
   final String label;
   final bool isSelected;
   final bool isCollapsed;
@@ -303,7 +321,8 @@ class _NavItem extends StatefulWidget {
 
   const _NavItem({
     required this.icon,
-    required this.activeIcon,
+    this.activeIcon,
+    this.gradient,
     required this.label,
     required this.isSelected,
     required this.isCollapsed,
@@ -327,6 +346,24 @@ class _NavItemState extends State<_NavItem> {
         : (_isHovered
               ? Colors.white.withValues(alpha: 0.05)
               : Colors.transparent);
+    final gradient = widget.gradient;
+    final icon = Container(
+      width: 24,
+      height: 24,
+      alignment: Alignment.center,
+      decoration: gradient == null
+          ? null
+          : BoxDecoration(gradient: LinearGradient(colors: gradient)),
+      child: gradient == null
+          ? Icon(
+              widget.isSelected
+                  ? widget.activeIcon ?? widget.icon
+                  : widget.icon,
+              color: textColor,
+              size: 20,
+            )
+          : Icon(widget.icon, color: Colors.white, size: 14),
+    );
 
     return MouseRegion(
       onEnter: (_) => setState(() => _isHovered = true),
@@ -354,18 +391,10 @@ class _NavItemState extends State<_NavItem> {
                 ? Alignment.center
                 : Alignment.centerLeft,
             child: widget.isCollapsed
-                ? Icon(
-                    widget.isSelected ? widget.activeIcon : widget.icon,
-                    color: textColor,
-                    size: 20,
-                  )
+                ? icon
                 : Row(
                     children: [
-                      Icon(
-                        widget.isSelected ? widget.activeIcon : widget.icon,
-                        color: textColor,
-                        size: 20,
-                      ),
+                      icon,
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -394,13 +423,13 @@ class _NavItemState extends State<_NavItem> {
 class _PlaylistSection extends StatelessWidget {
   final bool isCollapsed;
   final VoidCallback onPlaylistsTap;
-  final VoidCallback onRecentlyAddedTap;
+  final String? page;
   final ValueChanged<Playlist> onPlaylistTap;
 
   const _PlaylistSection({
     required this.isCollapsed,
     required this.onPlaylistsTap,
-    required this.onRecentlyAddedTap,
+    required this.page,
     required this.onPlaylistTap,
   });
 
@@ -449,14 +478,6 @@ class _PlaylistSection extends StatelessWidget {
                 ],
               ),
             ),
-          _NavItem(
-            icon: Icons.schedule_rounded,
-            activeIcon: Icons.schedule_rounded,
-            label: l10n.recentlyAdded,
-            isSelected: false,
-            isCollapsed: isCollapsed,
-            onTap: onRecentlyAddedTap,
-          ),
           Expanded(
             child: Consumer<LibraryProvider>(
               builder: (context, libraryProvider, _) {
@@ -473,6 +494,7 @@ class _PlaylistSection extends StatelessWidget {
                   itemBuilder: (context, index) => _PlaylistTile(
                     playlist: playlists[index],
                     isCollapsed: isCollapsed,
+                    isSelected: page == 'playlist_${playlists[index].id}',
                     onTap: () => onPlaylistTap(playlists[index]),
                   ),
                 );
@@ -575,11 +597,13 @@ class _PlaylistSection extends StatelessWidget {
 class _PlaylistTile extends StatefulWidget {
   final Playlist playlist;
   final bool isCollapsed;
+  final bool isSelected;
   final VoidCallback onTap;
 
   const _PlaylistTile({
     required this.playlist,
     required this.isCollapsed,
+    required this.isSelected,
     required this.onTap,
   });
 
@@ -623,7 +647,13 @@ class _PlaylistTileState extends State<_PlaylistTile> {
         hoverColor: Colors.white.withValues(alpha: 0.05),
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
-        child: Padding(
+        child: Container(
+          decoration: BoxDecoration(
+            color: widget.isSelected
+                ? Colors.white.withValues(alpha: 0.10)
+                : null,
+            borderRadius: BorderRadius.circular(6),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Row(
             children: [

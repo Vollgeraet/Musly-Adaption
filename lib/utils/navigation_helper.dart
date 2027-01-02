@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -11,7 +12,55 @@ import '../screens/media/album_collection_screen.dart';
 import '../screens/media/song_collection_screen.dart';
 import '../screens/settings/settings_screen.dart';
 
+/// 1.40.4: Merkt sich, welche Seite der Seitenleiste am PC gerade offen ist.
+class SidebarPageObserver extends NavigatorObserver {
+  final List<Route<dynamic>> _stack = [];
+
+  void _update() {
+    String? key;
+    for (final route in _stack) {
+      final name = route.settings.name;
+      if (name != null && name.startsWith(NavigationHelper.singlePrefix)) {
+        key = name.substring(NavigationHelper.singlePrefix.length);
+      }
+    }
+    // Der Navigator kann mitten im Aufbau der Oberfläche melden.
+    scheduleMicrotask(() => NavigationHelper.sidebarPage.value = key);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.add(route);
+    _update();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.remove(route);
+    _update();
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _stack.remove(route);
+    _update();
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    final i = oldRoute == null ? -1 : _stack.indexOf(oldRoute);
+    if (i >= 0) _stack.removeAt(i);
+    if (newRoute != null) _stack.insert(i < 0 ? _stack.length : i, newRoute);
+    _update();
+  }
+}
+
 class NavigationHelper {
+  static const singlePrefix = 'single:';
+
+  /// Schlüssel der offenen Seite aus [openSingle], null = ein Tab.
+  static final ValueNotifier<String?> sidebarPage = ValueNotifier(null);
+
   static final GlobalKey<NavigatorState> mobileNavigatorKey =
       GlobalKey<NavigatorState>();
   static final GlobalKey<NavigatorState> desktopNavigatorKey =
@@ -138,10 +187,12 @@ class NavigationHelper {
     _lastSingleTime = now;
     if (doubleClick) return;
 
+    final settings = RouteSettings(name: '$singlePrefix$key');
     final open = _single[key];
     if (open != null && open.isActive) {
       nav.popUntil((route) => route == open);
       final route = PageRouteBuilder<void>(
+        settings: settings,
         transitionDuration: Duration.zero,
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, __, ___) => page,
@@ -149,7 +200,10 @@ class NavigationHelper {
       _single[key] = route;
       nav.pushReplacement<void, void>(route);
     } else {
-      final route = MaterialPageRoute<void>(builder: (_) => page);
+      final route = MaterialPageRoute<void>(
+        settings: settings,
+        builder: (_) => page,
+      );
       _single[key] = route;
       nav.push<void>(route);
     }
